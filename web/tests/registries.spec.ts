@@ -47,8 +47,8 @@ test("edits warranty from an existing service type row",async({page,context})=>{
  await page.getByRole("button",{name:"Editar CORRETIVA"}).click();
  await expect(page.getByLabel("ID no M8 *",{exact:true})).toHaveValue("13");
  await expect(page.getByLabel("Nome *",{exact:true})).toHaveValue("CORRETIVA");
- await page.getByLabel("ID Prazo Garantia no M8 *",{exact:true}).fill("3");
- await page.getByLabel("Prazo Garantia *",{exact:true}).fill("90 dias");
+ await page.getByLabel("ID Prazo Garantia no M8 (opcional)",{exact:true}).fill("3");
+ await page.getByLabel("Prazo Garantia (opcional)",{exact:true}).fill("90 dias");
  await page.getByRole("button",{name:"Salvar alterações"}).click();
  await expect(page.getByRole("cell",{name:"90 dias",exact:true})).toBeVisible();
  expect(saved).toMatchObject({id:"13",name:"CORRETIVA",active:true,warranty_id:"3",warranty_description:"90 dias"});

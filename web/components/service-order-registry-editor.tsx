@@ -173,9 +173,8 @@ export default function ServiceOrderRegistryEditor({
                   />
                 </label>
                 <label>
-                  ID Prazo Garantia no M8 *
+                  ID Prazo Garantia no M8 (opcional)
                   <input
-                    required
                     type="number"
                     min="1"
                     max="2147483647"
@@ -187,9 +186,8 @@ export default function ServiceOrderRegistryEditor({
                   />
                 </label>
                 <label>
-                  Prazo Garantia *
+                  Prazo Garantia (opcional)
                   <input
-                    required
                     maxLength={500}
                     value={form.warranty_description ?? ""}
                     onChange={(e) =>

@@ -53,24 +53,24 @@ export async function saveRegistry(kind: string, body: any, email?: string) {
       typeof body.active !== "boolean"
     )
       throw new Error("Informe ID M8, nome e situação válidos.");
+    const warrantyId = body.warranty_id == null || String(body.warranty_id).trim() === ""
+      ? null : Number(body.warranty_id);
     if (
       kind === "service-types" &&
-      (!Number.isInteger(Number(body.warranty_id)) ||
-        Number(body.warranty_id) < 1 ||
-        Number(body.warranty_id) > 2147483647 ||
-        typeof body.warranty_description !== "string" ||
-        !body.warranty_description.trim() ||
-        body.warranty_description.length > 500)
+      ((warrantyId !== null &&
+        (!Number.isInteger(warrantyId) || warrantyId < 1 || warrantyId > 2147483647)) ||
+        (body.warranty_description != null &&
+          (typeof body.warranty_description !== "string" || body.warranty_description.length > 500)))
     )
-      throw new Error("Informe o ID e a descrição do prazo de garantia.");
+      throw new Error("Informe um ID e uma descrição de garantia válidos ou deixe os campos em branco.");
     rows = [
       {
         id: Number(body.id),
         name: body.name.trim(),
         active: body.active,
-        warranty_id: kind === "service-types" ? Number(body.warranty_id) : null,
+        warranty_id: kind === "service-types" ? warrantyId : null,
         warranty_description:
-          kind === "service-types" ? body.warranty_description.trim() : null,
+          kind === "service-types" ? body.warranty_description?.trim() || null : null,
         ...(kind === "service-types"
           ? preventivePolicy(body)
           : {
