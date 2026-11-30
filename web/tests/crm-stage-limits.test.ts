@@ -32,7 +32,7 @@ test('daily delay queue uses current stage and owner, deduplicates and stops aft
    INSERT INTO web_user_access VALUES('seller','5511999999999',true),('reviewer','5522999999999',true),('other','5533999999999',true);
    CREATE TABLE crm_opportunities(id uuid primary key,number int,title text,customer_name text,status text,commercial jsonb,created_by text,created_at timestamptz,updated_at timestamptz);
    CREATE TABLE crm_proposal_types(id integer primary key,creation_limit_minutes integer); INSERT INTO crm_proposal_types VALUES(1,30);
-   CREATE TABLE crm_proposals(id uuid primary key,opportunity_id uuid,number int,title text,status text,document jsonb,created_by text,created_at timestamptz,updated_at timestamptz);
+   CREATE TABLE crm_proposals(id uuid primary key,opportunity_id uuid,number int,proposal_code text,title text,status text,document jsonb,created_by text,created_at timestamptz,updated_at timestamptz);
    ALTER TABLE crm_proposals ADD COLUMN type_id integer DEFAULT 1;
    CREATE TABLE crm_proposal_workflows(proposal_id uuid,state text,reviewer text,review_task_id bigint,updated_at timestamptz);
    CREATE TABLE web_tasks(id bigint,assigned_to text);
@@ -44,7 +44,7 @@ test('daily delay queue uses current stage and owner, deduplicates and stops aft
   const query=db.query.bind(db);g.historyPool={query,connect:async()=>({query,release(){}})};
   const op=randomUUID(),p=randomUUID();
   await db.query("INSERT INTO crm_opportunities VALUES($1,1,'Oportunidade teste','Cliente','open','{}','seller',now()-interval '2 hours',now())",[op]);
-  await db.query("INSERT INTO crm_proposals VALUES($1,$2,1,'Proposta teste','pending','{}','seller',now()-interval '2 hours',now(),1)",[p,op]);
+  await db.query("INSERT INTO crm_proposals VALUES($1,$2,1,'MAN0001','Proposta teste','pending','{}','seller',now()-interval '2 hours',now(),1)",[p,op]);
   await db.query("INSERT INTO crm_proposal_workflows VALUES($1,'in_review','reviewer',1,now()-interval '90 minutes')",[p]);
   await db.exec("INSERT INTO web_tasks VALUES(1,'reviewer')");
   assert.deepEqual(await claimStageDelays('https://example.test'),[]);
@@ -53,7 +53,7 @@ test('daily delay queue uses current stage and owner, deduplicates and stops aft
   await assert.rejects(saveStageLimits({version:1,limits:{}},'admin'),/Outra pessoa/);
   const first=await claimStageDelays('https://example.test');
   assert.equal(first.length,2);
-  assert.equal(first.find(n=>n.text.includes('PROP-1'))?.number,'5522999999999');
+  assert.equal(first.find(n=>n.text.includes('MAN0001'))?.number,'5522999999999');
   assert.equal(first.find(n=>n.text.includes('OP-1'))?.number,'5511999999999');
   await acknowledgeStageDelay(first[0].id.slice(10),first[0].token);
   await acknowledgeStageDelay(first[0].id.slice(10),first[0].token);
@@ -64,7 +64,7 @@ test('daily delay queue uses current stage and owner, deduplicates and stops aft
   // A subsequent local calendar day gets one fresh notice for the current assignee.
   await db.exec("UPDATE crm_stage_delay_notifications SET notice_day=notice_day-1");
   const next=await claimStageDelays('https://example.test');
-  assert.equal(next.length,2);assert.equal(next.find(n=>n.text.includes('PROP-1'))?.number,'5533999999999');
+  assert.equal(next.length,2);assert.equal(next.find(n=>n.text.includes('MAN0001'))?.number,'5533999999999');
   await db.exec("DELETE FROM crm_stage_delay_notifications; UPDATE crm_proposal_workflows SET state='sent',updated_at=now(); UPDATE crm_opportunities SET status='lost'");
   assert.deepEqual(await claimStageDelays('https://example.test'),[]);
   await db.exec("UPDATE crm_opportunities SET status='open';UPDATE web_user_access SET enabled=false WHERE email='seller'");

@@ -1,4 +1,6 @@
 "use client";
+import { proposalCode } from "@/lib/crm/proposal-code";
+
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, FileText, Receipt } from "lucide-react";
 
@@ -100,9 +102,9 @@ export default function CrmProposalPdf({
           onCancel={closePreview}
           style={{ width: "95vw", maxWidth: "1400px", height: "90dvh", padding: "16px", border: "1px solid #cbd5e1", borderRadius: "12px" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
-            <strong>Proposta PROP-{proposal.number}</strong>
+            <strong>Proposta {proposalCode(proposal)}</strong>
             <div className="crm-actions">
-              <a className="button" href={preview} download={`proposta-${proposal.number}.pdf`}>Baixar PDF</a>
+              <a className="button" href={preview} download={`proposta-${proposalCode(proposal)}.pdf`}>Baixar PDF</a>
               <button type="button" aria-label="Fechar pré-visualização" onClick={closePreview}>Fechar</button>
             </div>
           </div>

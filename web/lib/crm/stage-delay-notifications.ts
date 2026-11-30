@@ -18,12 +18,12 @@ export async function claimStageDelays(origin:string,limit:1|20=20) {
   }
   const candidates=(await c.query(`
    WITH records AS (
-    SELECT 'opportunity'::text kind,o.id,o.number,o.title,o.customer_name,
+    SELECT 'opportunity'::text kind,o.id,o.number,'OP-'||o.number AS display_code,o.title,o.customer_name,
      COALESCE(o.commercial->>'stage','prospecting') stage,${opportunityStageSinceSql} stage_since,
      o.created_by recipient,NULL::integer creation_limit_minutes
     FROM crm_opportunities o WHERE o.status='open'
     UNION ALL
-    SELECT 'proposal',p.id,p.number,p.title,o.customer_name,
+    SELECT 'proposal',p.id,p.number,p.proposal_code AS display_code,p.title,o.customer_name,
      ${proposalDisplayStatusSql} stage,${proposalStageSinceSql} stage_since,
      CASE WHEN p.status='pending' AND COALESCE(w.state,'creating')='creating' THEN p.created_by
       ELSE COALESCE(NULLIF(t.assigned_to,''),CASE WHEN w.state='in_review' THEN w.reviewer END,
@@ -54,7 +54,7 @@ export async function claimStageDelays(origin:string,limit:1|20=20) {
    const duration=elapsedTime(new Date(0).toISOString(),businessMilliseconds(new Date(r.stage_since).getTime(),Date.now()));
    const allowed=elapsedTime(new Date(0).toISOString(),r.limit_minutes*60000);
    messages.push({id:'crm-delay:'+id,token,number:r.phone,
-    text:`⏰ *${name} com etapa em atraso*\n*${prefix}-${r.number} · ${r.title}*\nCliente: ${r.customer_name||'Não informado'}\nEtapa: ${stage}\nTempo útil na etapa: ${duration}\nLimite em dias úteis: ${allowed}\nFaça a tratativa e atualize a etapa. Este aviso será repetido diariamente enquanto o atraso persistir.\n${origin}${path}`});
+    text:`⏰ *${name} com etapa em atraso*\n*${r.display_code} · ${r.title}*\nCliente: ${r.customer_name||'Não informado'}\nEtapa: ${stage}\nTempo útil na etapa: ${duration}\nLimite em dias úteis: ${allowed}\nFaça a tratativa e atualize a etapa. Este aviso será repetido diariamente enquanto o atraso persistir.\n${origin}${path}`});
   }
   await c.query('COMMIT');return messages;
  } catch(e) {await c.query('ROLLBACK');throw e;} finally {c.release();}

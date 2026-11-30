@@ -1,3 +1,4 @@
+import { proposalCode } from "./proposal-code";
 import 'server-only';
 import {randomUUID} from 'node:crypto';
 import {database} from '../db';
@@ -67,12 +68,12 @@ async function renderProposalEmail(input:any,deps=defaultEmailDeps){
  const bodyHtml=typeof input?.bodyHtml==='string'?input.bodyHtml:undefined;
  const prepared=await renderProposalDelivery(input,deps);
  const {proposal,pdf,revision}=prepared;
- const raw=Buffer.from(emailMessage({to,subject,body,bodyHtml,filename:text(input?.filename || `Proposta-${proposal.number}-Rev-${revision}.pdf`,220,true),pdf})).toString('base64url');
+ const raw=Buffer.from(emailMessage({to,subject,body,bodyHtml,filename:text(input?.filename || `Proposta-${proposalCode(proposal)}-Rev-${revision}.pdf`,220,true),pdf})).toString('base64url');
  return {...prepared,to,raw};
 }
 export async function prepareProposalEmail(input:any){
  const prepared=await renderProposalEmail(input);
- return {raw:prepared.raw,filename:`Proposta-${prepared.proposal.number}-Rev-${prepared.revision}.eml`};
+ return {raw:prepared.raw,filename:`Proposta-${proposalCode(prepared.proposal)}-Rev-${prepared.revision}.eml`};
 }
 /** A reserved attempt prevents an ambiguous Gmail response from causing a duplicate send. */
 export async function sendProposalEmail(input:any,actor:string,send:typeof fetch=fetch,deps=defaultEmailDeps){

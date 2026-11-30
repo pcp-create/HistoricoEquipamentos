@@ -1,3 +1,4 @@
+import { proposalCode } from "./proposal-code";
 import { currentTaxes, deliveryTerm } from "./product-terms";
 import "server-only";
 import { PDFDocument, StandardFonts, rgb, type PDFPage } from "pdf-lib";
@@ -57,7 +58,7 @@ export async function proposalPdf(
     white = rgb(1, 1, 1),
     pale = rgb(0.957, 0.965, 0.976);
   const issuer = companies[draft.company] || companies["1"],
-    number = "PROP-" + proposal.number + (proposal.workflow && proposal.workflow.state !== 'creating' && Number(proposal.workflow.revision) > 0 ? ` · Rev.${proposal.workflow.revision}` : '');
+    number = proposalCode(proposal) + (proposal.workflow && proposal.workflow.state !== 'creating' && Number(proposal.workflow.revision) > 0 ? ` · Rev.${proposal.workflow.revision}` : '');
   const money = (cents: number) =>
     (cents / 100).toLocaleString("pt-BR", {
       minimumFractionDigits: 2,

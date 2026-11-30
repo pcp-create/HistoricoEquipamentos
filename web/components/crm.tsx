@@ -1,4 +1,6 @@
 "use client";
+import { proposalCode } from "@/lib/crm/proposal-code";
+
 import {stageOverdue} from '../lib/crm/stage-limits';
 import CrmProposalTiming from "./crm-proposal-timing";
 import { useSessionAccess } from "./session-access";
@@ -575,7 +577,7 @@ export default function Crm() {
                                 className="crm-proposal-number"
                                 href={"/crm/propostas/" + row.id}
                               >
-                                PROP-{row.number}
+                                {proposalCode(row)}
                               </Link>
                               <strong>{row.title}</strong>
                               <CrmProposalTiming proposal={row}/>
@@ -618,7 +620,7 @@ export default function Crm() {
                                 className="crm-proposal-number"
                                 href={"/crm/propostas/" + row.proposal_id}
                               >
-                                PROP-{row.proposal_number}
+                                {row.proposal_code || `PROP-${row.proposal_number}`}
                               </Link>
                             </td>
                             <td>
@@ -807,7 +809,7 @@ function CrmKanban({kind, rows, open}: {kind: string; rows: any[]; open: (id: st
         <header><h3>{label}</h3><span>{items.length}</span></header>
         <div className="crm-kanban-cards">
           {items.map(row => <article className={"crm-kanban-card"+(stageOverdue(row,clock)?" crm-kanban-card-overdue":"")} key={row.id}>
-            {proposals ? <Link className="crm-kanban-proposal-link" href={"/crm/propostas/" + row.id}>PROP-{row.number} · {row.title}</Link> : <button type="button" className="crm-record-link crm-kanban-opportunity-link" onClick={() => void open(row.id)}>OP-{row.number} · {row.title}</button>}
+            {proposals ? <Link className="crm-kanban-proposal-link" href={"/crm/propostas/" + row.id}>{proposalCode(row)} · {row.title}</Link> : <button type="button" className="crm-record-link crm-kanban-opportunity-link" onClick={() => void open(row.id)}>OP-{row.number} · {row.title}</button>}
             <CrmProposalTiming proposal={row} label={proposals ? "Tempo da proposta" : "Tempo da oportunidade"}/>
             <p>{row.customer_name || "Cliente não informado"}</p>
             {proposals && row.equipment_name && <small>{row.equipment_name}</small>}
@@ -1182,7 +1184,7 @@ function OpportunityDialog({
                   title="Abrir e editar proposta"
                   href={"/crm/propostas/" + p.id}
                 >
-                  PROP-{p.number}
+                  {proposalCode(p)}
                 </Link>
                 <span className="crm-opportunity-proposal-title">{p.title}</span>
                 <span className="crm-opportunity-proposal-status">{crmStatus(p.status)}</span>

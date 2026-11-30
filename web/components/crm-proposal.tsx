@@ -1,4 +1,6 @@
 "use client";
+import { proposalCode } from "@/lib/crm/proposal-code";
+
 import CrmProposalTiming from "./crm-proposal-timing";
 import CrmProposalPdf from "./crm-proposal-pdf";
 import CrmProposalDelivery from "./crm-proposal-delivery";
@@ -314,7 +316,7 @@ export default function CrmProposal({ id }: { id: string }) {
         id,
         leadId: data.lead_id,
         equipmentRequired: type?.equipment_required !== false,
-        title: "Proposta comercial PROP-" + data.number + (data.workflow?.state&&data.workflow.state!=='creating'?` · Rev.${data.workflow.revision}`:''),
+        title: "Proposta comercial " + proposalCode(data) + (data.workflow?.state&&data.workflow.state!=='creating'?` · Rev.${data.workflow.revision}`:''),
         name: title,
         opportunityLink:<Link className="crm-proposal-origin-link" href={`/crm?tab=opportunities&opportunity=${encodeURIComponent(data.opportunity_id)}`} aria-label={`Abrir oportunidade OP-${data.opportunity_number}`}>Oportunidade OP-{data.opportunity_number}</Link>,
         headerBottomActions:data.status==='pending'?<button type="button" className="button" disabled={busy||pending} onClick={()=>void cancel()}><CircleX size={16}/>Cancelar proposta</button>:null,

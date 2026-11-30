@@ -1,4 +1,6 @@
 "use client";
+import { proposalCode } from "@/lib/crm/proposal-code";
+
 import { useEffect, useRef, useState } from "react";
 import { Mail, MessageCircle, CheckCheck, Download, Send } from "lucide-react";
 import { crmApi } from "./crm-api";
@@ -22,7 +24,7 @@ export default function CrmProposalDelivery({
     [taxes, setTaxes] = useState(!proposal.lead_id);
   const [message, setMessage] = useState(() => `Olá! Tudo bem?
 
-Segue nossa proposta comercial PROP-${proposal.number}${proposal.title ? ` — ${proposal.title}` : ''}, em PDF, para sua avaliação.
+Segue nossa proposta comercial ${proposalCode(proposal)}${proposal.title ? ` — ${proposal.title}` : ''}, em PDF, para sua avaliação.
 
 Ficamos à disposição para esclarecer dúvidas e ajustar o que for necessário.
 
@@ -95,7 +97,7 @@ RJ Compressores`);
         setBusy(true);
         await navigator.share({
           files: [prepared.file],
-          title: `Proposta PROP-${proposal.number}`,
+          title: `Proposta ${proposalCode(proposal)}`,
           text: message,
         });
         setOpened(true);

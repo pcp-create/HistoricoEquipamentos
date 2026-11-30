@@ -1,3 +1,4 @@
+import { proposalCode } from "./proposal-code";
 import 'server-only';
 import {randomUUID} from 'node:crypto';
 import type {PoolClient} from 'pg';
@@ -42,5 +43,5 @@ export async function assignOrderSeparation(c:PoolClient,proposalId:string,actor
  const proposal=(await c.query('SELECT p.*,o.customer_name FROM crm_proposals p JOIN crm_opportunities o ON o.id=p.opportunity_id WHERE p.id=$1',[proposalId])).rows[0];
  await c.query('INSERT INTO crm_proposal_workflows(proposal_id) VALUES($1) ON CONFLICT DO NOTHING',[proposalId]);
  const workflow=(await c.query('SELECT * FROM crm_proposal_workflows WHERE proposal_id=$1 FOR UPDATE',[proposalId])).rows[0];
- await assignProposalTask(c,proposal,workflow,await warehouseResponsible(c),actor,'Aguardando separação de peças',`Separar peças · OS-${order} · PROP-${proposal.number}`,`Pedido de venda OS-${order} gerado. Responsabilidade transferida ao almoxarifado para separação de peças.`);
+ await assignProposalTask(c,proposal,workflow,await warehouseResponsible(c),actor,'Aguardando separação de peças',`Separar peças · OS-${order} · ${proposalCode(proposal)}`,`Pedido de venda OS-${order} gerado. Responsabilidade transferida ao almoxarifado para separação de peças.`);
 }

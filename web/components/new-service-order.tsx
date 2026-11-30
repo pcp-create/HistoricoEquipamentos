@@ -427,7 +427,7 @@ export default function NewServiceOrder({
     options: any[],
     extra?: string,
   ) => (
-    <label data-proposal-required-empty={proposal && key!=="technician" && !String(form[key] ?? "").trim() ? "true" : undefined}>
+    <label data-proposal-required-empty={proposal && key!=="technician" && (!String(form[key] ?? "").trim() || (key === "serviceType" && !options.some(r => String(r.id) === String(form[key])))) ? "true" : undefined}>
       <span className="os-field-title">
         {label}{" "}
         {key !== "technician" && (key !== "origin" || !!proposal) &&

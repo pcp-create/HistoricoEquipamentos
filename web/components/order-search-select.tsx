@@ -136,7 +136,7 @@ export default function OrderSearchSelect({
     : options.filter((r) =>
         matchesSearch(fold(`${r.displayId ?? r.id} ${r.name} ${r.tradeName || ""} ${r.detail || ""}`), fold(q)),
       );
-  const selected = options.find((r) => r.id === value);
+  const selected = options.find((r) => String(r.id) === String(value));
   function pick(row: OrderChoice) {
     if (row.disabled) return;
     onChange(row);

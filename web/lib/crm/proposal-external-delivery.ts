@@ -1,3 +1,4 @@
+import { proposalCode } from "./proposal-code";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { database } from "../db";
@@ -71,7 +72,7 @@ export async function prepareExternalDelivery(
     await c.query("COMMIT");
     return {
       deliveryId,
-      filename: `Proposta-${prepared.proposal.number}-Rev-${prepared.revision}.pdf`,
+      filename: `Proposta-${proposalCode(prepared.proposal)}-Rev-${prepared.revision}.pdf`,
       pdf: Buffer.from(prepared.pdf).toString("base64"),
     };
   } catch (e) {

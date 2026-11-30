@@ -1,3 +1,4 @@
+import { proposalCode } from "./proposal-code";
 import {reviewItemPrices} from './item-price-approval';
 import 'server-only';
 import {assignProposalTask,proposalSeller} from './process-task';
@@ -39,7 +40,7 @@ export async function changeProposalReview(input:any, actor:string,checkPrices=r
    const reviewer=text(input.reviewer,254,true).toLowerCase(), comment=text(input.comment??'',2000);
    const employee=(await c.query('SELECT * FROM web_user_access WHERE email=$1 AND enabled',[reviewer])).rows[0];
    if(!employee||!canOpenPath(userModules(employee),'/crm'))throw new CrmError('Selecione um funcionário ativo com acesso ao CRM.');
-   const task=await assignProposalTask(c,proposal,{...row,revision:next.revision},reviewer,actor,'Aguardando revisão',`Revisar proposta PROP-${proposal.number} · Rev.${next.revision}`,comment||'Revisão de proposta solicitada.');
+   const task=await assignProposalTask(c,proposal,{...row,revision:next.revision},reviewer,actor,'Aguardando revisão',`Revisar proposta ${proposalCode(proposal)} · Rev.${next.revision}`,comment||'Revisão de proposta solicitada.');
    await c.query('INSERT INTO web_task_notes(task_id,title,description,automatic,created_by,created_name) VALUES($1,$2,$3,false,$4,coalesce((SELECT display_name FROM web_user_access WHERE email=$4),$4))',[task.id,'Solicitação de revisão',comment||'Revisão de proposta solicitada.',actor]);
    await c.query("UPDATE crm_proposal_workflows SET state=$2,revision=$3,reviewer=$4,review_requested_by=$5,review_task_id=$6,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE proposal_id=$1",[id,next.state,next.revision,reviewer,actor,task.id]);
   } else {
@@ -48,7 +49,7 @@ export async function changeProposalReview(input:any, actor:string,checkPrices=r
    const pendingCount=prices.items.filter(i=>!i.approved).length;
    if(pendingCount&&(current.state==='creating'||input.allowUnapprovedPrices!==true)){await c.query('ROLLBACK');return {...current,needsPriceApprovalConfirmation:true,requiresPriceApproval:current.state==='creating',pendingCount,version:proposal.version};}
    await c.query("UPDATE crm_proposal_workflows SET state='reviewed',reviewed_by=$2,reviewed_at=now(),updated_at=now() WHERE proposal_id=$1",[id,actor]);
-   await assignProposalTask(c,proposal,row,await proposalSeller(c,proposal.document),actor,'Proposta revisada',`Dar andamento à proposta PROP-${proposal.number} · Rev.${next.revision}`,'Proposta revisada. A responsabilidade pelo processo foi transferida ao vendedor para dar continuidade à venda.');
+   await assignProposalTask(c,proposal,row,await proposalSeller(c,proposal.document),actor,'Proposta revisada',`Dar andamento à proposta ${proposalCode(proposal)} · Rev.${next.revision}`,'Proposta revisada. A responsabilidade pelo processo foi transferida ao vendedor para dar continuidade à venda.');
   }
   const updated=(await c.query('UPDATE crm_proposals SET version=version+1,updated_by=$2,updated_at=now() WHERE id=$1 RETURNING version',[id,actor])).rows[0];
   await c.query('INSERT INTO crm_events(opportunity_id,proposal_id,actor,action,details) VALUES($1,$2,$3,$4,$5::jsonb)',[proposal.opportunity_id,id,actor,input.action,JSON.stringify({revision:next.revision,reviewer:input.action==='request_review'?input.reviewer:actor})]);

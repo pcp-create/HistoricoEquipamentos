@@ -27,6 +27,7 @@ test('CRM persists local opportunities and proposals and safely links conversion
  await db.exec(readFileSync(new URL('../sql/125_crm_proposal_review_workflow.sql',import.meta.url),'utf8'));
  await db.exec(readFileSync(new URL('../sql/133_crm_stage_limits.sql',import.meta.url),'utf8'));
  await db.exec(readFileSync(new URL('../sql/134_crm_proposal_creation_limit.sql',import.meta.url),'utf8'));
+ await db.exec(readFileSync(new URL('../sql/136_crm_proposal_codes.sql',import.meta.url),'utf8'));
  await db.exec(readFileSync(new URL('../sql/126_crm_opportunity_leads.sql',import.meta.url),'utf8'));
  await db.exec(readFileSync(new URL('../sql/128_crm_proposal_equipment_required.sql',import.meta.url),'utf8'));
  await db.exec(readFileSync(new URL('../sql/129_crm_price_approvals.sql',import.meta.url),'utf8'));
