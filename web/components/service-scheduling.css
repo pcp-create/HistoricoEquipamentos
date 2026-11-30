@@ -1053,7 +1053,6 @@
 .review-photo-remove:focus-visible{outline:2px solid #245e91;outline-offset:2px}
 .review-edit-photos>.report-photo-card{display:block;flex:0 0 150px;width:150px;margin:0}
 .review-edit-photos .report-photo-card .report-photo-add{height:132px;min-height:132px;padding:12px;flex-direction:column;gap:7px;font-size:13px;border-style:dashed}
-.review-edit-photos .report-photo-card .report-photo-choices{position:absolute;top:100%;right:0;z-index:5;width:min(270px,calc(100vw - 48px));box-sizing:border-box;grid-template-columns:1fr}
 .review-photo-confirm{width:min(400px,calc(100vw - 32px));box-sizing:border-box;border:1px solid #dce5ee;border-radius:12px;padding:20px;color:#27445f;box-shadow:0 16px 48px #14283c33}
 .review-photo-confirm::backdrop{background:rgb(20 40 60 / 45%)}
 .review-photo-confirm h3{font-size:17px;margin:0 0 10px}
@@ -1263,3 +1262,8 @@
 .proposal-email .proposal-email-actions button { min-height:42px; }
 .proposal-email .proposal-email-actions button.proposal-email-send { background:#246397; border-color:#246397; color:#fff; }
 @media (max-width:600px) { .proposal-email .proposal-email-actions button { flex:1 1 100%; } }
+
+.review-edit-photos>.review-photo-card{height:auto;min-height:132px}
+.review-edit-photos>.review-photo-card>a{height:132px}
+.review-photo-card>.report-photo-picker{margin:0;padding:6px}
+.review-edit-photos>.review-photo-limit{flex-basis:100%;color:#667889}

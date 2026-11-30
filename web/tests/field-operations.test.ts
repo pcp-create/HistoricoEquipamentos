@@ -91,7 +91,7 @@ test("field actions enforce dispatch, own assignment, material review, shared ve
    UPDATE web_service_schedule_settings SET document=document||'{"pauseReasons":[{"id":"rest","name":"Descanso","minutes":15}],"vehicles":[{"id":"v1","name":"Veículo 1"},{"id":"v2","name":"Veículo 2"}]}'::jsonb;`);
     await db.exec(`ALTER TABLE m8_ordens_servico ADD COLUMN produto_equipamento_id bigint,ADD COLUMN emissao timestamptz,ADD COLUMN data_abertura timestamptz,ADD COLUMN data_garantia timestamptz,ADD COLUMN tipo_atendimento_nome text,ADD COLUMN tipo_atendimento_id int,ADD COLUMN ativo boolean,ADD COLUMN status text;
     ALTER TABLE m8_order_equipment_links ADD COLUMN method text;
-    CREATE TABLE service_order_registries(kind text,id int,warranty_description text);
+    CREATE TABLE service_order_registries(kind text,id int,name text,warranty_description text,creates_maintenance_plan boolean,maintenance_interval_hours numeric);
     CREATE TABLE service_order_submissions(company_id int,m8_id bigint,request jsonb,header jsonb,created_at timestamptz);
     CREATE TABLE m8_equipamentos(company_id int,ordem_servico_id bigint,equipamento_produto_id bigint);`);
     await db.exec(readFileSync(new URL('../sql/093_service_execution_workflow.sql',import.meta.url),'utf8'));

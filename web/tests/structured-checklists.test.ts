@@ -147,6 +147,7 @@ test('review applies meter and mapped preventive atomically, creates once, prese
   await db.exec(readFileSync(new URL('../sql/007_equipment_preventive.sql',import.meta.url),'utf8'));
   const stage={id:'meter',name:'Leitura',fields:[{id:'hours',label:'Horímetro',type:'meter',required:true}]};
   let op:any={id:randomUUID(),position:1,document:{equipmentId:'7',checklistRun:{template:{id:'test',name:'Teste',m8Identifier:'Preventiva 2000',items:[],stages:[stage]},equipmentId:'7',meterDate:'2026-09-27',stages:{meter:{status:'submitted',answers:{hours:2000}}}}}};
+  await db.exec(`CREATE TABLE service_order_registries(kind text,id int,name text,creates_maintenance_plan boolean,maintenance_interval_hours numeric);INSERT INTO service_order_registries VALUES('service-types',1,'Preventiva 2000',true,2000);ALTER TABLE m8_ordens_servico ADD COLUMN tipo_atendimento_id int DEFAULT 1;`);
   const schedule={company_id:1,order_id:100};const settings={preventiveTypes:[{m8Identifier:'Preventiva 2000',hours:2000,months:6}]};
   async function review(operation=op,config:any=settings){await db.exec('BEGIN');try{const doc=await reviewChecklist(db,operation,schedule,config,'admin');await db.exec('COMMIT');return doc;}catch(e){await db.exec('ROLLBACK');throw e;}}
   const incomplete=structuredClone(op);incomplete.document.checklistRun.stages.meter.status='released';await assert.rejects(review(incomplete),/Devolva/);
@@ -168,7 +169,7 @@ test('review applies meter and mapped preventive atomically, creates once, prese
   await review({...op,document:doc});assert.equal((await db.query('SELECT * FROM web_equipment_events')).rows.length,count);
   op=structuredClone(op);op.document.checklistRun.meterDate='2026-09-28';op.document.checklistRun.stages.meter.answers.hours=4000;
   await review(op,{preventiveTypes:[{m8Identifier:'Preventiva 2000',hours:8000,months:24}]});
-  let plan=(await db.query<any>('SELECT * FROM web_equipment_plans')).rows[0];assert.equal(plan.document.hours,2000);assert.equal(plan.document.months,6);assert.equal(plan.document.lastMeter,4000);assert.equal(plan.version,2);
+  let plan=(await db.query<any>('SELECT * FROM web_equipment_plans')).rows[0];assert.equal(plan.document.hours,2000);assert.equal(plan.document.months,null);assert.equal(plan.document.lastMeter,4000);assert.equal(plan.version,2);
   op.document.checklistRun.meterDate='2026-09-27';op.document.checklistRun.stages.meter.answers.hours=2500;
   const older=await review();assert.equal(older.checklistRun.reviewApplied.meterUpdated,false);assert.equal(older.checklistRun.reviewApplied.preventiveUpdated,false);
   assert.equal((await db.query<any>('SELECT document FROM web_equipment_settings')).rows[0].document.meter,4000);
@@ -178,7 +179,7 @@ test('review applies meter and mapped preventive atomically, creates once, prese
   op.document.checklistRun.stages.meter.answers.hours=5000;await assert.rejects(review(),/Mais de uma preventiva/);
   assert.equal((await db.query<any>('SELECT document FROM web_equipment_settings')).rows[0].document.meter,4000);
   // Corrective types without a configured interval update the meter without inventing a maintenance cycle.
-  op.document.checklistRun.template.m8Identifier='Corretiva';await review();assert.equal((await db.query('SELECT * FROM web_equipment_plans')).rows.length,2);
+  await db.exec('UPDATE service_order_registries SET creates_maintenance_plan=false');op.document.checklistRun.template.m8Identifier='Corretiva';await review();assert.equal((await db.query('SELECT * FROM web_equipment_plans')).rows.length,2);
  }finally{await db.close();}
 });
 test('planner corrections retain submission and review status, enforce required answers and audit changes',async()=>{

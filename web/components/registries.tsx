@@ -1,7 +1,7 @@
 "use client";
 import ActionNotice from "./action-notice";
 import OrderTypeEquipmentSelect from "./order-type-equipment-select";
-import {FlowAreaSelect} from "./schedule-flow-responsibilities";
+import { FlowAreaSelect } from "./schedule-flow-responsibilities";
 import { matchesSearch } from "@/lib/filters";
 
 import { useEffect, useState, useRef } from "react";
@@ -23,6 +23,8 @@ import ServiceOrderRegistryEditor from "./service-order-registry-editor";
 type Row = OrderType & {
   collected_at: string;
   flowArea?: string;
+  creates_maintenance_plan?: boolean;
+  maintenance_interval_hours?: number | string | null;
   warranty_id?: number;
   warranty_description?: string;
 };
@@ -134,12 +136,40 @@ export default function Registries() {
         </p>
         {!opened ? (
           <div className="registry-grid">
-            <Link className="registry-card" href="/configuracoes/cadastros/sincronismos"><Database size={26}/><span><strong>Pendências de sincronização M8</strong><small>Corrigir e conferir contatos pendentes</small></span><ChevronRight/></Link>
-            <Link className="registry-card" style={{textDecoration:"none"}} href="/configuracoes/cadastros/crm">
-              <Database size={26}/><span><strong>Tipos de Oportunidades / Tipos de Proposta</strong><small>CRM · Cadastro local e IDs de tipos de OS M8</small></span><ChevronRight/>
+            <Link
+              className="registry-card"
+              href="/configuracoes/cadastros/sincronismos"
+            >
+              <Database size={26} />
+              <span>
+                <strong>Pendências de sincronização M8</strong>
+                <small>Corrigir e conferir contatos pendentes</small>
+              </span>
+              <ChevronRight />
             </Link>
-            <Link className="registry-card" style={{textDecoration:"none"}} href="/configuracoes/cadastros/tipos-cargo">
-              <Database size={26}/><span><strong>Tipos de Cargo</strong><small>Contatos de clientes · Descrições e IDs no M8</small></span><ChevronRight/>
+            <Link
+              className="registry-card"
+              style={{ textDecoration: "none" }}
+              href="/configuracoes/cadastros/crm"
+            >
+              <Database size={26} />
+              <span>
+                <strong>Tipos de Oportunidades / Tipos de Proposta</strong>
+                <small>CRM · Cadastro local e IDs de tipos de OS M8</small>
+              </span>
+              <ChevronRight />
+            </Link>
+            <Link
+              className="registry-card"
+              style={{ textDecoration: "none" }}
+              href="/configuracoes/cadastros/tipos-cargo"
+            >
+              <Database size={26} />
+              <span>
+                <strong>Tipos de Cargo</strong>
+                <small>Contatos de clientes · Descrições e IDs no M8</small>
+              </span>
+              <ChevronRight />
             </Link>
             {registries.map((registry) => (
               <button
@@ -190,14 +220,17 @@ export default function Registries() {
                   </p>
                 </div>
                 {!manual(opened) && (
-                  <ModuleHeaderActions><button title="Atualizar"
-                    className="registry-button primary"
-                    disabled={busy}
-                    onClick={() => void load(true)}
-                  >
-                    <RefreshCw size={16} />
-                    {busy ? "Carregando…" : "Atualizar do M8"}
-                  </button></ModuleHeaderActions>
+                  <ModuleHeaderActions>
+                    <button
+                      title="Atualizar"
+                      className="registry-button primary"
+                      disabled={busy}
+                      onClick={() => void load(true)}
+                    >
+                      <RefreshCw size={16} />
+                      {busy ? "Carregando…" : "Atualizar do M8"}
+                    </button>
+                  </ModuleHeaderActions>
                 )}
               </header>
               <div className="registry-filters">
@@ -222,15 +255,29 @@ export default function Registries() {
                 </label>
               </div>
               {error && (
-                <ActionNotice type="error" actions={<><button
-                    className="registry-button"
-                    disabled={busy}
-                    onClick={() => void load()}
-                  >
-                    Tentar novamente
-                  </button></>} onClose={()=>setError('')}>{error}</ActionNotice>
+                <ActionNotice
+                  type="error"
+                  actions={
+                    <>
+                      <button
+                        className="registry-button"
+                        disabled={busy}
+                        onClick={() => void load()}
+                      >
+                        Tentar novamente
+                      </button>
+                    </>
+                  }
+                  onClose={() => setError("")}
+                >
+                  {error}
+                </ActionNotice>
               )}
-              {message && <ActionNotice type="success" onClose={()=>setMessage('')}>{message}</ActionNotice>}
+              {message && (
+                <ActionNotice type="success" onClose={() => setMessage("")}>
+                  {message}
+                </ActionNotice>
+              )}
               <p className="registry-meta">
                 {filtered.length} registro(s) · Última atualização manual:{" "}
                 {updated
@@ -246,12 +293,19 @@ export default function Registries() {
                       <th>ID</th>
                       <th>Nome</th>
                       <th>Ativo</th>
-                      {opened === "flow-statuses" && <th>Responsável Status Fluxo</th>}
+                      {opened === "flow-statuses" && (
+                        <th>Responsável Status Fluxo</th>
+                      )}
                       {opened === "order-types" && (
-                        <><th>Buscar equipamento por cliente</th><th>Exige equipamento?</th></>
+                        <>
+                          <th>Buscar equipamento por cliente</th>
+                          <th>Exige equipamento?</th>
+                        </>
                       )}
                       {opened === "service-types" && (
                         <>
+                          <th>Cria plano de manutenção?</th>
+                          <th>Intervalo em horas</th>
                           <th>ID Prazo Garantia</th>
                           <th>Prazo Garantia</th>
                           <th>Ações</th>
@@ -278,18 +332,57 @@ export default function Registries() {
                             {r.active ? "Sim" : "Não"}
                           </span>
                         </td>
-                        {opened === "flow-statuses" && <td><FlowAreaSelect id={r.id} name={r.name} area={r.flowArea||"Outro"}/></td>}
+                        {opened === "flow-statuses" && (
+                          <td>
+                            <FlowAreaSelect
+                              id={r.id}
+                              name={r.name}
+                              area={r.flowArea || "Outro"}
+                            />
+                          </td>
+                        )}
                         {opened === "order-types" && (
-                          <><td>
-                            {r.customer_equipment_only == null
-                              ? "Atualize do M8"
-                              : r.customer_equipment_only
-                                ? "Sim"
-                                : "Não"}
-                          </td><td><OrderTypeEquipmentSelect id={r.id} name={r.name} required={r.equipment_required??(String(r.id)!=='6')} disabled={busy} onSaved={value=>setRows(previous=>previous.map(row=>row.id===r.id?{...row,equipment_required:value}:row))}/></td></>
+                          <>
+                            <td>
+                              {r.customer_equipment_only == null
+                                ? "Atualize do M8"
+                                : r.customer_equipment_only
+                                  ? "Sim"
+                                  : "Não"}
+                            </td>
+                            <td>
+                              <OrderTypeEquipmentSelect
+                                id={r.id}
+                                name={r.name}
+                                required={
+                                  r.equipment_required ?? String(r.id) !== "6"
+                                }
+                                disabled={busy}
+                                onSaved={(value) =>
+                                  setRows((previous) =>
+                                    previous.map((row) =>
+                                      row.id === r.id
+                                        ? { ...row, equipment_required: value }
+                                        : row,
+                                    ),
+                                  )
+                                }
+                              />
+                            </td>
+                          </>
                         )}
                         {opened === "service-types" && (
                           <>
+                            <td>
+                              {r.creates_maintenance_plan ? "Sim" : "Não"}
+                            </td>
+                            <td>
+                              {r.maintenance_interval_hours == null
+                                ? "—"
+                                : Number(
+                                    r.maintenance_interval_hours,
+                                  ).toLocaleString("pt-BR")}
+                            </td>
                             <td>{r.warranty_id}</td>
                             <td>{r.warranty_description}</td>
                             <td>

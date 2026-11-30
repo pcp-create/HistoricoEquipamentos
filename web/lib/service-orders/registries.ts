@@ -1,5 +1,6 @@
-import {flowOwnerRows} from "../service-scheduling/flow-responsibility";
-import {flowAreaFromRows} from "../service-scheduling/flow-responsibility-model";
+import { preventivePolicy } from "./preventive-policy";
+import { flowOwnerRows } from "../service-scheduling/flow-responsibility";
+import { flowAreaFromRows } from "../service-scheduling/flow-responsibility-model";
 import "server-only";
 import { database } from "../db";
 import {
@@ -23,14 +24,18 @@ export function validRegistry(kind: string) {
 }
 export async function listRegistry(kind: string) {
   if (!validRegistry(kind)) throw new Error("Cadastro inválido.");
-  const owners=kind==='flow-statuses'?await flowOwnerRows():[];
+  const owners = kind === "flow-statuses" ? await flowOwnerRows() : [];
   return {
     rows: (
       await database().query(
-        "SELECT id::text,name,active,warranty_id,warranty_description,updated_at AS collected_at FROM service_order_registries WHERE kind=$1 ORDER BY service_order_registries.id",
+        "SELECT id::text,name,active,warranty_id,warranty_description,creates_maintenance_plan,maintenance_interval_hours,updated_at AS collected_at FROM service_order_registries WHERE kind=$1 ORDER BY service_order_registries.id",
         [kind],
       )
-    ).rows.map(row=>kind==='flow-statuses'?{...row,flowArea:flowAreaFromRows(owners,row.id,row.name)}:row),
+    ).rows.map((row) =>
+      kind === "flow-statuses"
+        ? { ...row, flowArea: flowAreaFromRows(owners, row.id, row.name) }
+        : row,
+    ),
     lastManualUpdate: await lastManualUpdate(kind as RegistryKey),
   };
 }
@@ -66,6 +71,12 @@ export async function saveRegistry(kind: string, body: any, email?: string) {
         warranty_id: kind === "service-types" ? Number(body.warranty_id) : null,
         warranty_description:
           kind === "service-types" ? body.warranty_description.trim() : null,
+        ...(kind === "service-types"
+          ? preventivePolicy(body)
+          : {
+              creates_maintenance_plan: false,
+              maintenance_interval_hours: null,
+            }),
         payload: {},
       },
     ];
@@ -98,9 +109,9 @@ export async function saveRegistry(kind: string, body: any, email?: string) {
     await c.query("BEGIN READ WRITE");
     await c.query("SELECT pg_advisory_xact_lock(81023)");
     await c.query(
-      `INSERT INTO service_order_registries(kind,id,name,active,warranty_id,warranty_description,payload,updated_by)
-   SELECT $1,id,name,active,warranty_id,warranty_description,payload,$3 FROM jsonb_to_recordset($2::jsonb) AS r(id integer,name text,active boolean,warranty_id integer,warranty_description text,payload jsonb)
-   ON CONFLICT(kind,id) DO UPDATE SET name=EXCLUDED.name,active=EXCLUDED.active,warranty_id=EXCLUDED.warranty_id,warranty_description=EXCLUDED.warranty_description,payload=EXCLUDED.payload,updated_at=now(),updated_by=EXCLUDED.updated_by`,
+      `INSERT INTO service_order_registries(kind,id,name,active,warranty_id,warranty_description,creates_maintenance_plan,maintenance_interval_hours,payload,updated_by)
+   SELECT $1,id,name,active,warranty_id,warranty_description,coalesce(creates_maintenance_plan,false),maintenance_interval_hours,payload,$3 FROM jsonb_to_recordset($2::jsonb) AS r(id integer,name text,active boolean,warranty_id integer,warranty_description text,creates_maintenance_plan boolean,maintenance_interval_hours numeric,payload jsonb)
+   ON CONFLICT(kind,id) DO UPDATE SET name=EXCLUDED.name,active=EXCLUDED.active,warranty_id=EXCLUDED.warranty_id,warranty_description=EXCLUDED.warranty_description,creates_maintenance_plan=EXCLUDED.creates_maintenance_plan,maintenance_interval_hours=EXCLUDED.maintenance_interval_hours,payload=EXCLUDED.payload,updated_at=now(),updated_by=EXCLUDED.updated_by`,
       [kind, JSON.stringify(rows), email || "Carga inicial"],
     );
     if (email) await recordManualUpdate(c, kind as RegistryKey, email);

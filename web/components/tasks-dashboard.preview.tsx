@@ -15,6 +15,7 @@ import TimeRequestApproval from "./time-request-approval";
 import SaveActionIcon from "./save-action-icon";
 import { userTaskColor } from "@/lib/tasks/user-color";
 import { apiFetch, hasFreshApiResponse } from "@/lib/client-api-cache";
+import { readTaskResponse } from "@/lib/tasks/api-response";
 import "./tasks.css";
 import OrderDetailLink from "./order-detail-link";
 import TaskChecklists from "./task-checklists";
@@ -138,7 +139,7 @@ async function api(url: string, body?: unknown, signal?: AbortSignal) {
           body: JSON.stringify(body),
           signal,
         }
-      : undefined,
+      : { signal },
   );
   if (r.status === 401) {
     window.location.assign(
@@ -146,9 +147,7 @@ async function api(url: string, body?: unknown, signal?: AbortSignal) {
     );
     throw Error("Sessão expirada.");
   }
-  const b = await r.json();
-  if (!r.ok) throw Error(b.error || "Falha ao consultar tarefas.");
-  return b;
+  return readTaskResponse(r, "Não foi possível concluir a operação nas tarefas.");
 }
 let taskSnapshotRequest: Promise<any> | null = null;
 async function taskSnapshot(force = false, onInitial?: (snapshot: any) => void) {
@@ -306,8 +305,7 @@ export function TaskDrawer({
       form.set("id", id);
       form.set("file", file);
       const r = await apiFetch("/api/tasks", { method: "POST", body: form });
-      const b = await r.json();
-      if (!r.ok) throw Error(b.error || "Falha ao anexar.");
+      const b = await readTaskResponse(r, "Falha ao anexar o arquivo.");
       accept(b);
       onChanged?.();
     } catch (e) {

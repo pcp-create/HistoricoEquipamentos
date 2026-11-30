@@ -18,6 +18,8 @@ export default function ServiceOrderRegistryEditor({
     active: true,
     warranty_id: "",
     warranty_description: "",
+    creates_maintenance_plan: false,
+    maintenance_interval_hours: "",
   };
   const [form, setForm] = useState(blank),
     [busy, setBusy] = useState(false),
@@ -28,6 +30,8 @@ export default function ServiceOrderRegistryEditor({
     setForm({
       ...blank,
       ...row,
+      creates_maintenance_plan: row.creates_maintenance_plan ?? false,
+      maintenance_interval_hours: row.maintenance_interval_hours ?? "",
       warranty_id: row.warranty_id ?? "",
       warranty_description: row.warranty_description ?? "",
     });
@@ -137,6 +141,38 @@ export default function ServiceOrderRegistryEditor({
             {kind === "service-types" && (
               <>
                 <label>
+                  Cria plano de manutenção?
+                  <select
+                    value={String(form.creates_maintenance_plan)}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        creates_maintenance_plan: e.target.value === "true",
+                      })
+                    }
+                  >
+                    <option value="false">Não</option>
+                    <option value="true">Sim</option>
+                  </select>
+                </label>
+                <label>
+                  Intervalo em horas{form.creates_maintenance_plan ? " *" : ""}
+                  <input
+                    type="number"
+                    min="0.001"
+                    max="1000000"
+                    step="any"
+                    required={form.creates_maintenance_plan}
+                    value={form.maintenance_interval_hours}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        maintenance_interval_hours: e.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <label>
                   ID Prazo Garantia no M8 *
                   <input
                     required
@@ -164,7 +200,11 @@ export default function ServiceOrderRegistryEditor({
               </>
             )}
           </div>
-          {error && <ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>}
+          {error && (
+            <ActionNotice type="error" onClose={() => setError("")}>
+              {error}
+            </ActionNotice>
+          )}
           <button className="registry-button primary" disabled={busy}>
             {busy
               ? "Salvando…"

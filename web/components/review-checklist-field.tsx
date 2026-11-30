@@ -28,23 +28,27 @@ export default function ReviewChecklistField({field:f,value,details,disabled,ope
  const warningId=useId();
  const locked=disabled||uploading;
  const [removal,setRemoval]=useState<{id:string;extra:boolean}|null>(null);
- async function upload(files:File[],extra=false){
+ async function upload(files:File[],extra=false,replaceId?:string){
   if(!files.length)return;
   let ids=[...(extra?details.photos||[]:value||[])];
+  // Keep the current photo visible until its replacement uploads successfully.
+  const replaceIndex=replaceId?ids.indexOf(replaceId):-1;
+  if(replaceId&&(replaceIndex<0||files.length!==1))return;
   const limit=f.type==='signature'&&!extra?1:photoLimit(f);
   setError('');setUploading(true);onUploading(true);
   try{
-   if(ids.length+files.length>limit)throw Error(`Este campo permite até ${limit} imagem(ns).`);
+   if(ids.length+files.length-(replaceIndex>=0?1:0)>limit)throw Error(`Este campo permite até ${limit} imagem(ns).`);
    for(const file of files){
     const form=new FormData();form.set('operationId',operationId);form.set('stageId',stageId);form.set('fieldId',f.id);form.set('file',await prepareReportPhoto(file));
     const res=await apiFetch('/api/service-scheduling/photos',{method:'POST',body:form});const result=await res.json();if(!res.ok)throw Error(result.error);
-    ids=[...ids,result.id];if(extra)onDetail('photos',ids);else onValue(ids);
+    ids=replaceIndex>=0?ids.map((id,index)=>index===replaceIndex?result.id:id):[...ids,result.id];if(extra)onDetail('photos',ids);else onValue(ids);
    }
   }catch(e){setError((e as Error).message);}finally{setUploading(false);onUploading(false);}
  }
- const photos=(extra=false)=>{const ids=extra?details.photos||[]:value||[];return <div className="review-edit-photos">
-  {ids.map((id:string,index:number)=><div className="review-photo-card" key={id}><a href={'/api/service-scheduling/photos/'+id} target="_blank" rel="noreferrer"><img src={'/api/service-scheduling/photos/'+id} alt={`${f.label} — ${index+1}`}/></a><button type="button" className="review-photo-remove" aria-label={`Remover foto ${index+1} — ${f.label}`} title="Remover foto" disabled={locked} onClick={()=>setRemoval({id,extra})}><X size={16} aria-hidden="true"/></button></div>)}
-  <ReportPhotoPicker variant="card" label={f.label} requiredMissing={!extra&&f.type==='photo'&&f.required&&ids.length===0} multiple={f.type!=='signature'} disabled={locked} onSelect={files=>void upload(files,extra)}/>
+ const photos=(extra=false)=>{const ids=extra?details.photos||[]:value||[];const limit=f.type==='signature'&&!extra?1:photoLimit(f);return <div className="review-edit-photos">
+  {ids.map((id:string,index:number)=><div className="review-photo-card" key={id}><a href={'/api/service-scheduling/photos/'+id} target="_blank" rel="noreferrer"><img src={'/api/service-scheduling/photos/'+id} alt={`${f.label} — ${index+1}`}/></a><button type="button" className="review-photo-remove" aria-label={`Remover foto ${index+1} — ${f.label}`} title="Remover foto" disabled={locked} onClick={()=>setRemoval({id,extra})}><X size={16} aria-hidden="true"/></button><ReportPhotoPicker label={`${f.label} — ${index+1}`} triggerLabel="Substituir foto" multiple={false} disabled={locked} onSelect={files=>void upload(files,extra,id)}/></div>)}
+  <ReportPhotoPicker variant="card" label={f.label} requiredMissing={!extra&&f.type==='photo'&&f.required&&ids.length===0} multiple={f.type!=='signature'} disabled={locked||ids.length>=limit} onSelect={files=>void upload(files,extra)}/>
+  <small className="review-photo-limit">{ids.length} de {limit} fotos{ids.length>=limit?' · Limite atingido. Use Substituir foto para trocar a imagem.':''}</small>
  </div>;};
  return <div className="review-edit-field">
  {(isStatusField(f.type)||f.type==='select')?<ReviewFlags label={f.label} options={fieldOptions(f)} alertOptions={f.alertOptions} value={value} disabled={locked} onChange={onValue}/>:

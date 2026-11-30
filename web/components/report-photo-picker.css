@@ -13,3 +13,7 @@
 
 .report-photo-picker .report-photo-add.report-photo-required {background:#fff1f0;border-color:#e59b98;color:#b42318;}
 .report-photo-picker .report-photo-add.report-photo-required:hover:not(:disabled) {background:#ffe3e0;border-color:#d76059;}
+
+/* The browser top layer escapes clipping and stacking contexts inside review dialogs. */
+.report-photo-choices[popover] {position:fixed;inset:auto;margin:0;width:min(300px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;box-sizing:border-box;grid-template-columns:1fr;}
+.report-photo-choices[popover]:not(:popover-open) {display:none;}
