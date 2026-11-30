@@ -79,7 +79,7 @@ export default function CrmProposalSummary({
                   <th>Venda total líquida</th>
                   <th>
                     {kind === "material"
-                      ? "Custo médio unitário"
+                      ? "Custo unitário considerado"
                       : "Custo unitário"}
                   </th>
                   <th>Custo total</th>

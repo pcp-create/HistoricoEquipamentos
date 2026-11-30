@@ -19,7 +19,7 @@ export type OrderItem = {
   /** Local CRM estimate, removed by parseOrder before ERP submission. */
   unitCost?: string;
   discountPercent?: string;
-  unitCostSource?: 'average';
+  unitCostSource?: 'average' | 'last_purchase' | 'supplier';
   unitCostAt?: string;
   unitCostReason?: string;
   kind: "material" | "service";

@@ -1,4 +1,5 @@
 "use client";
+import { productCostLabel } from "@/lib/crm/product-cost-model";
 import {itemPriceKey} from '@/lib/crm/item-price-key';
 import CrmServiceCostInput from "./crm-service-cost-input";
 import CrmProductTerms from "./crm-product-terms";
@@ -278,7 +279,7 @@ export default function CrmProposalItems({
                 >
                   {kind === "material" ? (
                     <div>
-                      <span>Custo médio unitário</span>
+                      <span>{productCostLabel(saved.unitCostSource)}</span>
                       <strong>
                         {saved.unitCost
                           ? Number(saved.unitCost).toLocaleString("pt-BR", {

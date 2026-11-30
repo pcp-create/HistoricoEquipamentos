@@ -67,3 +67,15 @@ export async function hydrateProductCosts(
     ),
   };
 }
+
+/** Repair only missing material costs; preserve services and costs already recorded. */
+export async function hydrateMissingProductCosts(draft: OrderDraft, db: { query: Function } = database()): Promise<OrderDraft> {
+  const missing = draft.items.filter(item => item.kind === "material" && !(Number(item.unitCost) > 0));
+  if (!missing.length) return draft;
+  const costs = await productAverageCosts(draft.company, [...new Set(missing.map(item => item.code))], db);
+  return { ...draft, items: draft.items.map(item => {
+    if (!missing.includes(item)) return item;
+    const updated = applyAverageCosts([item], costs)[0];
+    return Number(updated.unitCost) > 0 ? updated : item;
+  }) };
+}
