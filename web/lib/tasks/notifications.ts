@@ -1,3 +1,4 @@
+import { visitReminderTime } from "./reminder-visit-time";
 import {crmProcessMessage} from './crm-process-message';
 import {canViewTask} from "./privacy";
 import {crmReviewProposalPath} from './crm-review-link';
@@ -42,6 +43,7 @@ export async function claimNotifications(origin: string, reminderOnly = false, l
         "UPDATE web_task_notifications SET lease_token=$2,leased_until=now()+interval '30 minutes',attempts=attempts+1 WHERE id=$1",
         [n.id, token],
       );
+      const visitTime = n.kind === "reminder" ? await visitReminderTime(c, n) : null;
       result.push({
         id: String(n.id),
         token,
@@ -51,7 +53,7 @@ export async function claimNotifications(origin: string, reminderOnly = false, l
           : n.task_type === 'approval'
           ? `📋 *${n.approval_state === 'pending' ? 'Solicitação de aprovação' : n.approval_state === 'approved' ? 'Solicitação aprovada — de acordo' : 'Solicitação reprovada'}*\n${n.approval_description}${n.approval_state !== 'pending' ? '\n\n'+n.approval_reason : ''}\n\n${n.approval_state === 'pending' ? 'Abra para aprovar ou reprovar' : 'Retornou para sua tratativa'}: ${origin}/tarefas?task=${n.task_id}${crmReviewProposalPath(n.source_key)?`\nProposta: ${origin}${crmReviewProposalPath(n.source_key)}`:''}`
           : n.kind === "reminder"
-          ? `⏰ *Lembrete de tarefa*\n*TAR-${n.task_id} · ${n.title}*\nEtapa: ${n.stage_name || "Não definida"}\nResponsável: ${n.assignee_name || "Não atribuído"}\nAgendado para: ${new Date(n.reminder_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})} (Brasília)\n${origin}/tarefas?task=${n.task_id}`
+          ? `⏰ *Lembrete de tarefa*\n*TAR-${n.task_id} · ${n.title}*\nEtapa: ${n.stage_name || "Não definida"}\nResponsável: ${n.assignee_name || "Não atribuído"}\n${visitTime ? "Visita agendada para" : "Alerta agendado para"}: ${new Date(visitTime || n.reminder_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})} (Brasília)\n${origin}/tarefas?task=${n.task_id}`
           : n.kind === "completed"
           ? `✅ *Tarefa concluída*\n*TAR-${n.task_id} · ${n.title}*\nOrigem: ${n.origin}\nEquipamento: ${n.equipment_name || "Não informado"}\nCliente: ${n.customer || "Não informado"}\nConclusão: ${n.completed_at ? new Date(n.completed_at).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"}) : "Registrada"}\nConfira: ${origin}/tarefas?task=${n.task_id}`
           : `${n.assigned_to === n.recipient ? "📋 *Nova tarefa atribuída a você*" : n.source_key?.startsWith('time-request:') ? "📋 *Solicitação de apontamento para acompanhar*" : "📋 *Responsável da tarefa atualizado*"}\n*TAR-${n.task_id} · ${n.title}*\nEtapa: ${n.stage_name || "Não definida"}\nResponsável: ${n.assignee_name || "Não atribuído"}\nOrigem: ${n.origin}\nEquipamento: ${n.equipment_name}\nCliente: ${n.customer || "Não informado"}${n.assignment_reason ? `\nJustificativa: ${n.assignment_reason}` : ""}\nAbra para acompanhar: ${origin}/tarefas?task=${n.task_id}`,

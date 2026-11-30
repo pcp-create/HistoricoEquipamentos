@@ -547,6 +547,8 @@
 .new-os .crm-proposal-stages nav button[aria-current="step"]{background:#24639c;color:#fff;font-weight:700;}
 .new-os .crm-proposal-stages nav button:hover:not(:disabled){background:#dceafa;}
 .new-os .crm-proposal-stages nav button[aria-current="step"]:hover:not(:disabled){background:#1d5284;}
+.new-os .crm-proposal-stages nav button[data-stage="order"][aria-current="step"]{background:#15803d;color:#fff;}
+.new-os .crm-proposal-stages nav button[data-stage="order"][aria-current="step"]:hover:not(:disabled){background:#166534;}
 
 .quote-price-approval-footer{display:flex;justify-content:flex-end;padding-top:8px;}
 .quote-price-approval-footer .crm-item-price-approved{max-width:none;margin:0;text-align:right;align-items:center;}

@@ -1,3 +1,4 @@
+import { visitReminderTime } from "./reminder-visit-time";
 import {canViewTask} from "./privacy";
 import "server-only";
 import type { PoolClient } from "pg";
@@ -153,7 +154,7 @@ export async function claimReminders(origin: string) {
     await c.query("BEGIN READ WRITE");
     const rows = (
       await c.query(
-        `SELECT r.*,to_jsonb(t)->>'restricted' restricted,u.role recipient_role,t.title,t.origin,t.status,t.assigned_to,t.followers,u.enabled,u.phone FROM web_task_reminders r JOIN web_tasks t ON t.id=r.task_id LEFT JOIN web_user_access u ON u.email=r.recipient LEFT JOIN web_task_reminder_series s ON s.id=r.series_id WHERE (r.series_id IS NULL OR s.active) AND r.state='pending' AND r.attempts=0 AND r.scheduled_at<=now() AND (r.leased_until IS NULL OR r.leased_until<now()) ORDER BY r.scheduled_at LIMIT 20 FOR UPDATE OF r SKIP LOCKED`,
+        `SELECT r.*,to_jsonb(t)->>'restricted' restricted,u.role recipient_role,t.title,t.origin,t.status,t.assigned_to,t.followers,t.source_key,u.enabled,u.phone FROM web_task_reminders r JOIN web_tasks t ON t.id=r.task_id LEFT JOIN web_user_access u ON u.email=r.recipient LEFT JOIN web_task_reminder_series s ON s.id=r.series_id WHERE (r.series_id IS NULL OR s.active) AND r.state='pending' AND r.attempts=0 AND r.scheduled_at<=now() AND (r.leased_until IS NULL OR r.leased_until<now()) ORDER BY r.scheduled_at LIMIT 20 FOR UPDATE OF r SKIP LOCKED`,
       )
     ).rows;
     const result = [];
@@ -178,11 +179,12 @@ export async function claimReminders(origin: string) {
         "UPDATE web_task_reminders SET lease_token=$2,leased_until=now()+interval '30 minutes',attempts=attempts+1 WHERE id=$1",
         [r.id, token],
       );
+      const visitTime = await visitReminderTime(c, r);
       result.push({
         id: "reminder:" + r.id,
         token,
         number: r.phone,
-        text: `⏰ *Lembrete de tarefa*\n*TAR-${r.task_id} · ${r.title}*\nOrigem: ${r.origin}\nAgendado para: ${new Date(r.scheduled_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} (Brasília)\n${origin}/tarefas?task=${r.task_id}`,
+        text: `⏰ *Lembrete de tarefa*\n*TAR-${r.task_id} · ${r.title}*\nOrigem: ${r.origin}\n${visitTime ? "Visita agendada para" : "Alerta agendado para"}: ${new Date(visitTime || r.scheduled_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} (Brasília)\n${origin}/tarefas?task=${r.task_id}`,
       });
     }
     await c.query("COMMIT");
