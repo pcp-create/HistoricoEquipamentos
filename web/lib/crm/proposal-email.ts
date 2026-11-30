@@ -1,3 +1,4 @@
+import { crmProposalFilename } from "./proposal-filename-store";
 import { proposalCode } from "./proposal-code";
 import 'server-only';
 import {randomUUID} from 'node:crypto';
@@ -28,7 +29,7 @@ export async function proposalEmailDetails(id:string,actor?:string,input?:any){
   db.query(`SELECT id,COALESCE(to_jsonb(c)->'field_overrides'->>'name',name) name,COALESCE(to_jsonb(c)->'field_overrides'->>'email',email) email,job_title FROM web_customer_contacts c WHERE customer_key=$1 AND to_jsonb(c)->>'deleted_at' IS NULL ORDER BY lower(name),id`,[customerKey]),
   db.query("SELECT payload->>'email' email FROM m8_customer_directory WHERE person_id=$1 AND company_id=$2 LIMIT 1",[proposal.document.customer||null,proposal.company_id]),
  ]);
- return {config:validateCustomerEmail(settings.rows[0]?.document),contacts:contacts.rows,saved,canCreate:!!customerKey,defaultEmail:customer.rows[0]?.email||'',customer:proposal.customer_name,equipment:proposal.names?.equipment||'',number:proposal.number};
+ return {filename:await crmProposalFilename(proposal),config:validateCustomerEmail(settings.rows[0]?.document),contacts:contacts.rows,saved,canCreate:!!customerKey,defaultEmail:customer.rows[0]?.email||'',customer:proposal.customer_name,equipment:proposal.names?.equipment||'',number:proposal.number};
 }
 export async function saveProposalEmailSettings(input:any,actor:string){
  const config=validateCustomerEmail(input);
@@ -68,7 +69,7 @@ async function renderProposalEmail(input:any,deps=defaultEmailDeps){
  const bodyHtml=typeof input?.bodyHtml==='string'?input.bodyHtml:undefined;
  const prepared=await renderProposalDelivery(input,deps);
  const {proposal,pdf,revision}=prepared;
- const raw=Buffer.from(emailMessage({to,subject,body,bodyHtml,filename:text(input?.filename || `Proposta-${proposalCode(proposal)}-Rev-${revision}.pdf`,220,true),pdf})).toString('base64url');
+ const raw=Buffer.from(emailMessage({to,subject,body,bodyHtml,filename:await crmProposalFilename({...proposal,document:prepared.draft}),pdf})).toString('base64url');
  return {...prepared,to,raw};
 }
 export async function prepareProposalEmail(input:any){
