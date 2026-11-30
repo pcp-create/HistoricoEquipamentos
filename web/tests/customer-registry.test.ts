@@ -36,10 +36,11 @@ test('customer registry includes new ERP customers and keeps internal assignee a
  assert.equal((await customerRegistry(1)).rows.find(r=>r.id==='7')?.seller,'Carlos');
  assert.ok(calls.every(path=>path.startsWith('/v1/configuracoes/cliente/7')));
  await db.exec("CREATE TABLE web_access_events(event text,email text,actor text,details jsonb)");
- const writes:any[]=[];let primary=9;
+ const writes:any[]=[];let primary=9;let active=true;
  const factory=(async()=>async(path:string,body?:any,method?:string)=>{
   if(body){writes.push({path,body,method});primary=body.vendedorId;return {};}
-  if(path.startsWith('/v1/configuracoes/vendedor/'))return {id:10,ativo:true};
+  if(path.startsWith('/v1/configuracoes/vendedor/'))throw Error('Não consultar detalhe sem ID');
+  if(path.startsWith('/v1/configuracoes/vendedor?'))return [{id:10,ativo:active}];
   if(path.includes('/vendedor?'))return [{vendedorId:primary,vendedorNome:primary===10?'Maria':'Carlos',padrao:true}];
   return {razaoSocial:'Cliente atualizado'};
  }) as any;
@@ -47,6 +48,9 @@ test('customer registry includes new ERP customers and keeps internal assignee a
  await assert.rejects(()=>saveCustomer({...save,editM8:false},'a@test',factory),/Ative/);
  await assert.rejects(()=>saveCustomer({...save,before:{vendedorId:'8'}},'a@test',factory),/alterado no M8/);
  await assert.rejects(()=>saveCustomer({...save,changes:{vendedorId:''}},'a@test',factory),/vendedor M8 válido/);
+ active=false;
+ await assert.rejects(()=>saveCustomer(save,'a@test',factory),/vendedor M8 ativo/);
+ active=true;
  assert.equal(writes.length,0);
  await saveCustomer(save,'a@test',factory);
  assert.deepEqual(writes,[{path:'/v1/configuracoes/cliente/7/vendedor',body:{vendedorId:10,padrao:true},method:'POST'}]);

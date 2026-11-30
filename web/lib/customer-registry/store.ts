@@ -69,8 +69,8 @@ async function saveCustomerUnlocked(body:any,actor:string,sessionFactory:typeof 
    if(!Array.isArray(links))throw Error('Vínculos M8 inválidos.');
    const primary=links.find((s:any)=>s.padrao)||(links.length===1?links[0]:null);
    if(String(primary?.vendedorId||'')!==String(body.before?.vendedorId||''))throw new AdminInputError('O vendedor foi alterado no M8. Sincronize antes de enviar.');
-   const selected=await session(`/v1/configuracoes/vendedor/${Number(requestedSeller)}`);
-   if(Number(selected?.id)!==Number(requestedSeller)||selected.ativo===false)throw new AdminInputError('Selecione um vendedor M8 ativo.');
+   const selected=(await activeCustomerSellers(session)).find(s=>s.id===String(Number(requestedSeller)));
+   if(!selected)throw new AdminInputError('Selecione um vendedor M8 ativo.');
   }
   for(const key of Object.keys(patch))if(String(remote[key]??'')!==String(body.before?.[key]??''))throw new AdminInputError('O cliente foi alterado no M8. Sincronize antes de enviar.');
   if(Object.keys(patch).length)await session(`/v1/configuracoes/cliente/${id}`,patch,'PATCH');
@@ -100,7 +100,7 @@ export async function saveCustomer(body:any,actor:string,sessionFactory:typeof m
 }
 
 export async function customerLookups(company:number,sessionFactory:typeof m8Session=m8Session){
- const session=await sessionFactory(company),classifications:any[]=[],sellers:any[]=[];
+ const session=await sessionFactory(company),classifications:any[]=[];
  for(let page=1;page<=100;page++){
   const rows=await session(`/v1/configuracoes/classificacaopessoa?Page=${page}&PageSize=1000`);
   if(!Array.isArray(rows))throw Error('Classificações M8 inválidas.');
@@ -108,11 +108,15 @@ export async function customerLookups(company:number,sessionFactory:typeof m8Ses
   if(rows.length<1000)break;
   if(page===100)throw Error('Limite de classificações atingido.');
  }
+ return {classifications,sellers:await activeCustomerSellers(session)};
+}
+async function activeCustomerSellers(session:Awaited<ReturnType<typeof m8Session>>) {
+ const sellers:{id:string,name:string}[]=[];
  for(let page=1;page<=100;page++){
   const rows=await session(`/v1/configuracoes/vendedor?Page=${page}&PageSize=1000`);
   if(!Array.isArray(rows))throw Error('Vendedores M8 inválidos.');
-  sellers.push(...rows.filter(row=>row.ativo!==false).map(row=>({id:String(row.id),name:row.razaoSocial||row.fantasia||String(row.id)})));
-  if(rows.length<1000)return {classifications,sellers};
+  sellers.push(...rows.filter(row=>row.ativo!==false&&row.bloqueado!==true&&String(row.bloqueado).toLowerCase()!=='sim').map(row=>({id:String(row.id),name:row.razaoSocial||row.fantasia||String(row.id)})));
+  if(rows.length<1000)return sellers;
  }
  throw Error('Limite de vendedores atingido.');
 }
