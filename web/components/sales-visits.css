@@ -1183,7 +1183,6 @@
 .visit-lead-seller-form button { display: inline-flex; align-items: center; gap: 6px; }
 
 .sales-visit-purpose > span > b { color:#b42318; }
-.sales-visit-purpose[data-required-empty="true"] .order-search-select .order-search-trigger { background-color:#ffe3e3; border-color:#cf6262; }
 
 .visit-opportunity-switch { display:flex; align-items:center; gap:12px; background:transparent; border:0; padding:12px 0; color:#294d6a; font:inherit; cursor:pointer; }
 .visit-opportunity-switch-track { display:inline-flex; align-items:center; width:40px; height:24px; padding:3px; box-sizing:border-box; border-radius:20px; background:#9aabba; }
