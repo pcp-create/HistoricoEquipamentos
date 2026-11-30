@@ -1,3 +1,4 @@
+import { resolveEquipmentOperations } from "../equipment-management/automatic-operation-store";
 import "server-only";
 import { database } from "../db";
 import { rentalUsage } from "../equipment-management/rental-usage";
@@ -13,6 +14,7 @@ export async function loadReport(kind: ReportKind) {
   const usage = await rentalUsage(
     rows.filter((e) => e.rental).map((e) => e.id),
   );
+  await resolveEquipmentOperations(rows, usage);
   return buildReport(
     rows.map((e) => ({ ...e, usage: usage.get(e.id) })) as Source[],
     kind,

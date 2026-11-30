@@ -40,6 +40,11 @@ test("equipment plans persist independently of M8, enforce scope/concurrency and
     );
     for (const file of ["008_administration.sql", "009_employees.sql", "010_tasks.sql", "011_task_kanban.sql", "012_manual_tasks.sql", "016_task_order_links.sql", "020_task_process_history.sql", "028_service_scheduling.sql"])
       await db.exec(readFileSync(new URL("../sql/" + file, import.meta.url), "utf8"));
+    await db.exec(`CREATE TABLE service_order_registries(kind text,id integer,name text,active boolean);
+      INSERT INTO service_order_registries VALUES
+      ('service-types',1,'Preventiva cadastrada',true),
+      ('service-types',2,'Atendimento inativo',false),
+      ('service-origins',3,'Origem não é atendimento',true);`);
     const query = db.query.bind(db);
     global.historyPool = {
       query,
@@ -89,6 +94,7 @@ test("equipment plans persist independently of M8, enforce scope/concurrency and
       user,
     );
     let detail = await equipmentDetail("100");
+    assert.deepEqual(detail.attendanceTypes, ["Preventiva cadastrada"]);
     assert.equal(detail.clients.length, 1);
     assert.equal(detail.plans.length, 2);
     const plan = detail.plans.find((p: any) => p.document.hours === 4000);

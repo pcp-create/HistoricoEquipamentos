@@ -1,3 +1,5 @@
+import { operationReadings, resolveEquipmentOperations } from "./automatic-operation-store";
+import { resolveOperation } from "./automatic-operation";
 import {equipmentRelationshipStates,annotateEquipmentClients} from '../equipment/relationship-state';
 
 import { matchesSearch } from "@/lib/filters";
@@ -97,6 +99,7 @@ export async function equipmentList(params: URLSearchParams) {
   const rentalStates = await rentalStatuses(
     rows.filter((e) => e.rental).map((e) => e.id),
   );
+  await resolveEquipmentOperations(rows, usage);
   const all = rows
     .map((e) => {
       const planned = predictPlans(byEquipment.get(e.id) || [], { ...emptyOperating, ...e.settings }, undefined, usage.get(e.id));
@@ -220,6 +223,7 @@ export async function equipmentDetail(raw: string) {
       [id],
     )
   ).rows[0] || { document: emptyOperating, version: null };
+  settings.document = resolveOperation(settings.document, (await operationReadings([id])).get(id) || [], equipment.usage);
   const relationship=(await equipmentRelationshipStates(db,[id])).get(id);
   const annotated=annotateEquipmentClients(clients,relationship);clients.splice(0,clients.length,...annotated);
   if(!settings.document.inactivation||settings.document.inactivation.erpStatus==='confirmed'){settings.document={...settings.document};if(relationship?.inactivation)settings.document.inactivation=relationship.inactivation;else delete settings.document.inactivation;}
@@ -268,7 +272,7 @@ export async function equipmentDetail(raw: string) {
   return {
     equipment,
     clients,
-    attendanceTypes: (await db.query("SELECT DISTINCT tipo_atendimento_nome AS name FROM m8_ordens_servico WHERE NULLIF(trim(tipo_atendimento_nome),'') IS NOT NULL ORDER BY name")).rows.map(r=>r.name),
+    attendanceTypes: (await db.query("SELECT DISTINCT name FROM service_order_registries WHERE kind='service-types' AND active AND NULLIF(trim(name),'') IS NOT NULL ORDER BY name")).rows.map(r=>r.name),
     quoteClients: await planClients(db, id),
     settings,
     plans,
@@ -316,6 +320,11 @@ export async function saveEquipment(input: any, user: AuthUser) {
       planId: string | null = null;
     if (input.action === "settings") {
       after = parseOperating(input.document);
+      if (after.operationMode === "automatic") {
+        const resolved = resolveOperation(after, (await operationReadings([equipment], c)).get(equipment) || [], exists.rental ? (await rentalUsage([equipment])).get(equipment) : undefined);
+        if (resolved.operationMode !== "automatic") throw new EquipmentInputError("São necessárias duas leituras de manutenção consistentes para o cálculo automático.");
+        after.hoursDay = resolved.hoursDay; after.daysYear = 365;
+      }
       if (exists.rental) after.ownership = "own";
       before =
         (

@@ -1,3 +1,4 @@
+import {visitOpportunityContext,transferVisitOpportunity} from "./visit-opportunity";
 import {opportunityStageSinceSql,proposalDisplayStatusSql,proposalStageSinceSql} from './stage-sql';
 import {stageLimitSettings} from './stage-limit-store';
 import {stageLimit} from './stage-limits';
@@ -87,6 +88,16 @@ export async function saveOpportunity(raw:any,actor:string){
  if(lead&&raw.customerId)throw new CrmError('Selecione um cliente ou um lead.');
  if(![1,2,27404].includes(company)||!['open','lost','cancelled','won'].includes(raw.status??'open'))throw new CrmError('Empresa ou situação inválida.');
  return write(async c=>{
+ let sourceVisit:any=null;
+ if(raw.sourceVisitId){
+  uuid(raw.sourceVisitId);
+  await c.query('SELECT id FROM web_sales_visits WHERE id=$1 FOR UPDATE',[raw.sourceVisitId]);
+  sourceVisit=await visitOpportunityContext(raw.sourceVisitId,actor,c);
+  if(sourceVisit.opportunity_id)return (await c.query('SELECT * FROM crm_opportunities WHERE id=$1',[sourceVisit.opportunity_id])).rows[0];
+  if(String(customer||'')!==String(sourceVisit.initial.customer_id)||String(lead||'')!==String(sourceVisit.initial.lead_id))throw new CrmError('Mantenha o cliente da visita para gerar esta oportunidade.');
+  raw.commercial={...raw.commercial,origin:'visit',stage:'proposal'};
+ }
+
  const t=(await c.query('SELECT id FROM crm_opportunity_types WHERE id=$1 AND active',[type])).rows[0];
  const user=lead?(await c.query('SELECT enabled,role FROM web_user_access WHERE email=$1',[actor])).rows[0]:null;
  const client=lead?(await c.query('SELECT name FROM web_sales_leads WHERE id=$1',[lead])).rows[0]:(await c.query('SELECT name FROM m8_customer_directory WHERE person_id=$1 ORDER BY company_id LIMIT 1',[customer])).rows[0];
@@ -118,6 +129,7 @@ export async function saveOpportunity(raw:any,actor:string){
  const originLead=lead || old?.lead_id || (accountChanged&&old?.customer_id?null:old?.origin_lead_id) || null;
  const args=[id,type,title,customer,client.name,company,raw.status??'open',text(raw.notes??'',10000),actor,JSON.stringify(commercial),lead,originLead];
  const row=(await c.query(old?`UPDATE crm_opportunities SET type_id=$2,title=$3,customer_id=$4,customer_name=$5,company_id=$6,status=$7,notes=$8,updated_by=$9,updated_at=now(),version=version+1,commercial=$10::jsonb,lead_id=$11,origin_lead_id=$12 WHERE id=$1 RETURNING *`:`INSERT INTO crm_opportunities(id,type_id,title,customer_id,customer_name,company_id,status,notes,created_by,updated_by,commercial,lead_id,origin_lead_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10::jsonb,$11,$12) RETURNING *`,args)).rows[0];
+ if(sourceVisit)await transferVisitOpportunity(c,sourceVisit.visit,row,actor,sourceVisit.customer);
  if(row.status==='lost'&&(old?.status!=='lost'||!old?.commercial?.loss?.taskId)){
   row.commercial.loss=await createOpportunityLossTask(c,row,actor,loss!);
   await c.query('UPDATE crm_opportunities SET commercial=$2::jsonb WHERE id=$1',[id,JSON.stringify(row.commercial)]);

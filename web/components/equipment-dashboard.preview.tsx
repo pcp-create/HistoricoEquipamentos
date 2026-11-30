@@ -2,6 +2,7 @@
 import ActionNotice from "./action-notice";
 import {rentalExportRows} from "@/lib/equipment-management/rental-export";
 import "./equipment-activity.css";
+import "./equipment-operation.css";
 import {EquipmentOccurrenceHistory} from "./equipment-occurrences";
 import "./rental-equipment.css";
 import RentalRatingFilter from "./rental-rating-filter";
@@ -1258,6 +1259,23 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
                   >
                     <fieldset disabled={saving}>
                       <legend>Operação e leitura do equipamento</legend>
+                      <div className="equipment-operation-mode">
+                        <button type="button" role="switch" aria-checked={operating.operationMode === 'automatic'}
+                          disabled={!detail.settings.document.automaticOperation && operating.operationMode !== 'automatic'}
+                          onClick={() => {
+                            const automatic = operating.operationMode !== 'automatic';
+                            const calculation = detail.settings.document.automaticOperation;
+                            setOperating({ ...operating, operationMode: automatic ? 'automatic' : 'manual',
+                              ...(automatic ? { manualHoursDay: operating.hoursDay, manualDaysYear: operating.daysYear, hoursDay: calculation.hoursDay, daysYear: 365 }
+                                : { hoursDay: operating.manualHoursDay ?? operating.hoursDay, daysYear: operating.manualDaysYear ?? operating.daysYear }) });
+                          }}>
+                          <span className="equipment-operation-track" aria-hidden="true" />
+                          Cálculo automático de horas por dia
+                        </button>
+                        <small>{operating.operationMode === 'automatic' && detail.settings.document.automaticOperation
+                          ? `Automático: (${detail.settings.document.automaticOperation.end} − ${detail.settings.document.automaticOperation.start}) h ÷ ${detail.settings.document.automaticOperation.days} dias. Leituras de ${date(detail.settings.document.automaticOperation.from)} e ${date(detail.settings.document.automaticOperation.to)}. ${detail.equipment.rental ? 'Considera os dias em locação ou empréstimo.' : 'Média por dia corrido; base anual de 365 dias.'}`
+                          : detail.settings.document.automaticOperation ? 'Modo manual: informe o regime de operação do equipamento.' : 'Modo manual: são necessárias duas leituras de manutenção em datas distintas, sem divergências e com média de até 24 h/dia.'}</small>
+                      </div>
                       <div className="equipment-form-grid">
                         <label>
                           Classificação
@@ -1283,10 +1301,11 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
                           Horas de operação por dia
                           <input
                             type="number"
-                            min="0.001"
+                            min={operating.operationMode === "automatic" ? "0" : "0.001"}
                             max="24"
                             step="0.001"
-                            value={operating.hoursDay ?? ""}
+                            readOnly={operating.operationMode === "automatic"}
+                            value={operating.operationMode === "automatic" && operating.hoursDay != null ? Number(operating.hoursDay.toFixed(3)) : operating.hoursDay ?? ""}
                             onChange={(e) =>
                               setOperating({
                                 ...operating,
@@ -1302,6 +1321,7 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
                             type="number"
                             min="1"
                             max="365"
+                            readOnly={operating.operationMode === "automatic"}
                             value={operating.daysYear ?? ""}
                             onChange={(e) =>
                               setOperating({

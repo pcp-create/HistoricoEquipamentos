@@ -33,6 +33,7 @@ export function addMonths(value: string, months: number) {
   return target.toISOString().slice(0, 10);
 }
 export type Operating = {
+  operationMode?: "manual" | "automatic";
   hoursDay: number | null;
   daysYear: number | null;
   meter: number | null;
@@ -55,7 +56,7 @@ export type RentalUsage = {
   intervals: { start: string; end: string | null }[];
   incomplete: boolean;
 };
-function workingDays(from: string, to: string, usage: RentalUsage) {
+export function workingDays(from: string, to: string, usage: RentalUsage) {
   const spans = usage.intervals
     .map((i) => [
       Math.max(day(from), day(i.start)),
@@ -97,7 +98,7 @@ export function estimateCurrentMeter(
     daysYear == null ||
     !Number.isFinite(hoursDay) ||
     !Number.isFinite(daysYear) ||
-    hoursDay <= 0 ||
+    hoursDay < 0 ||
     hoursDay > 24 ||
     daysYear < 1 ||
     daysYear > 365
@@ -253,9 +254,13 @@ export function parseOperating(v: any): Operating {
     throw new EquipmentInputError("Dados inválidos.");
   if (!["unknown", "customer", "own"].includes(v.ownership))
     throw new EquipmentInputError("Classificação inválida.");
+  if (v.operationMode != null && !["manual", "automatic"].includes(v.operationMode)) throw new EquipmentInputError("Modo de operação inválido.");
   const r = {
+    ...(v.operationMode ? { operationMode: v.operationMode } : {}),
+    manualHoursDay: number(v.manualHoursDay, 24),
+    manualDaysYear: number(v.manualDaysYear, 365, true, 1),
     ownership: v.ownership,
-    hoursDay: number(v.hoursDay, 24, false, 0.001),
+    hoursDay: number(v.hoursDay, 24, false, v.operationMode === "automatic" ? 0 : 0.001),
     daysYear: number(v.daysYear, 365, true, 1),
     meter: number(v.meter, 100000000),
     meterDate: pastDate(v.meterDate),

@@ -1,3 +1,4 @@
+import { resolveEquipmentOperations } from "../equipment-management/automatic-operation-store";
 import { predictPlans as predictExclusivePlans } from "../equipment-management/preventive-hierarchy";
 import {
   predictPlans,
@@ -49,6 +50,7 @@ export async function taskSources(
   const statuses = await rentalStatuses(rentalIds),
     usage = await rentalUsage(rentalIds),
     today = brazilToday();
+  await resolveEquipmentOperations(rows, usage);
   const result: TaskSource[] = [];
   for (const e of rows) {
     const rental = statuses.get(e.id),

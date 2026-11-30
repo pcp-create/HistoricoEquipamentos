@@ -83,6 +83,7 @@ type Form = {
   seller?: string;
   contact_id?:string;
   whatsappAt?:string;
+  generateOpportunity?:boolean;
   mode: "schedule" | "history" | "complete";
   id: string;
   version?: number;
@@ -343,7 +344,7 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
     if(form.lead && !form.city.trim()){setEditingLeadAddress(true);setError("Informe a cidade do Lead ou selecione uma localização no mapa.");return;}
     if (!form.lead && !form.customer_key) { setError("Selecione o cliente."); return; }
     if (form.mode !== "complete" && !form.purpose_id) { setError("Selecione a finalidade da visita."); return; }
-    const hasFollowUp=form.mode!=='schedule'&&await new Promise<boolean>(resolve=>setFollowUpChoice(()=>resolve));
+    const hasFollowUp=form.mode!=='schedule'&&(form.generateOpportunity || await new Promise<boolean>(resolve=>setFollowUpChoice(()=>resolve)));
     setFollowUpChoice(null);
     setBusy(true);
     setError("");
@@ -394,6 +395,7 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
         setQuery("");
         setFilter("all");
       }
+      if(form.generateOpportunity && form.mode!=="schedule"){window.location.assign("/crm?tab=opportunities&visitOpportunity="+encodeURIComponent(form.id));return;}
       if(hasFollowUp){setPendingVisitTask({visit:{id:form.id,customer_key:form.lead?'lead:'+form.leadId:form.customer_key,scheduled_at:date,completed_at:date,contact:form.contact,phone:form.phone,description:form.description,outcome:form.outcome,status:'completed',version:0,purpose_name:data?.purposes?.find(p=>p.id===form.purpose_id)?.name},customer:form.lead?form.leadName:(formCustomer?.name||'Cliente')});}
       if(scheduleOnly&&form.mode==='schedule'){await onScheduled?.();return;}
       if(form.mode!=='schedule')setNextVisit({...form,customerName:form.lead?form.leadName:(formCustomer?.name||customerMap.get(form.customer_key)?.name||'Cliente'),mode:'schedule',id:crypto.randomUUID(),version:undefined,customer_key:form.lead?'lead:'+form.leadId:form.customer_key,lead:false,description:'',outcome:'',purpose_id:'',scheduled_at:'',whatsappAt:''});
@@ -559,7 +561,7 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
           </a>
         </div>}
         {home ? <>
-          {error && !sessionExpired && <ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>}
+          {error && !sessionExpired && !form && <ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>}
           {loading && !data && <p role="status">Carregando seu portal…</p>}
           <nav className="field-home" aria-label="Serviços do portal">
             <button disabled={!data} onClick={() => setHome(false)}>
@@ -598,7 +600,7 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
             );
           })}
         </nav>
-        {error && !sessionExpired && (
+        {error && !sessionExpired && !form && (
           <ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>
         )}
         {message && (
@@ -1144,9 +1146,10 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
                   }
                 />
               </label>
-              {form.mode !== "complete" && <label>Finalidade da Visita
+              {form.mode !== "complete" && <label className="sales-visit-purpose" data-required-empty={!form.purpose_id ? "true" : undefined}><span>Finalidade da Visita <b aria-hidden="true">*</b></span>
                 <OrderSearchSelect
                   label="Finalidade da Visita"
+                  required
                   placeholder="Selecione ou pesquise a finalidade"
                   value={form.purpose_id}
                   options={[...(data?.purposes || [])].sort((a,b)=>Number(a.id)-Number(b.id)).map(p=>({id:p.id,name:p.name,detail:p.description}))}
@@ -1192,6 +1195,7 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
             {form.lead&&form.mode==="schedule"&&<section className="visit-record-machines"><h3>Máquinas do novo Lead ({draftMachines.length})</h3><VisitMachineRegistration customer={'lead:'+form.leadId} name={form.leadName||'Novo Lead'} online={online&&!busy} draftMachines={draftMachines} onDraftMachines={updateDraftMachines}/></section>}
             {form.mode !== "schedule" && <VisitRecordFields key={`${form.id}:${form.customer_key||form.leadId}`} draftMachines={form.lead?draftMachines:undefined} onDraftMachines={form.lead?updateDraftMachines:undefined} customer={form.lead?undefined:form.customer_key} customerName={form.lead?form.leadName:formCustomer?.name} online={online} equipment={selectedEquipment} records={machineRecords} photos={visitPhotos} onRecords={setMachineRecords} onPhotos={setVisitPhotos} onBusy={setPreparingPhotos} disabled={busy}/>}
             <p className="sales-muted">A visita gera uma tarefa automática para o vendedor responsável. Quem cria a visita fica em Acompanhamento. Ao concluir a visita, informe se há pendências: a mesma tarefa poderá continuar aberta e ser direcionada a outro responsável.</p>
+            {form.mode!=="schedule"&&<button type="button" className="visit-opportunity-switch" role="switch" aria-checked={!!form.generateOpportunity} disabled={busy} onClick={()=>setForm({...form,generateOpportunity:!form.generateOpportunity})}><span className="visit-opportunity-switch-track" aria-hidden="true"><span/></span>Gerar Oportunidade de Venda</button>}
             {form.mode==="schedule"&&<><label className="sales-check visit-alert-toggle"><input type="checkbox" checked={whatsapp} onChange={e=>setWhatsapp(e.target.checked)}/>Agendar lembrete da tarefa para o vendedor</label>
             {whatsapp&&<label>Data e hora do alerta (Brasília)<DateTimePicker label="Data e hora do alerta (Brasília)" required value={form.whatsappAt||''} onChange={value=>setForm({...form,whatsappAt:value})}/><small>O lembrete será enviado ao WhatsApp do vendedor responsável pela visita.</small></label>}</>}
             <p className="sales-muted">

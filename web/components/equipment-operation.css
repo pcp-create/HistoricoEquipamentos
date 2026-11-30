@@ -1,0 +1,8 @@
+.equipment-operation-mode { display:flex; flex-direction:column; gap:8px; margin:12px 0 20px; }
+.equipment-operation-mode button { display:flex; align-items:center; gap:10px; align-self:flex-start; background:transparent; border:0; padding:4px 0; color:inherit; font:inherit; cursor:pointer; }
+.equipment-operation-mode button:disabled { opacity:.65; cursor:not-allowed; }
+.equipment-operation-track { width:38px; height:22px; border-radius:20px; background:#8193a8; padding:3px; flex-shrink:0; }
+.equipment-operation-track::after { content:""; display:block; width:16px; height:16px; border-radius:50%; background:white; transition:transform .15s; }
+[aria-checked="true"] > .equipment-operation-track { background:#2563a6; }
+[aria-checked="true"] > .equipment-operation-track::after { transform:translateX(16px); }
+.equipment-operation-mode small { color:#607b99; }

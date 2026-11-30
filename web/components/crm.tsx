@@ -179,7 +179,8 @@ export default function Crm() {
     opportunityRequest.current++;
     setOpportunity(null);
     const url = new URL(window.location.href);
-    if (url.searchParams.has("opportunity")) {
+    if (url.searchParams.has("opportunity") || url.searchParams.has("visitOpportunity")) {
+      url.searchParams.delete("visitOpportunity");
       url.searchParams.delete("opportunity");
       window.history.replaceState(null, "", url);
     }
@@ -203,6 +204,18 @@ export default function Crm() {
     window.history.replaceState(null, "", url);
     void open(linkedOpportunity);
   }, [linkedOpportunity]);
+  const sourceVisit = params.get("visitOpportunity");
+  useEffect(() => {
+    if (!sourceVisit) return;
+    let active = true;
+    crmApi("?visitOpportunity=" + encodeURIComponent(sourceVisit)).then(result => {
+      if (!active) return;
+      setKind("opportunities");
+      if (result.opportunity_id) void open(result.opportunity_id);
+      else setOpportunity(result.initial);
+    }).catch(e => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [sourceVisit]);
   function selectTab(key: string) {
     closeOpportunity();
     setKind(key);
@@ -879,6 +892,7 @@ function OpportunityDialog({
       if(accountKind==='lead'&&!form.leadId)throw Error('Selecione um lead cadastrado.');
       const row = await crmApi("", {
         action: "save-opportunity",
+        sourceVisitId: data.id ? undefined : initial.sourceVisitId,
         ...form,
         status:statusOverride||form.status,
         id: request.current,
