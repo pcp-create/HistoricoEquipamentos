@@ -46,7 +46,7 @@ export function modulesForPath(path:string):string[]{
  if(/^\/(visitas\/gestao|api\/visits\/management)(\/|$)/.test(path))return ['gestao-visitas'];
  if(path.startsWith('/modulos/'))return [path.split('/')[2]];
  const roots:[RegExp,string[]][]=[
- [/^\/(configuracoes|api\/contact-job-types|api\/catalog-configuration)(\/|$)/,['configuracoes']],
+ [/^\/(configuracoes|api\/contact-job-types|api\/preventive-plan-list|api\/catalog-configuration)(\/|$)/,['configuracoes']],
  [/^\/(tecnico|api\/field)(\/|$)/,['portal-tecnico']],
  [/^\/(visitas|api\/visits)(\/|$)/,['visitas','gestao-visitas']],
  [/^\/(administracao|api\/admin)(\/|$)/,['administracao']],

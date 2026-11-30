@@ -31,6 +31,7 @@ export const MODULE_SECTIONS:Record<string,ModuleSection[]>={
   section('equipamentos','clientes','Cliente / Equipamento','/equipamentos/clientes'),
  ],
  configuracoes:[
+  section('configuracoes','listas','Listas','/configuracoes/listas','/api/preventive-plan-list'),
   section('configuracoes','catalogo','Catálogo do fabricante','/configuracoes','/api/catalog-configuration'),
   section('configuracoes','cadastros','Cadastros','/configuracoes/cadastros'),
   section('configuracoes','crm','Tipos de Oportunidades / Tipos de Proposta','/configuracoes/cadastros/crm'),

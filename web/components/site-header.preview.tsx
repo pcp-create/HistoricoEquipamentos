@@ -29,6 +29,7 @@ const screens: Record<string, { label: string; modules: string[] }> = {
   salesProjection: {label:"Projeção de Vendas",modules:["crm"]},
   warehouse: {label:"Entrega de materiais",modules:["almoxarifado"]},
   workshop: {label:"Painel da oficina",modules:["oficina"]},
+  lists: {label:"Listas",modules:["configuracoes"]},
   registries: {label:"Cadastros",modules:["configuracoes"]},
   visitsManagement: { label: "Gestão de Visitas", modules: ["visitas"] },
   leakage: { label: "Gerar Relatório Caça Vazamento", modules: ["assistencia-tecnica"] },
@@ -76,6 +77,7 @@ export default function SiteHeader({
     | "workshop"
     | "warehouse"
     | "registries"
+    | "lists"
     | "visitsManagement"
     | "leakage"
     | "vibration"
