@@ -1061,10 +1061,11 @@ body .crm-workspace nav.app-section-tabs {
 .crm-subproducts-content{padding:16px 20px;display:grid;gap:12px}
 .crm-subproducts-content p{margin:0;color:var(--muted,#64748b)}
 .crm-subproducts-content>.button{justify-self:start}
-.crm-subproduct-row{display:grid;grid-template-columns:minmax(180px,2fr) minmax(130px,1fr) minmax(140px,1fr) minmax(140px,1fr) auto;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid #dce6f0}
+.crm-subproduct-row{display:grid;grid-template-columns:minmax(180px,2fr) minmax(110px,.8fr) repeat(4,minmax(125px,1fr)) auto;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid #dce6f0}
 .crm-subproduct-row small,.crm-subproduct-row strong{display:block}
 .crm-subproduct-row small{color:var(--muted,#64748b)}
 .crm-subproduct-row input{width:100%}
+@media(min-width:761px) and (max-width:1150px){.crm-subproduct-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.crm-subproduct-row{grid-template-columns:1fr 1fr}.crm-subproduct-row>div:first-child{grid-column:1/-1}.crm-subproducts-content{padding:12px}}
 
 .crm-summary-table .crm-summary-subproduct td{background:#f7faff;padding-top:10px;padding-bottom:10px;color:#546b82;font-size:11px}

@@ -5,7 +5,8 @@ import QuoteCatalogPicker from './quote-catalog-picker';
 import type {OrderItem} from '@/lib/service-orders/model';
 import {quoteItemIdentity,type QuoteItem} from '@/lib/quotes/types';
 import {withCompositionCost,productCostLabel} from '@/lib/crm/product-cost-model';
-const money=(value?:string)=>Number(value)>0?Number(value).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'Não informado';
+const money=(value?:string)=>value!=null&&value!==''&&Number.isFinite(Number(value))&&Number(value)>=0?Number(value).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'Não informado';
+const costDate=(value?:string)=>{const date=new Date(value||'');return Number.isNaN(date.getTime())?'Não informada':date.toLocaleDateString('pt-BR',{timeZone:'UTC'});};
 export default function CrmSubproducts({item,disabled,customer,equipment,onChange}:{item:OrderItem;disabled:boolean;customer:string;equipment:string;onChange:(item:OrderItem)=>void}){
  const [catalog,setCatalog]=useState(false);
  const children=item.subproducts||[];
@@ -24,8 +25,10 @@ export default function CrmSubproducts({item,disabled,customer,equipment,onChang
   {children.map(child=><div className="crm-subproduct-row" key={child.code}>
    <div><strong>{child.name}</strong><small>Cód. {child.code} · {child.quote?.unit||'Unidade não informada'}</small></div>
    <label>Quantidade por kit<input aria-label={`Quantidade por kit: ${child.name}`} type="number" inputMode="decimal" min="0.001" step="0.001" disabled={disabled} value={child.quantity} onChange={e=>update(children.map(row=>row===child?{...row,quantity:e.target.value}:row))}/></label>
-   <div><small>{productCostLabel(child.unitCostSource)}</small><strong>{money(child.unitCost)}</strong></div>
-   <div><small>Custo por kit</small><strong>{Number(child.unitCost)>0&&Number(child.quantity)>0?money(String(Number(child.unitCost)*Number(child.quantity))):'Não informado'}</strong><small>Quantidade total: {(Number(child.quantity)*Number(item.quantity)).toLocaleString('pt-BR')}</small></div>
+   <div><small>Custo médio unitário</small><strong>{money(child.averageUnitCost ?? (child.unitCostSource==='average'?child.unitCost:undefined))}</strong></div>
+   <div><small>Custo da última compra</small><strong>{money(child.lastPurchaseCost)}</strong><small>Compra: {costDate(child.lastPurchaseAt)}</small></div>
+   <div><small>Custo fornecedor</small><strong>{money(child.supplierCost)}</strong><small>Atualização: {costDate(child.supplierCostAt)}</small></div>
+   <div><small>Custo por kit</small><strong>{Number(child.unitCost)>0&&Number(child.quantity)>0?money(String(Number(child.unitCost)*Number(child.quantity))):'Não informado'}</strong><small>Base: {productCostLabel(child.unitCostSource).replace("Custo unitário · ", "").replace("Custo médio unitário", "custo médio")}</small><small>Quantidade total: {(Number(child.quantity)*Number(item.quantity)).toLocaleString('pt-BR')}</small></div>
    <button type="button" className="button" aria-label={`Remover subproduto: ${child.name}`} disabled={disabled} onClick={()=>update(children.filter(row=>row!==child))}><Trash2 size={16}/></button>
   </div>)}
   {children.length>0&&<p><strong>Custo de uma unidade do kit: {money(item.unitCost)}</strong>{!Number(item.unitCost)&&' · Confira os materiais sem custo ou quantidade válida.'}</p>}

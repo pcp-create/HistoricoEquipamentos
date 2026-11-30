@@ -15,6 +15,8 @@ test('positive average wins; missing/zero average uses most recent positive cost
 test('fallback respects units and computes total and margin',()=>{
  const item:any={kind:'material',code:'18981',quantity:'2',price:'900',quote:{unit:'UN'}};
  const corrected=applyAverageCosts([item],[base])[0];
+ assert.equal(corrected.averageUnitCost,'0');
+ assert.equal(corrected.unitCost,'236.24');
  assert.equal(itemFinancials(corrected).cost,47248);
  assert.equal(itemFinancials(corrected).profit,132752);
  assert.equal(applyAverageCosts([{...item,quote:{unit:'L'}}],[base])[0].unitCostReason,'unit_mismatch');

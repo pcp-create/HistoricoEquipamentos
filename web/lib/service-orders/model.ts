@@ -12,6 +12,7 @@ export type OrderItem = {
   subproducts?: OrderItem[];
   availableStock?: number | null;
   stockAt?: string;
+  averageUnitCost?: string;
   lastPurchaseCost?: string;
   lastPurchaseAt?: string;
   supplierCost?: string;

@@ -52,6 +52,7 @@ export function applyAverageCosts(
       ...item,
       availableStock: mismatch ? null : row?.availableStock ?? null,
       stockAt: row?.stockAt,
+      averageUnitCost: !mismatch ? row?.unitCost : undefined,
       lastPurchaseCost: !mismatch ? row?.lastPurchaseCost : undefined,
       lastPurchaseAt: row?.lastPurchaseAt,
       supplierCost: !mismatch ? row?.supplierCost : undefined,
