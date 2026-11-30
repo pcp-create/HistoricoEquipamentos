@@ -1,4 +1,11 @@
-# Portal Técnico RJ — APK 2.2.33
+# Portal Técnico RJ — APK 2.2.34
+
+## Versão 2.2.34
+
+- Entrada de retirada de peças com teclado decimal e suporte a vírgula ou ponto, sem sugestão do valor reservado.
+- Foco de toque da WebView habilitado para os campos editáveis.
+- Avisos amarelos somem após três segundos; erros permanecem vermelhos. Removida a duplicação do aviso de atividade no relatório.
+- Instalar como atualização, sem desinstalar nem limpar os dados locais.
 
 ## Versão 2.2.33
 

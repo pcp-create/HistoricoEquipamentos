@@ -195,7 +195,9 @@ public class PortalActivity extends Activity {
             showMessage("Atualize o Android System WebView", "Atualize o componente na Play Store para utilizar o Portal Técnico RJ.");return;
         }
         if(web==null){
-            web=new WebView(this);WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
+            web=new WebView(this);web.setFocusable(true);web.setFocusableInTouchMode(true);
+            web.setOnTouchListener((view,event)->{if(event.getAction()==android.view.MotionEvent.ACTION_DOWN&&!view.hasFocus())view.requestFocus();return false;});
+            WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
             settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
             settings.setJavaScriptCanOpenWindowsAutomatically(false);settings.setGeolocationEnabled(true);
             CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);

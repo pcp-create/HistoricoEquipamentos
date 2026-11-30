@@ -412,6 +412,7 @@ function FieldOperation({ row, active, now, refresh, open, onToggle }: any) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
+    [warning, setWarning] = useState(""),
     [reading, setReading] = useState(""),
     [reason, setReason] = useState("");
   async function load() {
@@ -525,7 +526,7 @@ function FieldOperation({ row, active, now, refresh, open, onToggle }: any) {
       const needsActivity=!data?.reportSubmission&&!reportActivityRunning;
       setReportVisited(true);
       setView('report');
-      setError(needsActivity?'Inicie ou retome a atividade para editar o relatório e anexar fotos.':'');setMessage('');
+      setWarning(needsActivity?'Inicie ou retome a atividade para editar o relatório e anexar fotos.':'');setError('');setMessage('');
       // The operation detail already includes the report. Reuse a recent response.
       if(backgroundSavePending.current)return;
       if(data && Date.now()-lastLoadedAt.current<15000 && Number(row.version||0)<=Number(data.operation.version||0))return;
@@ -577,7 +578,7 @@ function FieldOperation({ row, active, now, refresh, open, onToggle }: any) {
         <ChevronDown size={18} />
       </button>
       {open && (
-        <FieldReportScreen open={open} busy={busy} heading={`OP${operationNumber(row.position)} · ${row.description||'Sem descrição'}`} title={`OS ${row.number} · ${row.customer||'Cliente não informado'}`} onClose={()=>{if(view){setView('');setError('');setMessage('');}else onToggle();}}>
+        <FieldReportScreen open={open} busy={busy} heading={`OP${operationNumber(row.position)} · ${row.description||'Sem descrição'}`} title={`OS ${row.number} · ${row.customer||'Cliente não informado'}`} onClose={()=>{if(view){setView('');setError('');setMessage('');setWarning('');}else onToggle();}}>
         <p className="field-operation-screen-equipment">{operation?.document.equipmentUnassigned?'Sem equipamento específico':row.operation_equipment||operation?.document.equipment?.label||operation?.document.equipment?.name||row.equipment||'Equipamento não informado'}</p>
         <div className="field-operation-body">
           {!data ? (
@@ -597,8 +598,6 @@ function FieldOperation({ row, active, now, refresh, open, onToggle }: any) {
                     mutate={act}
                     renderActions={(save:()=>Promise<any>,getDrafts:()=>any[],saveState:any)=><div className="field-report-footer">
                       {busy&&<p role="status">Obtendo localização e salvando…</p>}
-                      {error&&<ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>}
-                      {message&&<ActionNotice type="success" onClose={()=>setMessage('')}>{message}</ActionNotice>}
                       {data.reportSubmission?<><FieldPdfButton operationId={row.id}/><p className="field-success" role="status">Relatório enviado completo em {new Date(data.reportSubmission.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})} por {data.reportSubmission.name||data.reportSubmission.by}.<br/>O planejador pode devolver o relatório para edição.</p></>:<>
                         {checklistRun?.partialSubmission&&<p className="field-success">Enviado parcial em {new Date(checklistRun.partialSubmission.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})} por {checklistRun.partialSubmission.name||checklistRun.partialSubmission.by}. Você pode continuar editando.</p>}
                         <div className="field-report-actions">
@@ -947,8 +946,9 @@ function FieldOperation({ row, active, now, refresh, open, onToggle }: any) {
           {error && (
             <ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>
           )}
-          {message && view !== "report" && (
-            <ActionNotice type="success" onClose={()=>setMessage('')}>{message}</ActionNotice>
+          {warning && <ActionNotice type="warning" autoCloseMs={3000} onClose={()=>setWarning('')}>{warning}</ActionNotice>}
+          {message && (
+            <ActionNotice type="warning" autoCloseMs={3000} onClose={()=>setMessage('')}>{message}</ActionNotice>
           )}
         </div>
         </FieldReportScreen>
@@ -956,7 +956,7 @@ function FieldOperation({ row, active, now, refresh, open, onToggle }: any) {
     </section>
   );
 }
-function Parts({ data, busy, save, readOnly=false, returnsOnly=false }: any) {
+export function Parts({ data, busy, save, readOnly=false, returnsOnly=false }: any) {
   const [values,setValues]=useState<Record<string,string>>({});
   const [returns,setReturns]=useState<Record<string,string>>({});
   const [confirmed,setConfirmed]=useState(false);
@@ -969,7 +969,8 @@ function Parts({ data, busy, save, readOnly=false, returnsOnly=false }: any) {
   const qty=(v:number)=>v.toLocaleString('pt-BR',{maximumFractionDigits:3});
   useEffect(()=>{setValues({});setReturns({});setConfirmed(false);},[JSON.stringify(items)]);
   useEffect(()=>{if(returnItem)dialog.current?.showModal();else dialog.current?.close();},[returnItem]);
-  const planned=(i:any)=>{const balance=materialBalance(i,data.operation.id);return {balance,gross:values[key(i)]?.trim()?Number(values[key(i)]):balance.ownGross,returned:returns[key(i)]?.trim()?Number(returns[key(i)]):balance.ownReturned};};
+  const parseQuantity=(value:string)=>/^\d+(?:[.,]\d*)?$/.test(value.trim())?Number(value.trim().replace(',','.')):NaN;
+  const planned=(i:any)=>{const balance=materialBalance(i,data.operation.id);return {balance,gross:values[key(i)]?.trim()?parseQuantity(values[key(i)]):balance.ownGross,returned:returns[key(i)]?.trim()?Number(returns[key(i)]):balance.ownReturned};};
   const returnMaximum=(i:any)=>{const p=planned(i);return Number.isFinite(p.gross)?Math.max(p.balance.ownReturned,Math.min(p.gross,p.balance.total+p.gross-p.balance.own-Number(i.usage?.used||0))):p.balance.ownReturned;};
   const invalid=(i:any)=>{
     const p=planned(i),maximum=p.balance.withdrawalMaximum;
@@ -1006,7 +1007,7 @@ function Parts({ data, busy, save, readOnly=false, returnsOnly=false }: any) {
         <div className="field-part-editor">
           <h4>Nesta operação</h4>
           <div className="field-part-quantity field-part-quantity-columns">
-            <label>Retirada<input aria-label="Retirado nesta operação" aria-invalid={grossInvalid} aria-describedby={error?errorId:undefined} disabled={readOnly||returnsOnly||busy||blocked} type="number" min={balance.ownGross} max={balance.withdrawalMaximum} step="0.001" inputMode="decimal" value={values[key(i)]??""} placeholder={qty(balance.available)} onChange={e=>{setValues(v=>({...v,[key(i)]:e.target.value}));setConfirmed(false);}}/><small>Disponível: {qty(balance.available)} {i.unidade_nome}<br/>Registrado: {qty(balance.ownGross)} {i.unidade_nome}</small></label>
+            <label>Retirada<input aria-label="Retirado nesta operação" aria-invalid={grossInvalid} aria-describedby={error?errorId:undefined} disabled={readOnly||returnsOnly||busy||blocked} type="text" inputMode="decimal" autoComplete="off" enterKeyHint="done" value={values[key(i)]??""} placeholder="" onChange={e=>{setValues(v=>({...v,[key(i)]:e.target.value}));setConfirmed(false);}}/><small>Disponível: {qty(balance.available)} {i.unidade_nome}<br/>Registrado: {qty(balance.ownGross)} {i.unidade_nome}</small></label>
             {returned>0&&<div className="field-returned-column"><span className="field-part-quantity-label">Devolução informada</span><strong>{qty(returned)} {i.unidade_nome}</strong><small>Recebido pelo almoxarifado: {qty(Number(i.received?.quantity||0))} {i.unidade_nome}</small></div>}
           </div>
           {!readOnly&&<div className="field-part-editor-actions">{pendingReturn&&<small>Devolução ajustada · ainda não salva</small>}{(maximum>balance.returnMinimum||pendingReturn)&&<button className="field-part-return" type="button" disabled={busy} onClick={()=>{setReturnItem(i);setReturnQty(returned>0?String(returned):"");setReturnError("");}}>{returned>0?'Ajustar devolução':'Devolver peça'}</button>}</div>}
@@ -1017,7 +1018,7 @@ function Parts({ data, busy, save, readOnly=false, returnsOnly=false }: any) {
     })}
     <label className="field-confirm" hidden={readOnly}><input type="checkbox" checked={confirmed} disabled={readOnly||busy} onChange={e=>setConfirmed(e.target.checked)}/><span>Conferi as peças e confirmo as quantidades, inclusive quando não houve retirada.</span></label>
     <button hidden={readOnly} disabled={readOnly||busy||!confirmed||!data.materials.complete||items.some((i:any)=>!!invalid(i))}
-      onClick={()=>void save({action:"materials",quantityScope:"operation",quantityMode:"gross",items:items.map((i:any)=>({id_m8:i.id_m8,item_company:i.item_company,item_order:i.item_order,version:i.usage?.version??null,withdrawn:values[key(i)]?.trim()?Number(values[key(i)]):null,returned:planned(i).returned}))})}><CheckCircle2 size={18}/>Confirmar conferência</button>
+      onClick={()=>void save({action:"materials",quantityScope:"operation",quantityMode:"gross",items:items.map((i:any)=>({id_m8:i.id_m8,item_company:i.item_company,item_order:i.item_order,version:i.usage?.version??null,withdrawn:values[key(i)]?.trim()?parseQuantity(values[key(i)]):null,returned:planned(i).returned}))})}><CheckCircle2 size={18}/>Confirmar conferência</button>
     <dialog ref={dialog} className="field-return-dialog" onCancel={e=>{e.preventDefault();setReturnItem(null);}}>
       <form onSubmit={e=>{e.preventDefault();const quantity=Number(returnQty),p=returnItem?planned(returnItem):null;if(!returnQty.trim()||!returnItem||!p||!Number.isFinite(quantity)||quantity<p.balance.returnMinimum||quantity>returnMaximum(returnItem)||Math.abs(quantity-Math.round(quantity*1000)/1000)>1e-9){setReturnError("Informe uma quantidade entre o já recebido pelo almoxarifado e o saldo que pode ser devolvido, com até três casas decimais.");return;}setReturns(v=>({...v,[key(returnItem)]:String(Math.round(quantity*1000)/1000)}));setConfirmed(false);setReturnItem(null);}}>
         <h3>Ajustar devolução</h3><p>{returnItem?.produto_nome}</p>

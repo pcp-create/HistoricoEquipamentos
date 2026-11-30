@@ -11,3 +11,5 @@
 .action-toast-actions { display:flex; flex-shrink:0; gap:6px; }
 .action-toast-actions > button { border:1px solid currentColor; border-radius:6px; background:transparent; color:inherit; padding:6px 8px; cursor:pointer; font:inherit; }
 @media(max-width:520px) { .action-toast { flex-wrap:wrap; gap:8px; padding:10px 44px 10px 12px; } .action-toast > span { flex-basis:calc(100% - 29px); } .action-toast-actions { order:2; width:100%; } }
+
+.action-toast--warning { background:#fffbeb; color:#854d0e; border-color:#f5cc58; }

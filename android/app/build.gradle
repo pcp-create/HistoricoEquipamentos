@@ -9,8 +9,8 @@ android {
         applicationId 'app.rjcompressores.tecnico'
         minSdk 24
         targetSdk 35
-        versionCode 43
-        versionName '2.2.33'
+        versionCode 44
+        versionName '2.2.34'
     }
     signingConfigs {
         if (signingFile.exists()) {
