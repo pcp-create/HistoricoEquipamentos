@@ -1,4 +1,5 @@
 "use client";
+import { Fragment } from "react";
 import CrmServiceCostInput from "./crm-service-cost-input";
 import CrmProductTerms, { CrmDeliveryTerm } from "./crm-product-terms";
 import {itemPriceKey} from "@/lib/crm/item-price-key";
@@ -97,7 +98,7 @@ export default function CrmProposalSummary({
                     const below = kind === "material" && minimum != null && minimum !== "" && Number.isFinite(Number(minimum)) && discountedUnitCents(item) < Math.ceil(Number(minimum)*100-1e-7);
                     const approval = below && approvals.find(a=>a.item_key===itemPriceKey(draft,item,leadId)&&Number(a.minimum_price)>=Number(minimum));
                     return (
-                      <tr key={`${item.code}:${index}`}>
+                      <Fragment key={`${item.code}:${index}`}><tr>
                         <td>
                           <strong>
                             {kind === "material" && /^[1-9]\d{0,17}$/.test(item.code) ? (
@@ -215,6 +216,22 @@ export default function CrmProposalSummary({
                           </button>
                         </td>
                       </tr>
+                      {kind === "material" && item.subproducts?.map((sub, subIndex) => {
+                        const quantity = Number(sub.quantity) * Number(item.quantity);
+                        const cost = Number(sub.unitCost);
+                        const hasCost = Number.isFinite(cost) && cost > 0 && Number.isFinite(quantity) && quantity > 0;
+                        return <tr className="crm-summary-subproduct" key={`${sub.code}:${subIndex}`}>
+                          <td><div className="crm-summary-subproduct-name"><span aria-hidden="true">↳</span><div><strong>{sub.code} · {sub.name}</strong><small>Subproduto de {item.code} · {item.name}</small></div></div></td>
+                          <td>—</td>
+                          <td>{sub.quote?.unit || "—"}</td>
+                          <td>{Number.isFinite(quantity) ? quantity.toLocaleString('pt-BR', {maximumFractionDigits:6}) : "—"}<small>{Number(sub.quantity).toLocaleString('pt-BR', {maximumFractionDigits:3})} por kit</small></td>
+                          <td colSpan={3}><small>Incluso no produto principal</small></td>
+                          <td>{cash(Number.isFinite(cost) && cost > 0 ? Math.round(cost * 100) : null)}</td>
+                          <td>{cash(hasCost ? Math.round(quantity * cost * 100) : null)}</td>
+                          <td colSpan={3}>—</td>
+                        </tr>;
+                      })}
+                      </Fragment>
                     );
                   })}
               </tbody>
