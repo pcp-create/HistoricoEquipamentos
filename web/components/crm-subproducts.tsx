@@ -1,0 +1,34 @@
+"use client";
+import {useState} from 'react';
+import {Plus,Trash2} from 'lucide-react';
+import QuoteCatalogPicker from './quote-catalog-picker';
+import type {OrderItem} from '@/lib/service-orders/model';
+import {quoteItemIdentity,type QuoteItem} from '@/lib/quotes/types';
+import {withCompositionCost,productCostLabel} from '@/lib/crm/product-cost-model';
+const money=(value?:string)=>Number(value)>0?Number(value).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'Não informado';
+export default function CrmSubproducts({item,disabled,customer,equipment,onChange}:{item:OrderItem;disabled:boolean;customer:string;equipment:string;onChange:(item:OrderItem)=>void}){
+ const [catalog,setCatalog]=useState(false);
+ const children=item.subproducts||[];
+ function update(next:OrderItem[]){
+  if(disabled)return;
+  // Removing the composition lets the catalogue cost refresh restore the main product's cost.
+  onChange(next.length?withCompositionCost({...item,subproducts:next}):{...item,subproducts:[],unitCost:'',unitCostSource:'average',unitCostReason:'missing'});
+ }
+ function add(value:QuoteItem){
+  if(disabled||children.length>=100||value.code===item.code||children.some(child=>child.code===value.code))return;
+  update([...children,{kind:'material',code:value.code,name:value.name,quantity:'1',price:'0',quote:{...value,quantity:'1',price:'0',selected:true}}]);
+ }
+ return <details className="crm-item-section crm-subproducts"><summary>Subprodutos ({children.length})</summary><div className="crm-subproducts-content">
+  <p>Materiais internos do kit. Informe a quantidade para uma unidade do produto principal. Na proposta enviada ao cliente aparece somente o item principal.</p>
+  <button type="button" className="button" disabled={disabled||children.length>=100} onClick={()=>setCatalog(true)}><Plus size={16}/> Adicionar subproduto</button>
+  {children.map(child=><div className="crm-subproduct-row" key={child.code}>
+   <div><strong>{child.name}</strong><small>Cód. {child.code} · {child.quote?.unit||'Unidade não informada'}</small></div>
+   <label>Quantidade por kit<input aria-label={`Quantidade por kit: ${child.name}`} type="number" inputMode="decimal" min="0.001" step="0.001" disabled={disabled} value={child.quantity} onChange={e=>update(children.map(row=>row===child?{...row,quantity:e.target.value}:row))}/></label>
+   <div><small>{productCostLabel(child.unitCostSource)}</small><strong>{money(child.unitCost)}</strong></div>
+   <div><small>Custo por kit</small><strong>{Number(child.unitCost)>0&&Number(child.quantity)>0?money(String(Number(child.unitCost)*Number(child.quantity))):'Não informado'}</strong><small>Quantidade total: {(Number(child.quantity)*Number(item.quantity)).toLocaleString('pt-BR')}</small></div>
+   <button type="button" className="button" aria-label={`Remover subproduto: ${child.name}`} disabled={disabled} onClick={()=>update(children.filter(row=>row!==child))}><Trash2 size={16}/></button>
+  </div>)}
+  {children.length>0&&<p><strong>Custo de uma unidade do kit: {money(item.unitCost)}</strong>{!Number(item.unitCost)&&' · Confira os materiais sem custo ou quantidade válida.'}</p>}
+  {catalog&&!disabled&&<QuoteCatalogPicker kind="material" historyContext={{customer,equipment}} existing={new Set([`material:${item.code}`,...children.map(child=>quoteItemIdentity({...child.quote,kind:child.kind,code:child.code,key:child.quote?.key||child.code} as QuoteItem))])} onAdd={add} onClose={()=>setCatalog(false)}/>}
+ </div></details>;
+}

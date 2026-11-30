@@ -2,7 +2,7 @@ import "server-only";
 import { database } from "../db";
 import { productAverageCostSql } from "../product-average-cost";
 import { CrmError } from "./model";
-import { applyAverageCosts, type AverageCost } from "./product-cost-model";
+import { applyAverageCosts, costMaterials, type AverageCost } from "./product-cost-model";
 import type { OrderDraft } from "../service-orders/model";
 export async function productAverageCosts(
   company: string,
@@ -55,27 +55,21 @@ export async function hydrateProductCosts(
   draft: OrderDraft,
   db: { query: Function } = database(),
 ): Promise<OrderDraft> {
-  const codes = draft.items
-    .filter((i) => i.kind === "material")
-    .map((i) => i.code);
+  const codes = [...new Set(costMaterials(draft.items).map(i=>i.code))];
   if (!codes.length) return draft;
-  return {
-    ...draft,
-    items: applyAverageCosts(
-      draft.items,
-      await productAverageCosts(draft.company, codes, db),
-    ),
-  };
+  const costs:AverageCost[]=[];
+  for(let offset=0;offset<codes.length;offset+=200)costs.push(...await productAverageCosts(draft.company,codes.slice(offset,offset+200),db));
+  return {...draft,items:applyAverageCosts(draft.items,costs)};
 }
 
 /** Repair only missing material costs; preserve services and costs already recorded. */
 export async function hydrateMissingProductCosts(draft: OrderDraft, db: { query: Function } = database()): Promise<OrderDraft> {
   const missing = draft.items.filter(item => item.kind === "material" && !(Number(item.unitCost) > 0));
   if (!missing.length) return draft;
-  const costs = await productAverageCosts(draft.company, [...new Set(missing.map(item => item.code))], db);
+  const hydrated=await hydrateProductCosts({...draft,items:missing},db);
   return { ...draft, items: draft.items.map(item => {
     if (!missing.includes(item)) return item;
-    const updated = applyAverageCosts([item], costs)[0];
+    const updated = hydrated.items[missing.indexOf(item)];
     return Number(updated.unitCost) > 0 ? updated : item;
   }) };
 }

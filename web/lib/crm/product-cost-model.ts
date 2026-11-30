@@ -29,7 +29,7 @@ export function effectiveProductCost(row?: AverageCost) {
   return candidates[0] || { unitCost: "", unitCostSource: "average" as const, unitCostAt: undefined };
 }
 export function productCostLabel(source?: OrderItem["unitCostSource"]) {
-  return source === "last_purchase" ? "Custo unitário · última compra" : source === "supplier" ? "Custo unitário · fornecedor" : "Custo médio unitário";
+  return source === "composition" ? "Custo unitário · subprodutos" : source === "last_purchase" ? "Custo unitário · última compra" : source === "supplier" ? "Custo unitário · fornecedor" : "Custo médio unitário";
 }
 export function applyAverageCosts(
   items: OrderItem[],
@@ -43,6 +43,10 @@ export function applyAverageCosts(
         !!row &&
         !!item.quote?.unit?.trim() &&
         !sameUnit(item.quote.unit, row.unit);
+    if (item.subproducts?.length) {
+      const subproducts = applyAverageCosts(item.subproducts, costs);
+      return withCompositionCost({ ...item, subproducts });
+    }
     const selected = effectiveProductCost(row);
     return {
       ...item,
@@ -62,4 +66,23 @@ export function applyAverageCosts(
           : "missing",
     };
   });
+}
+
+export function compositionUnitCost(item: OrderItem): string {
+  if (!item.subproducts?.length) return item.unitCost || "";
+  let total = 0;
+  for (const sub of item.subproducts) {
+    const cost=Number(sub.unitCost), quantity=Number(sub.quantity);
+    if (!(cost > 0) || !Number.isFinite(cost) || !(quantity > 0) || !Number.isFinite(quantity)) return "";
+    total += cost * quantity;
+  }
+  return Number.isFinite(total) && total < 100000000 ? total.toFixed(6).replace(/\.?0+$/, "") : "";
+}
+export function withCompositionCost(item: OrderItem): OrderItem {
+  if (!item.subproducts?.length) return item;
+  const unitCost=compositionUnitCost(item);
+  return {...item,unitCost,unitCostSource:'composition',unitCostAt:undefined,unitCostReason:unitCost?'':'missing'};
+}
+export function costMaterials(items: OrderItem[]): OrderItem[] {
+  return items.flatMap(item=>item.kind==='material'?[item,...(item.subproducts||[])]:[]);
 }

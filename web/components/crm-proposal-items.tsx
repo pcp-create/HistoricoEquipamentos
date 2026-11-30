@@ -1,6 +1,7 @@
 "use client";
 import { productCostLabel } from "@/lib/crm/product-cost-model";
 import {itemPriceKey} from '@/lib/crm/item-price-key';
+import CrmSubproducts from "./crm-subproducts";
 import CrmServiceCostInput from "./crm-service-cost-input";
 import CrmProductTerms from "./crm-product-terms";
 import ActionNotice from "./action-notice";
@@ -270,6 +271,7 @@ export default function CrmProposalItems({
                     : undefined
                 }
               />
+              {kind==='material'&&item.selected&&saved&&<CrmSubproducts item={saved} disabled={disabled} customer={customer} equipment={equipment} onChange={next=>onChange(items.map(row=>row===saved?next:row))}/>}
               {item.selected && saved && (
                 <details className="crm-item-section">
                   <summary>Custos e margem</summary>

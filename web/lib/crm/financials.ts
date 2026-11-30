@@ -1,3 +1,4 @@
+import { compositionUnitCost } from "./product-cost-model";
 import type { OrderDraft, OrderItem } from "../service-orders/model";
 export function discountedUnitCents(item: OrderItem) {
   const base = Math.round(Number(item.price) * 100),
@@ -12,7 +13,7 @@ export function proposalOrderDraft(draft: OrderDraft): OrderDraft {
   return {
     ...draft,
     items: draft.items.map((item) => {
-      const { discountPercent, ...rest } = item;
+      const { discountPercent, subproducts, ...rest } = item;
       return Number(discountPercent)>0?{ ...rest, price: (discountedUnitCents(item) / 100).toFixed(2) }:rest;
     }),
   };
@@ -20,11 +21,10 @@ export function proposalOrderDraft(draft: OrderDraft): OrderDraft {
 export function itemFinancials(item: OrderItem) {
   const quantity = Number(item.quantity),
     sale = Math.round(quantity * discountedUnitCents(item));
-  const hasCost =
-    typeof item.unitCost === "string" &&
-    /^\d{1,8}(\.\d{1,6})?$/.test(item.unitCost);
+  const unitCost=compositionUnitCost(item);
+  const hasCost = /^\d{1,8}(\.\d{1,6})?$/.test(unitCost);
   const cost = hasCost
-    ? Math.round(quantity * Number(item.unitCost) * 100)
+    ? Math.round(quantity * Number(unitCost) * 100)
     : null;
   const profit = cost === null ? null : sale - cost;
   return {

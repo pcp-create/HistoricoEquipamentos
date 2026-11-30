@@ -13,6 +13,7 @@ export function proposalDraft(raw:any):OrderDraft {
  const out=emptyDraft();
  for(const k of Object.keys(out).filter(k=>!['items','extra'].includes(k))) (out as any)[k]=text(raw[k]??'',k==='notes'||k==='internalNotes'?20000:150);
  if(!Array.isArray(raw.items)||raw.items.length>200)throw new CrmError('Use até 200 itens na proposta.');
+ let componentCount=0;
  out.items=raw.items.map((r:any)=>{
   if(!r||!['material','service'].includes(r.kind))throw new CrmError('Item inválido.');
   const quantity=text(r.quantity,20,true),price=text(r.price,20,true);
@@ -22,7 +23,26 @@ export function proposalDraft(raw:any):OrderDraft {
   const unitCost=text(r.unitCost??'',20);
   if(unitCost&&(!/^\d{1,8}(\.\d{1,6})?$/.test(unitCost)||Number(quantity)*Number(unitCost)>100000000))throw new CrmError('Confira o custo unitário dos itens.');
   const quote=r.quote?parseQuote({...blankQuote(),items:[{...r.quote,kind:r.kind,code:r.code,name:r.name,quantity,price,selected:true}]}).items[0]:undefined;
-  return {deliveryLeadTime:text(r.deliveryLeadTime??'',100),discountPercent,unitCost,...(quote?{quote}:{}),kind:r.kind,code:String(positive(r.code)),name:text(r.name,500,true),quantity,price,notes:text(r.notes??'',20000),internalNotes:text(r.internalNotes??'',20000)};
+  let subproducts:OrderDraft['items']|undefined;
+  if(r.subproducts!==undefined){
+   if(r.kind!=='material'||!Array.isArray(r.subproducts)||r.subproducts.length>100)throw new CrmError('Use até 100 subprodutos por material.');
+   componentCount+=r.subproducts.length;
+   if(componentCount>1000)throw new CrmError('Use até 1000 subprodutos na proposta.');
+   const seen=new Set<string>();
+   subproducts=r.subproducts.map((sub:any)=>{
+    if(!sub||sub.kind!=='material'||sub.subproducts!==undefined)throw new CrmError('Subprodutos devem ser materiais sem outra composição.');
+    const code=String(positive(sub.code));
+    if(code===String(r.code)||seen.has(code))throw new CrmError('Não repita o produto principal ou outro material na composição.');
+    seen.add(code);
+    const quantity=text(sub.quantity,20,true);
+    if(!/^\d{1,7}(\.\d{1,3})?$/.test(quantity)||Number(quantity)<=0)throw new CrmError('Informe uma quantidade positiva por unidade do kit.');
+    const unit=text(sub.quote?.unit??'',50);
+    const quote=parseQuote({...blankQuote(),items:[{...sub.quote,kind:'material',code,name:text(sub.name,500,true),unit,quantity,price:'0',selected:true}]}).items[0];
+    // Costs are hydrated from the catalogue on the server, never accepted from the browser.
+    return {kind:'material',code,name:quote.name,quantity,price:'0',quote};
+   });
+  }
+  return {...(subproducts?{subproducts}:{}),deliveryLeadTime:text(r.deliveryLeadTime??'',100),discountPercent,unitCost,...(quote?{quote}:{}),kind:r.kind,code:String(positive(r.code)),name:text(r.name,500,true),quantity,price,notes:text(r.notes??'',20000),internalNotes:text(r.internalNotes??'',20000)};
  });
  if(raw.commercial!==undefined){
   if(!raw.commercial||typeof raw.commercial!=='object'||Array.isArray(raw.commercial))throw new CrmError('Condições comerciais inválidas.');

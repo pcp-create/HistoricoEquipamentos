@@ -8,6 +8,8 @@ export function positiveId(v: unknown, label: string) {
   return n;
 }
 export type OrderItem = {
+  /** Internal kit composition; quantities are per unit of the parent product. */
+  subproducts?: OrderItem[];
   availableStock?: number | null;
   stockAt?: string;
   lastPurchaseCost?: string;
@@ -19,7 +21,7 @@ export type OrderItem = {
   /** Local CRM estimate, removed by parseOrder before ERP submission. */
   unitCost?: string;
   discountPercent?: string;
-  unitCostSource?: 'average' | 'last_purchase' | 'supplier';
+  unitCostSource?: 'average' | 'last_purchase' | 'supplier' | 'composition';
   unitCostAt?: string;
   unitCostReason?: string;
   kind: "material" | "service";

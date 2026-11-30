@@ -2,7 +2,7 @@
 import ActionNotice from "./action-notice";
 import { useEffect, useRef, useState } from "react";
 import type { OrderItem } from "@/lib/service-orders/model";
-import type { AverageCost } from "@/lib/crm/product-cost-model";
+import { costMaterials, type AverageCost } from "@/lib/crm/product-cost-model";
 export default function CrmProductCosts({
   company,
   items,
@@ -16,30 +16,28 @@ export default function CrmProductCosts({
   callback.current = onCosts;
   const [error, setError] = useState("");
   const codes = [
-      ...new Set(items.filter((i) => i.kind === "material").map((i) => i.code)),
+      ...new Set(costMaterials(items).map((i) => i.code)),
     ]
       .sort()
       .join(","),
-    units = items
-      .filter((i) => i.kind === "material")
+    units = costMaterials(items)
       .map((i) => i.quote?.unit || "")
       .join("|");
   useEffect(() => {
     if (!company || !codes) return;
     const controller = new AbortController();
     setError("");
-    fetch(
-      "/api/crm?" + new URLSearchParams({ productCosts: "1", company, codes }),
-      { signal: controller.signal, cache: "no-store" },
-    )
-      .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok || !Array.isArray(body.rows))
-          throw Error(
-            body.error || "Não foi possível consultar os custos médios.",
-          );
-        if (!controller.signal.aborted) callback.current(company, body.rows);
-      })
+    (async()=>{
+      const all:AverageCost[]=[];
+      const list=codes.split(',');
+      for(let offset=0;offset<list.length;offset+=200){
+        const response=await fetch('/api/crm?'+new URLSearchParams({productCosts:'1',company,codes:list.slice(offset,offset+200).join(',')}),{signal:controller.signal,cache:'no-store'});
+        const body=await response.json();
+        if(!response.ok||!Array.isArray(body.rows))throw Error(body.error||'Não foi possível consultar os custos dos produtos.');
+        all.push(...body.rows);
+      }
+      if(!controller.signal.aborted)callback.current(company,all);
+    })()
       .catch((e) => {
         if (!controller.signal.aborted) setError(e.message);
       });
