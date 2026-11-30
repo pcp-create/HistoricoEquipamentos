@@ -21,15 +21,23 @@ export function orderAlertDocument(operations:any[],receipt?:any){
  }
  return {checklistAlertTasks:[...tasks.values()].map(task=>({...task,alerts:[...new Map(task.alerts.map((a:ChecklistAlert)=>[alertKey(a),a])).values()]}))};
 }
-export function orderReviewBlockReason(operations:any[],receipt:any):string {
+export function orderReviewBlockReason(operations:any[],receipt:any,requireOrderReceipt=true):string {
  if(!operations.length)return 'A OS não possui operações para revisar.';
  const pending=operations.filter(o=>!['reviewed','completed'].includes(o.status));
  if(pending.length)return `Conclua a revisão das ${pending.length} operação(ões) pendente(s).`;
  const alerts=orderChecklistAlerts(operations);
  const remaining=pendingChecklistAlerts(orderAlertDocument(operations,receipt),alerts).length;
  if(remaining)return `Trate os ${remaining} alerta(s) na aba Alertas da OS antes de concluir a revisão da OS.`;
- if(receipt?.signature!==orderReviewSignature(operations))return 'Conclua a revisão da OS para liberar a exportação do relatório.';
+ if(requireOrderReceipt&&receipt?.signature!==orderReviewSignature(operations))return 'Conclua a revisão da OS para liberar a exportação do relatório.';
  return '';
+}
+/** Partial exports validate only the selected operations; a complete export still requires the OS receipt. */
+export function orderReportExportBlockReason(operations:any[],receipt:any,operationIds:string[]):string {
+ const ids=new Set(operationIds);
+ const selected=operations.filter(operation=>ids.has(String(operation.id)));
+ if(!ids.size)return 'Selecione pelo menos uma operação para gerar o relatório.';
+ if(selected.length!==ids.size)return 'Selecione somente operações desta OS.';
+ return orderReviewBlockReason(selected,receipt,selected.length===operations.length);
 }
 /** The immutable audit receipt is the order-level review record (no operation owns it). */
 export async function readOrderReview(db:any,scheduleId:string){
@@ -43,8 +51,8 @@ export async function liveOrderReview(db:any,operations:any[],receipt:any){
  if(receipt)receipt.checklistAlertTasks=(receipt.checklistAlertTasks||[]).filter((t:any)=>live.has(String(t.taskId)));
  return receipt;
 }
-export async function orderReviewExportReason(db:any,scheduleId:string){
+export async function orderReviewExportReason(db:any,scheduleId:string,operationIds?:string[]){
  const operations=(await db.query('SELECT * FROM web_service_operations WHERE schedule_id=$1 ORDER BY position,id',[scheduleId])).rows;
  const receipt=await liveOrderReview(db,operations,await readOrderReview(db,scheduleId));
- return orderReviewBlockReason(operations,receipt);
+ return operationIds ? orderReportExportBlockReason(operations,receipt,operationIds) : orderReviewBlockReason(operations,receipt);
 }

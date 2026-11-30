@@ -1267,3 +1267,10 @@
 .review-edit-photos>.review-photo-card>a{height:132px}
 .review-photo-card>.report-photo-picker{margin:0;padding:6px}
 .review-edit-photos>.review-photo-limit{flex-basis:100%;color:#667889}
+
+.order-report-footer button.order-report-timeline-switch{display:inline-flex;align-items:center;gap:10px;background:transparent;color:inherit;border:0;padding:8px;white-space:nowrap}
+.order-report-switch-track{position:relative;flex:0 0 36px;width:36px;height:20px;border:1px solid #aebdcd;border-radius:20px;background:#dce3eb;transition:background .15s}
+.order-report-switch-track>span{position:absolute;width:14px;height:14px;left:2px;top:2px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0002;transition:transform .15s}
+.order-report-timeline-switch[aria-checked=true] .order-report-switch-track{background:#246397;border-color:#246397}
+.order-report-timeline-switch[aria-checked=true] .order-report-switch-track>span{transform:translateX(16px)}
+.order-report-timeline-switch:focus-visible{outline:2px solid #246397;outline-offset:2px}

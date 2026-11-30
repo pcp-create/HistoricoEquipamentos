@@ -1,5 +1,5 @@
 "use client";
-import {orderReviewBlockReason} from "@/lib/service-scheduling/order-review";
+import {orderReportExportBlockReason} from "@/lib/service-scheduling/order-review";
 import ActionNotice from "./action-notice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -152,9 +152,9 @@ export default function OrderReportWindow({
     [error, setError] = useState("");
   const [includeTimeline, setIncludeTimeline] = useState(true);
   const operations: any[] = data.operations || [];
-  const exportBlocked=orderReviewBlockReason(operations,data.orderReview);
   const eligible = operations.filter(op => canIncludeInOrderReport(op, true));
   const ids = selected.filter((id) => eligible.some((op) => op.id === id));
+  const exportBlocked=orderReportExportBlockReason(operations,data.orderReview,ids);
   const model = useMemo(
     () => orderReport(data, ids, mode, true, includeTimeline),
     [data, ids.join(","), mode, includeTimeline],
@@ -376,7 +376,7 @@ export default function OrderReportWindow({
       </div>
       {model.preliminary && <p className="order-report-preliminary" role="status">PRÉVIO — NÃO REVISADO. Há operações selecionadas com revisão pendente. O documento está sujeito a alterações.</p>}
       <footer className="operation-review-footer order-report-footer">
-        <label><input type="checkbox" checked={includeTimeline} disabled={busy} onChange={e => setIncludeTimeline(e.target.checked)} /> Exibir linha do tempo</label>
+        <button type="button" className="order-report-timeline-switch" role="switch" aria-checked={includeTimeline} disabled={busy} onClick={()=>setIncludeTimeline(value=>!value)}><span className="order-report-switch-track" aria-hidden="true"><span/></span>Exibir linha do tempo</button>
         <label>
           Tipo de relatório
           <select

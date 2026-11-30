@@ -133,6 +133,15 @@ test("unified export validates selection, scopes data to the OS, and checks curr
       "UPDATE web_service_operations SET status='reviewed' WHERE id=$1",
       [one],
     );
+    const pendingId='30000000-0000-4000-8000-000000000003';
+    await db.query("INSERT INTO web_service_operations VALUES($1,1,2,'awaiting_review',$2)",[pendingId,JSON.stringify({responsible:'tech',checklistRun:run})]);
+    const partial=await loadOrderReport({...body,mode:'summary',includeTimeline:false},'admin');
+    assert.equal(partial.model.chapters.length,1);
+    assert.equal(partial.model.chapters[0].id,one);
+    assert.equal(partial.model.preliminary,false);
+    await assert.rejects(loadOrderReport({...body,operationIds:[pendingId]},'admin'),/revisão/);
+    await assert.rejects(loadOrderReport({...body,operationIds:[one,pendingId]},'admin'),/revisão/);
+    await db.query('DELETE FROM web_service_operations WHERE id=$1',[pendingId]);
     await db.query("UPDATE web_service_checklist_photos SET operation_id=$1", [
       two,
     ]);
