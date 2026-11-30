@@ -179,6 +179,11 @@ test("creation uses customer equipment rule, persists progress, isolates users a
     await db.exec(readFileSync(new URL('../sql/107_order_type_equipment_requirement.sql',import.meta.url),'utf8'));
     await db.exec(`CREATE TABLE web_equipment_customer_links(person_id bigint,equipment_id bigint);CREATE TABLE lead_equipment(customer_key text,equipment_id bigint);CREATE VIEW web_effective_person_equipment AS SELECT company_id,'m8:'||person_id::text customer_key,person_id,equipment_id,present,false integration_pending FROM m8_person_equipment UNION ALL SELECT 1,'m8:'||person_id::text,person_id,equipment_id,true,true FROM web_equipment_customer_links UNION ALL SELECT 1,customer_key,NULL::bigint,equipment_id,true,true FROM lead_equipment;
     CREATE TABLE crm_price_restorations(product_id bigint,state text);CREATE TABLE crm_order_links(submission_id uuid,proposal_id uuid,document jsonb);CREATE TABLE crm_opportunities(id uuid PRIMARY KEY,customer_id bigint,lead_id uuid,origin_lead_id uuid);CREATE TABLE crm_proposals(id uuid PRIMARY KEY,opportunity_id uuid);INSERT INTO crm_opportunities VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',10,NULL,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),('dddddddd-dddd-4ddd-8ddd-dddddddddddd',NULL,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');INSERT INTO crm_proposals VALUES('cccccccc-cccc-4ccc-8ccc-cccccccccccc','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','dddddddd-dddd-4ddd-8ddd-dddddddddddd');INSERT INTO lead_equipment VALUES('lead:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',101);`);
+    await db.exec(`CREATE TABLE crm_proposal_types(id bigint PRIMARY KEY,customer_equipment_only boolean);
+      INSERT INTO crm_proposal_types VALUES(1,true);
+      ALTER TABLE crm_proposals ADD COLUMN type_id bigint DEFAULT 1;
+      ALTER TABLE service_order_registries ADD COLUMN creates_maintenance_plan boolean DEFAULT false;
+      ALTER TABLE service_order_registries ADD COLUMN maintenance_interval_hours numeric;`);
     const query = db.query.bind(db);
     g.historyPool = { query, connect: async () => ({ query, release() {} }) };
     Object.assign(process.env, {
@@ -253,6 +258,12 @@ test("creation uses customer equipment rule, persists progress, isolates users a
     assert.equal((await db.query<any>('SELECT header FROM service_order_submissions WHERE id=$1',[manualSeller])).rows[0].header.funcionarioId,21);
     await assert.rejects(()=>prepareOrder('manual-seller-test',randomUUID(),{...draft,seller:'22'}),/vendedor habilitado/);
     await assert.rejects(()=>prepareOrder('manual-seller-test',randomUUID(),{...draft,seller:'999999'}),/vendedor habilitado/);
+    await db.exec("UPDATE service_order_registries SET warranty_id=NULL,warranty_description=NULL WHERE kind='service-types'");
+    const noWarranty = randomUUID();
+    await prepareOrder('no-warranty', noWarranty, draft);
+    const noWarrantyHeader = (await db.query<any>('SELECT header FROM service_order_submissions WHERE id=$1', [noWarranty])).rows[0].header;
+    assert.equal(Object.hasOwn(noWarrantyHeader, 'tipoGarantiaId'), false);
+    await db.exec("UPDATE service_order_registries SET warranty_id=3,warranty_description='90 dias' WHERE kind='service-types'");
     const withoutTech = randomUUID();
     await prepareOrder("optional-user", withoutTech, {
       ...draft,
@@ -480,6 +491,7 @@ test("creation uses customer equipment rule, persists progress, isolates users a
         id: 2,
         name: "Preventiva",
         active: true,
+        creates_maintenance_plan: false,
         warranty_id: 4,
         warranty_description: "180 dias",
       },

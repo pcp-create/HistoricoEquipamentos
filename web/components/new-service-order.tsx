@@ -830,7 +830,7 @@ export default function NewServiceOrder({
                   </section>}
                   {!proposal && <label>
                     <span className="os-field-title">
-                      Prazo Garantia {!editing && <b>*</b>}
+                      Prazo Garantia (opcional)
                     </span>
                     <input
                       readOnly

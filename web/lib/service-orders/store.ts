@@ -119,10 +119,6 @@ export async function prepareOrder(email: string, id: unknown, input: unknown, o
   reg("order-statuses", draft.situation);
   reg("flow-statuses", draft.flowStatus);
   reg("freight", draft.freight);
-  if (!service.warranty_id || !service.warranty_description)
-    throw new OrderInputError(
-      "Configure o prazo de garantia no tipo de atendimento.",
-    );
   const sellers = await orderSellers(await m8Session(Number(draft.company)));
   if(!sellers.some(s=>s.id===draft.seller&&!s.disabled))throw new OrderInputError("Selecione um vendedor habilitado no M8.");
   for (const kind of ["material", "service"]) {
@@ -154,7 +150,7 @@ export async function prepareOrder(email: string, id: unknown, input: unknown, o
     ...(draft.origin ? { origemId: Number(draft.origin) } : {}),
     situacaoId: Number(draft.situation),
     freteId: Number(draft.freight),
-    tipoGarantiaId: service.warranty_id,
+    ...(service.warranty_id ? { tipoGarantiaId: service.warranty_id } : {}),
     observacao: draft.notes,
     observacaoInterna: draft.internalNotes,
   };
