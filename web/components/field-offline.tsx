@@ -22,6 +22,7 @@ type SyncState = {
   prepared?: string;
   discarded?:number;
   syncing?: boolean;
+  downloadError?: string | null;
   syncingId?: string;
   lastSync?: string;
   error?: string;
@@ -346,6 +347,7 @@ export default function FieldOffline({
             {error && (
               <ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>
             )}
+            {status.downloadError && <p role="alert" className="field-sync-notice">{status.downloadError}</p>}
             {status.queue.some(item=>item.error||item.blockedReason)&&<p className="field-sync-notice">Falhas não bloqueiam o envio de registros independentes nem a chegada de novas OSs. Registros que dependem de uma falha permanecem protegidos.</p>}
             {discarding&&<section role="alertdialog" aria-label="Excluir pendência de envio" className="field-sync-discard-confirm">
               <strong>Excluir esta pendência de envio?</strong><p>{names[discarding.action]||discarding.action} · {discarding.operationLabel}</p>

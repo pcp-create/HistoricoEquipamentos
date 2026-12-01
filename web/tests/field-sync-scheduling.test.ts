@@ -51,3 +51,36 @@ test('status reads photo metadata without decoding queue blobs',async()=>{
  const status=await runInContext('status()',h.context);
  assert.equal(status.pending,1);assert.equal(decoded,false);
 });
+
+test('sync skips historical reports while retaining the full calendar and active session', async () => {
+ const urls:string[]=[];
+ const calendarRows=Array.from({length:100},(_,i)=>({id:'old'+i,version:1,status:'reviewed'}));
+ const home={email:'tech',rows:[{id:'open',version:1,status:'planned'}],calendarRows,active:{operation_id:'old0'}};
+ const h=harness([],async url=>{urls.push(url);return Response.json(url.includes('?operation=')?{operation:{id:url.split('=')[1],version:1}}:home);});
+ await h.sync();
+ assert.deepEqual(urls.filter(u=>u.includes('?operation=')),['/api/field?operation=open','/api/field?operation=old0']);
+ assert.equal(h.records.get('tech:cache:/api/field').calendarRows.length,100);
+ assert.ok(h.records.get('tech:prepared'));
+});
+
+test('partial download retries only missing versions and releases the syncing state', async () => {
+ let failing=true;const urls:string[]=[];
+ const home={email:'tech',rows:[{id:'a',version:1},{id:'b',version:1}]};
+ const h=harness([],async url=>{urls.push(url);if(url.endsWith('operation=b')&&failing)return Response.json({error:'temporary'},{status:503});return Response.json(url.includes('?operation=')?{operation:{id:url.split('=')[1],version:1}}:home);});
+ await h.sync();
+ assert.ok(h.records.get('tech:cache:/api/field?operation=a'));
+ assert.equal(h.records.get('tech:prepared'),undefined);
+ assert.ok(h.records.get('tech:downloadError'));
+ assert.equal((await runInContext('status()',h.context)).syncing,false);
+ failing=false;urls.length=0;await h.sync();
+ assert.deepEqual(urls.filter(u=>u.includes('?operation=')),['/api/field?operation=b']);
+ assert.ok(h.records.get('tech:prepared'));assert.equal(h.records.get('tech:downloadError'),null);
+});
+
+test('time request outage does not discard a successful schedule download', async () => {
+ const h=harness([],async url=>{
+  if(url==='/api/field/time-requests')throw new TypeError('network failure');
+  return Response.json(url.includes('?operation=')?{operation:{id:'a',version:1}}:{email:'tech',rows:[{id:'a',version:1}]});
+ });
+ await h.sync();assert.ok(h.records.get('tech:cache:/api/field?operation=a'));assert.ok(h.records.get('tech:prepared'));
+});

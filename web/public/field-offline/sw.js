@@ -212,6 +212,7 @@ async function status() {
     owner,
     syncing: !!flushing,
     syncingId,
+    downloadError: owner ? await read(owner + ":downloadError") : null,
     connected:
       self.navigator.onLine !== false && (await read("connected")) === true,
     pending: queue.length,
@@ -240,26 +241,34 @@ function mergePendingHome(server,local,queue){
   return {...server,rows:rows(server.rows,local.rows),...(server.calendarRows||local.calendarRows?{calendarRows:rows(server.calendarRows||server.rows,local.calendarRows||local.rows)}:{}),active:protectActive?local.active||null:server.active};
 }
 const queueMetadata=async owner=>(self.nativeStorage?.readMetadata?await self.nativeStorage.readMetadata(owner+':queue'):await read(owner+':queue'))||[];
+// Calendar summaries remain available; only unfinished work needs a full offline report.
+function schedulingDownloads(home) {
+  return [...new Map([...(home.rows || []), ...(home.calendarRows || [])]
+    .filter(row => row.id === home.active?.operation_id ||
+      (!row.technician_closed && !["awaiting_review", "reviewed", "completed"].includes(row.status)))
+    .map(row => [row.id, row])).values()];
+}
 async function refreshScheduling(owner,home,force=false){
   if(!home){const response=await request('/api/field');if(!response.ok)throw Error('Não foi possível atualizar a programação.');home=await response.json();}
   if(home.email!==owner)throw Error('Conta alterada.');
   const pending=await queueMetadata(owner),protectedIds=new Set(pending.map(item=>item.operationId)),initialIds=new Set(pending.map(item=>item.id)),snapshots=[];
   let complete=true;
-  const rows=new Map([...(home.rows||[]),...(home.calendarRows||[])].map(row=>[row.id,row]));
-  for(const row of rows.values()){
+  const failed=[];
+  const rows=schedulingDownloads(home);
+  for(const row of rows){
     if((await queueMetadata(owner)).some(item=>!initialIds.has(item.id)&&!item.error)){complete=false;break;}
     if(protectedIds.has(row.id))continue;
     if((await read('owner'))!==owner)throw Error('Conta alterada.');
     const url='/api/field?operation='+row.id,cached=await read(key(owner,url));
     if(!force&&cached?.operation?.version!=null&&row.version===cached.operation.version)continue;
-    try{const response=await request(url);if(!response.ok)throw Error('Operação indisponível.');const detail=await response.json();if(detail.operation?.id!==row.id)throw Error('Operação inválida.');snapshots.push([row.id,url,detail]);}catch{complete=false;}
+    try{const response=await request(url);if(!response.ok)throw Error('Operação indisponível.');const detail=await response.json();if(detail.operation?.id!==row.id)throw Error('Operação inválida.');snapshots.push([row.id,url,detail]);}catch{complete=false;failed.push(row.position || row.id);}
   }
   let logs;
-  if(!pending.length){const response=await request('/api/field/time-requests');if(response.ok)logs=await response.json();}
+  if(!pending.length){try{const response=await request('/api/field/time-requests');if(response.ok)logs=await response.json();}catch{/* Optional time requests must not discard downloaded operations. */}}
   await exclusive(async()=>{
     if((await read('owner'))!==owner)throw Error('Conta alterada.');
     const currentQueue=await queueMetadata(owner),currentIds=new Set(currentQueue.map(item=>item.operationId)),local=await read(key(owner,'/api/field'));
-    const entries=[[key(owner,'/api/field'),mergePendingHome(home,local,currentQueue)],[owner+':server-home',home],['connected',true],[owner+':unrefreshed',!complete]];
+    const entries=[[key(owner,'/api/field'),mergePendingHome(home,local,currentQueue)],[owner+':server-home',home],['connected',true],[owner+':unrefreshed',!complete],[owner+':downloadError',failed.length ? `Não foi possível baixar ${failed.length} operação(ões). As demais foram atualizadas. Tente baixar a programação novamente.` : null]];
     for(const [id,url,detail]of snapshots)if(!currentIds.has(id))entries.push([key(owner,url),detail]);
     if(logs&&!currentQueue.length)entries.push([key(owner,'/api/field/time-requests'),logs]);
     if(complete)entries.push([owner+':prepared',new Date().toISOString()]);
@@ -642,45 +651,10 @@ async function flush() {
       }
       // Preserve projections while failed/dependent records remain pending.
       if(((await read(owner+":queue"))||[]).length){await refreshScheduling(owner);return;}
-      // Fetch a coherent replacement while local edits remain available.
-      const latestResponse = await request("/api/field");
-      if (!latestResponse.ok)
-        throw Error("Não foi possível atualizar a programação.");
-      const latest = await latestResponse.json();
-      if (latest.email !== owner || (await read("owner")) !== owner)
-        throw Error("Conta alterada.");
-      const snapshots = [[key(owner, "/api/field"), latest]];
-      let interrupted=false;
-      for (const row of latest.calendarRows || latest.rows || []) {
-        // Work captured while refreshing gets priority over the remaining downloads.
-        if(((await read(owner+":queue"))||[]).length){interrupted=true;break;}
-        const url = "/api/field?operation=" + row.id,
-          response = await request(url);
-        if (!response.ok)
-          throw Error("Não foi possível atualizar uma operação.");
-        snapshots.push([key(owner, url), await response.json()]);
-      }
-      if(interrupted)continue;
-      const logs = await request("/api/field/time-requests");
-      if (logs.ok)
-        snapshots.push([
-          key(owner, "/api/field/time-requests"),
-          await logs.json(),
-        ]);
-      const committed = await exclusive(async () => {
-        if ((await read("owner")) !== owner) return false;
-        if (((await read(owner + ":queue")) || []).length) return false;
-        await write([
-          ...snapshots,
-          [owner + ":unrefreshed", false],
-          ["connected", true],
-        ]);
-        return true;
-      });
-      if (committed) {
-        await notify();
-        return;
-      }
+      // Reuse versioned snapshots, including successful downloads from a partial refresh.
+      // A single unavailable operation must not restart the entire calendar download.
+      await refreshScheduling(owner);
+      if (!((await queueMetadata(owner)).length)) return;
       if ((await read("owner")) !== owner) return;
       // More work arrived during refresh: send it before replacing any local state.
     }
@@ -752,12 +726,14 @@ async function prepare() {
   const home = await homeResponse.json();
   if (home.email !== owner) throw Error("Conta alterada. Reabra o portal.");
   await preparedCache(owner, "/api/field", home);
-  for (const row of home.calendarRows || home.rows) {
-    const url = "/api/field?operation=" + row.id,
-      response = await request(url);
-    if (!response.ok)
-      throw Error("Não foi possível baixar a operação " + row.id);
-    const detail = await response.json();
+  for (const row of schedulingDownloads(home)) {
+    const url = "/api/field?operation=" + row.id;
+    let detail = await read(key(owner, url));
+    if (detail?.operation?.version == null || detail.operation.version !== row.version) {
+      const response = await request(url);
+      if (!response.ok) throw Error("Não foi possível baixar a operação " + row.id);
+      detail = await response.json();
+    }
     await preparedCache(owner, url, detail);
 
     if (detail.operation.document.equipmentId)
