@@ -23,7 +23,7 @@ const companies: Record<string, { name: string; address: string }> = {
   "27404": {
     name: "Criciúma Compressores",
     address:
-      "Rua São Cristóvão, 265 · Demboski · Criciúma / SC · (49) 3240-0901 · CNPJ 55.310.546/0001-30",
+      "Rua São Cristóvão, 265 · Demboski · Criciúma / SC · (49) 3240-0901 · CNPJ 07.042.325/0002-67",
   },
 };
 /** Customer-facing version of the supplied landscape model. Internal costs and notes never enter this document. */

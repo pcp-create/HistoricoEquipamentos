@@ -121,3 +121,5 @@ dialog.equipment-create-dialog::backdrop { background:#132c4c66; }
 .os-equipment-create-row > div { flex:1; min-width:0; }
 .ws-serial-matches > div { flex-wrap:wrap; }
 .ws-serial-matches p { min-width:0; flex:1 1 200px; overflow-wrap:anywhere; }
+
+.ws-priority header{flex-wrap:wrap}.ws-priority-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
