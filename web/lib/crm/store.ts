@@ -49,7 +49,7 @@ export async function crmOverview(){
 // A non-selected alternative is not a lost sale. Keep persisted workflow states intact.
 export async function listCrm(kind:string,q='',page=1,status='',mineActor=''){
  if(!['opportunities','proposals','orders'].includes(kind)||!Number.isSafeInteger(page)||page<1||page>100000)throw new CrmError('Consulta inválida.');
- const search='%'+text(q,150).replace(/[\\%_]/g,'\\$&')+'%';
+ const search='%'+text(q,150,false,'Pesquisa').replace(/[\\%_]/g,'\\$&')+'%';
  const source=kind==='opportunities'?`SELECT o.*,${opportunityStageSinceSql} stage_since,${opportunityValueSql} effective_amount,customer.payload->>'municipioNome' customer_city,customer.payload->>'ufSigla' customer_state,COALESCE(u.display_name,o.created_by) owner_name,t.name type_name,(SELECT count(*)::int FROM crm_proposals WHERE opportunity_id=o.id) proposal_count,(SELECT count(*)::int FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id WHERE p.opportunity_id=o.id AND l.order_id IS NOT NULL) order_count FROM crm_opportunities o JOIN crm_opportunity_types t ON t.id=o.type_id LEFT JOIN web_user_access u ON u.email=o.created_by LEFT JOIN LATERAL (SELECT d.payload FROM m8_customer_directory d WHERE d.person_id=o.customer_id AND d.company_id=o.company_id LIMIT 1) customer ON true`
  :kind==='proposals'?`SELECT p.id,p.number,p.proposal_code,p.title,${proposalDisplayStatusSql} status,w.revision,p.opportunity_id,p.type_id,p.total_cents,p.version,p.created_at,p.updated_at,${proposalStageSinceSql} stage_since,p.names->>'equipment' equipment_name,o.number opportunity_number,o.status opportunity_status,o.customer_name,o.company_id,o.created_by owner_email,t.name type_name,t.creation_limit_minutes,linked.order_id,linked.company_id order_company_id FROM crm_proposals p JOIN crm_opportunities o ON o.id=p.opportunity_id JOIN crm_proposal_types t ON t.id=p.type_id LEFT JOIN crm_proposal_workflows w ON w.proposal_id=p.id LEFT JOIN LATERAL (SELECT l.order_id,l.company_id FROM crm_order_links l WHERE l.proposal_id=p.id AND l.order_id IS NOT NULL ORDER BY l.created_at,l.id LIMIT 1) linked ON true`
  :`SELECT l.id,l.proposal_id,l.company_id,l.order_id,l.state,l.message,l.actor,l.created_at,l.updated_at,l.state status,p.number proposal_number,p.proposal_code,p.opportunity_id,o.number opportunity_number,o.customer_name,p.title FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id JOIN crm_opportunities o ON o.id=p.opportunity_id WHERE l.order_id IS NOT NULL`;
@@ -84,7 +84,7 @@ export async function getProposal(id:string){
  return {...row,stage_limit_minutes:stageLimit('proposal',{...row,workflow},(await stageLimitSettings()).limits),itemPriceApprovals:await itemApprovals(db,id,snapshot?.document||row.document,row.lead_id||''),priceApprovals,priceRestorations,...(snapshot?{title:snapshot.title,names:snapshot.names}:{}),workflow,sentRevisions:revisions.rows,emailAttempt:attempt.rows[0]||null,document:snapshot?await hydrateMissingProductCosts(currentProposalDocument(row.document,snapshot.document),db):await hydrateProductCosts(await applyProposalTaxType(row.document,row.type_id)),links:links.rows};
 }
 export async function saveOpportunity(raw:any,actor:string){
- const id=uuid(raw.id),title=text(raw.title,200,true),type=positive(raw.typeId),lead=raw.leadId?uuid(raw.leadId):null,customer=lead?null:positive(raw.customerId),company=positive(raw.company);
+ const id=uuid(raw.id),title=text(raw.title,200,true,'Título'),type=positive(raw.typeId),lead=raw.leadId?uuid(raw.leadId):null,customer=lead?null:positive(raw.customerId),company=positive(raw.company);
  if(lead&&raw.customerId)throw new CrmError('Selecione um cliente ou um lead.');
  if(![1,2,27404].includes(company)||!['open','lost','cancelled','won'].includes(raw.status??'open'))throw new CrmError('Empresa ou situação inválida.');
  return write(async c=>{
@@ -118,8 +118,8 @@ export async function saveOpportunity(raw:any,actor:string){
  const stages=['prospecting','qualification','proposal','negotiation','financial','closed'];
  if(!details||typeof details!=='object'||Array.isArray(details))throw new CrmError('Informações comerciais inválidas.');
  const stage=details.stage??'prospecting',probability=Number(details.probability??0),amount=String(details.amount??'');
- const closeDate=text(details.closeDate??'',10),contact=text(details.contact??'',160);
- const origin=text(details.origin??old?.commercial?.origin??'',40);
+ const closeDate=text(details.closeDate??'',10,false,'Data de fechamento'),contact=text(details.contact??'',160,false,'Contato');
+ const origin=text(details.origin??old?.commercial?.origin??'',40,false,'Origem');
  if(!['','visit','preventive','customer_contact'].includes(origin))throw new CrmError('Selecione uma origem válida para a oportunidade.');
  if(!stages.includes(stage)||!Number.isFinite(probability)||probability<0||probability>100||(amount&&!/^\d{1,10}(\.\d{1,2})?$/.test(amount))||(closeDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(closeDate)||!Number.isFinite(Date.parse(closeDate))||new Date(closeDate).toISOString().slice(0,10)!==closeDate)))throw new CrmError('Confira fase, probabilidade, valor e data de fechamento.');
  const profile=customerProfile(details.customerProfile??(accountChanged?{}:old?.commercial?.customerProfile)??{});
@@ -127,7 +127,7 @@ export async function saveOpportunity(raw:any,actor:string){
  if(old?.status==='lost'&&old.commercial?.loss?.taskId&&loss&&(loss.reason!==old.commercial.loss.reason||loss.actionPlan!==old.commercial.loss.actionPlan))throw new CrmError('Registre a correção do plano na tarefa de aprovação vinculada.');
  const commercial={stage,probability,amount,closeDate,contact,origin,customerProfile:profile,...(loss?{loss:{...old?.commercial?.loss,...loss}}:{})};
  const originLead=lead || old?.lead_id || (accountChanged&&old?.customer_id?null:old?.origin_lead_id) || null;
- const args=[id,type,title,customer,client.name,company,raw.status??'open',text(raw.notes??'',10000),actor,JSON.stringify(commercial),lead,originLead];
+ const args=[id,type,title,customer,client.name,company,raw.status??'open',text(raw.notes??'',10000,false,'Observações da oportunidade'),actor,JSON.stringify(commercial),lead,originLead];
  const row=(await c.query(old?`UPDATE crm_opportunities SET type_id=$2,title=$3,customer_id=$4,customer_name=$5,company_id=$6,status=$7,notes=$8,updated_by=$9,updated_at=now(),version=version+1,commercial=$10::jsonb,lead_id=$11,origin_lead_id=$12 WHERE id=$1 RETURNING *`:`INSERT INTO crm_opportunities(id,type_id,title,customer_id,customer_name,company_id,status,notes,created_by,updated_by,commercial,lead_id,origin_lead_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10::jsonb,$11,$12) RETURNING *`,args)).rows[0];
  if(sourceVisit)await transferVisitOpportunity(c,sourceVisit.visit,row,actor,sourceVisit.customer);
  if(row.status==='lost'&&(old?.status!=='lost'||!old?.commercial?.loss?.taskId)){
@@ -143,7 +143,7 @@ export async function saveOpportunity(raw:any,actor:string){
  });
 }
 export async function createProposal(raw:any,actor:string){
- const id=uuid(raw.id),opportunity=uuid(raw.opportunityId),type=positive(raw.typeId),title=text(raw.title,200,true);
+ const id=uuid(raw.id),opportunity=uuid(raw.opportunityId),type=positive(raw.typeId),title=text(raw.title,200,true,'Título');
  return write(async c=>{
  const existing=(await c.query('SELECT * FROM crm_proposals WHERE id=$1',[id])).rows[0];if(existing){if(existing.created_by!==actor||existing.opportunity_id!==opportunity||Number(existing.type_id)!==type)throw new CrmError('Identificador já utilizado.');return existing;}
  const o=(await c.query('SELECT * FROM crm_opportunities WHERE id=$1 FOR UPDATE',[opportunity])).rows[0];
@@ -179,14 +179,14 @@ export async function saveProposal(raw:any,actor:string){
  draft.company=String(p.company_id);draft.customer=p.customer_id?String(p.customer_id):'';
  draft=await hydrateProductCosts(draft,c);
  if(draft.type&&!(await c.query('SELECT 1 FROM crm_proposal_order_types WHERE proposal_type_id=$1 AND m8_order_type_id=$2',[proposalTypeId,positive(draft.type)])).rows.length)throw new CrmError('O tipo de OS não está vinculado a este tipo de proposta nos cadastros.');
- const names={customer:p.customer_name,equipment:text(raw.names?.equipment??'',500)};
- const result=(await c.query('UPDATE crm_proposals SET title=$2,status=$3,document=$4::jsonb,names=$5::jsonb,total_cents=$6,updated_by=$7,type_id=$8,updated_at=now(),version=version+1 WHERE id=$1 RETURNING *',[id,text(raw.title??p.title,200,true),raw.status??p.status,JSON.stringify(draft),JSON.stringify(names),totalCents(draft),actor,proposalTypeId])).rows[0];
+ const names={customer:p.customer_name,equipment:text(raw.names?.equipment??'',500,false,'Descrição do equipamento')};
+ const result=(await c.query('UPDATE crm_proposals SET title=$2,status=$3,document=$4::jsonb,names=$5::jsonb,total_cents=$6,updated_by=$7,type_id=$8,updated_at=now(),version=version+1 WHERE id=$1 RETURNING *',[id,text(raw.title??p.title,200,true,'Título da proposta'),raw.status??p.status,JSON.stringify(draft),JSON.stringify(names),totalCents(draft),actor,proposalTypeId])).rows[0];
  await event(c,actor,'proposal_updated',p.opportunity_id,id,{before:p.document,after:draft,status:result.status,beforeTypeId:p.type_id,afterTypeId:proposalTypeId});return result;
  });
 }
 export async function saveCatalog(raw:any,actor:string){
  const kind=raw.kind;if(!['opportunity','proposal'].includes(kind))throw new CrmError('Cadastro inválido.');
- const code=text(raw.code,20,true).toUpperCase(),name=text(raw.name,200,true),notes=text(raw.notes??'',2000),active=raw.active;
+ const code=text(raw.code,20,true,'Prefixo').toUpperCase(),name=text(raw.name,200,true,'Nome do tipo'),notes=text(raw.notes??'',2000,false,'Observações do tipo'),active=raw.active;
  if(!/^[A-Z0-9_-]+$/.test(code)||typeof active!=='boolean')throw new CrmError('Código ou situação inválidos.');
  let fiscal:{id:string;name:string}|undefined;
  if(kind==='proposal'&&raw.taxBudgetType){

@@ -180,7 +180,7 @@ export default function AdminDashboard() {
                             [
                               ["display_name", "Nome completo"],
                               ["department", "Setor"],
-                              ["m8_employee_id", "ID do técnico no M8"],
+                              ["m8_employee_id", "ID M8"],
                               ["phone", "WhatsApp (país + DDD + número)"],
                             ] as const
                           ).map(([key, label]) => (

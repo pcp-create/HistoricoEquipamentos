@@ -25,7 +25,7 @@ export async function crmDirectory(
     ).rows[0];
   if (!user?.enabled) throw new Forbidden();
   const all = canManageVisits(user.role),
-    search = "%" + text(q, 150).replace(/[\\%_]/g, "\\$&") + "%";
+    search = "%" + text(q, 150, false, 'Pesquisa').replace(/[\\%_]/g, "\\$&") + "%";
   const customers = `SELECT DISTINCT ON(person_id) person_id,name,document,payload FROM m8_customer_directory ORDER BY person_id,collected_at DESC,company_id`;
   const source =
     kind === "leads"

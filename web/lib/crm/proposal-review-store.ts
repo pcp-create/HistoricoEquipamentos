@@ -37,7 +37,7 @@ export async function changeProposalReview(input:any, actor:string,checkPrices=r
    await c.query("UPDATE crm_proposal_workflows SET state='creating',revision=$2,reviewer=NULL,review_requested_by=NULL,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE proposal_id=$1",[id,next.revision]);
    await c.query("UPDATE web_tasks SET status='completed',source_status='Revisão interrompida: proposta voltou à criação',source_resolved=true,completed_at=now(),updated_by=$2,updated_at=now(),version=version+1 WHERE id=$1",[row.review_task_id,actor]);
   } else if(input.action==='request_review'){
-   const reviewer=text(input.reviewer,254,true).toLowerCase(), comment=text(input.comment??'',2000);
+   const reviewer=text(input.reviewer,254,true,'Revisor').toLowerCase(), comment=text(input.comment??'',2000,false,'Comentário da revisão');
    const employee=(await c.query('SELECT * FROM web_user_access WHERE email=$1 AND enabled',[reviewer])).rows[0];
    if(!employee||!canOpenPath(userModules(employee),'/crm'))throw new CrmError('Selecione um funcionário ativo com acesso ao CRM.');
    const task=await assignProposalTask(c,proposal,{...row,revision:next.revision},reviewer,actor,'Aguardando revisão',`Revisar proposta ${proposalCode(proposal)} · Rev.${next.revision}`,comment||'Revisão de proposta solicitada.');

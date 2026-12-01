@@ -80,19 +80,18 @@ export function parseQuote(body: unknown): Quote {
   if (!body || typeof body !== "object" || Array.isArray(body))
     throw new QuoteValidation("Orçamento inválido.");
   const b = body as Record<string, unknown>;
-  const text = (v: unknown, max: number, required = false) => {
-    if (typeof v !== "string" || v.length > max || (required && !v.trim()))
-      throw new QuoteValidation(
-        "Confira os campos obrigatórios e o tamanho dos textos.",
-      );
+  const text = (v: unknown, max: number, required = false, field = "Texto") => {
+    if (typeof v !== "string") throw new QuoteValidation(`${field}: formato inválido. Informe um texto.`);
+    if (required && !v.trim()) throw new QuoteValidation(`${field}: preenchimento obrigatório.`);
+    if (v.length > max) throw new QuoteValidation(`${field}: limite de ${max.toLocaleString('pt-BR')} caracteres; informado ${v.length.toLocaleString('pt-BR')}.`);
     return v.trim();
   };
-  const company = text(b.company, 5);
+  const company = text(b.company, 5, false, "Empresa");
   if (!["1", "2", "27404"].includes(company))
     throw new QuoteValidation("Empresa inválida.");
   if (!Array.isArray(b.items) || b.items.length > 1000)
     throw new QuoteValidation("Use até 1.000 itens por orçamento.");
-  const items = b.items.map((value): QuoteItem => {
+  const items = b.items.map((value, index): QuoteItem => {
     if (!value || typeof value !== "object")
       throw new QuoteValidation("Item inválido.");
     const i = value as Record<string, unknown>;
@@ -102,19 +101,19 @@ export function parseQuote(body: unknown): Quote {
     )
       throw new QuoteValidation("Item inválido.");
     return {
-      key: text(i.key, 200, true),
+      key: text(i.key, 200, true, `Item ${index+1} — Identificação do catálogo`),
       kind: i.kind as QuoteItem["kind"],
-      code: text(i.code, 100),
-      name: text(i.name, 500),
-      unit: text(i.unit, 60),
-      quantity: text(i.quantity, 30),
-      price: text(i.price, 30),
+      code: text(i.code, 100, false, `Item ${index+1} — Código`),
+      name: text(i.name, 500, false, `Item ${index+1} — Nome`),
+      unit: text(i.unit, 60, false, `Item ${index+1} — Unidade`),
+      quantity: text(i.quantity, 30, false, `Item ${index+1} — Quantidade`),
+      price: text(i.price, 30, false, `Item ${index+1} — Preço`),
       selected: i.selected,
-      source: text(i.source, 2000),
-      referencePrice: text(i.referencePrice, 40),
-      minimumPrice: text(i.minimumPrice, 40),
-      lastPrice: text(i.lastPrice, 40),
-      referenceAt: text(i.referenceAt, 80),
+      source: text(i.source, 2000, false, `Item ${index+1} — Origem do catálogo`),
+      referencePrice: text(i.referencePrice, 40, false, `Item ${index+1} — Preço de referência`),
+      minimumPrice: text(i.minimumPrice, 40, false, `Item ${index+1} — Preço mínimo`),
+      lastPrice: text(i.lastPrice, 40, false, `Item ${index+1} — Último preço`),
+      referenceAt: text(i.referenceAt, 80, false, `Item ${index+1} — Data de referência`),
       ...(i.generalSale == null
         ? {}
         : {
@@ -126,17 +125,17 @@ export function parseQuote(body: unknown): Quote {
                 throw new QuoteValidation("Venda de referência inválida.");
               const sale = i.generalSale as Record<string, unknown>;
               return {
-                company: text(sale.company, 5),
-                order: text(sale.order, 30),
+                company: text(sale.company, 5, false, `Item ${index+1} — Venda de referência — Empresa`),
+                order: text(sale.order, 30, false, `Item ${index+1} — Venda de referência — OS`),
                 ...(sale.orderNumber == null
                   ? {}
-                  : { orderNumber: text(sale.orderNumber, 30) }),
-                date: text(sale.date, 80),
-                quantity: text(sale.quantity, 40),
-                unitPrice: text(sale.unitPrice, 40),
-                total: text(sale.total, 40),
-                customer: text(sale.customer || "", 500),
-                equipment: text(sale.equipment || "", 1000),
+                  : { orderNumber: text(sale.orderNumber, 30, false, `Item ${index+1} — Venda de referência — Número da OS`) }),
+                date: text(sale.date, 80, false, `Item ${index+1} — Venda de referência — Data`),
+                quantity: text(sale.quantity, 40, false, `Item ${index+1} — Venda de referência — Quantidade`),
+                unitPrice: text(sale.unitPrice, 40, false, `Item ${index+1} — Venda de referência — Valor unitário`),
+                total: text(sale.total, 40, false, `Item ${index+1} — Venda de referência — Total`),
+                customer: text(sale.customer || "", 500, false, `Item ${index+1} — Venda de referência — Cliente`),
+                equipment: text(sale.equipment || "", 1000, false, `Item ${index+1} — Venda de referência — Equipamento`),
               };
             })(),
           }),
@@ -180,7 +179,7 @@ export function parseQuote(body: unknown): Quote {
     (typeof b.equipmentId !== "string" || !/^\d{1,18}$/.test(b.equipmentId))
   )
     throw new QuoteValidation("Equipamento inválido.");
-  const clientId = text(b.clientId, 30);
+  const clientId = text(b.clientId, 30, false, "Código do cliente");
   if (clientId && !/^\d+$/.test(clientId))
     throw new QuoteValidation("Cliente inválido.");
   return {
@@ -188,16 +187,16 @@ export function parseQuote(body: unknown): Quote {
     version: b.version as number | undefined,
     company,
     clientId,
-    client: text(b.client, 500),
-    equipment: text(b.equipment, 500),
-    equipmentId: b.equipmentId == null ? "" : text(b.equipmentId, 18),
-    model: text(b.model, 80),
-    serial: text(b.serial, 60),
-    serviceType: text(b.serviceType, 200),
-    interval: text(b.interval, 160),
-    variant: text(b.variant, 64),
-    notes: text(b.notes, 5000),
-    responsible: b.responsible == null ? "" : text(b.responsible, 200),
+    client: text(b.client, 500, false, "Cliente"),
+    equipment: text(b.equipment, 500, false, "Equipamento"),
+    equipmentId: b.equipmentId == null ? "" : text(b.equipmentId, 18, false, "Código do equipamento"),
+    model: text(b.model, 80, false, "Modelo"),
+    serial: text(b.serial, 60, false, "Série"),
+    serviceType: text(b.serviceType, 200, false, "Tipo Atendimento"),
+    interval: text(b.interval, 160, false, "Intervalo de manutenção"),
+    variant: text(b.variant, 64, false, "Variação"),
+    notes: text(b.notes, 5000, false, "Observações do orçamento"),
+    responsible: b.responsible == null ? "" : text(b.responsible, 200, false, "Responsável"),
     items,
   };
 }
