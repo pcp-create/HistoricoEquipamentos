@@ -58,7 +58,8 @@
       border-color: #c43848 !important;
       &:focus { outline-color: #c43848 !important; }
     }
-    .sales-visit-purpose[data-required-empty="true"] &.order-search-trigger,
+    &[required]:invalid:not(:disabled),
+    [data-required-empty="true"] &.order-search-trigger,
     .crm-proposal-page .crm-proposal-header &[data-proposal-required-empty="true"],
     .crm-proposal-page .crm-proposal-header &[required]:invalid,
     .crm-proposal-page .crm-proposal-header [data-proposal-required-empty="true"] & {

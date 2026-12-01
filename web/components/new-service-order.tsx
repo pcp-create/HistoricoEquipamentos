@@ -181,6 +181,14 @@ export default function NewServiceOrder({
     }
   }
   useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    if (!proposal || !meta || !form.seller || form.commercial?.sellerEmail?.trim()) return;
+    const matches = (meta.users || []).filter((user: any) =>
+      user.m8_employee_id != null && String(user.m8_employee_id) === String(form.seller));
+    if (matches.length === 1) setForm(current =>
+      current.seller !== form.seller || current.commercial?.sellerEmail?.trim() ? current :
+      {...current, commercial: {...current.commercial, sellerEmail: matches[0].email}});
+  }, [!!proposal, meta, form.seller, form.commercial?.sellerEmail]);
   useEffect(()=>{if(proposal&&meta&&proposal.orderType!==undefined)setForm(current=>current.type===proposal.orderType?current:{...current,type:proposal.orderType!});},[proposal?.orderType,meta]);
   useEffect(()=>{if(proposal&&meta)proposal.onDirty?.(JSON.stringify(form)!==JSON.stringify(proposal.draft)||JSON.stringify(names)!==JSON.stringify(proposal.names));},[form,names,meta]);
   const openingTimestamp=proposal?proposal.createdAt:openedAt;
@@ -755,13 +763,13 @@ export default function NewServiceOrder({
                           (proposal ? "" : "Preenchido pelo padrão do cliente, quando disponível. Clique para selecionar ou trocar o vendedor."),
                   )}
                   </div>
-                  {proposal&&<label>
+                  {proposal&&<label data-proposal-required-empty={!(meta?.users||[]).some((u:any)=>u.email===form.commercial?.sellerEmail) ? "true" : undefined}>
                     <span className="os-field-title">Vendedor responsável no portal <b>*</b></span>
                     <select value={form.commercial?.sellerEmail||""} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,sellerEmail:e.target.value}}))}>
                       <option value="">Selecione o usuário do vendedor</option>
                       {(meta?.users||[]).map((u:any)=><option key={u.email} value={u.email}>{u.name}</option>)}
                     </select>
-                    <small>Receberá a tarefa e o WhatsApp com o link da proposta após a revisão.</small>
+                    <small>Vinculado automaticamente pelo ID M8 quando houver um único usuário ativo correspondente. Receberá a tarefa e o WhatsApp após a revisão.</small>
                   </label>}
                   {select(
                     "payment",

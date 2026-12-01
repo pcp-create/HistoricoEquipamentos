@@ -14,7 +14,13 @@ export async function warehouseResponsible(c:Pick<PoolClient,'query'>){
 }
 export async function proposalSeller(c:Pick<PoolClient,'query'>,document:any){
  const email=String(document?.commercial?.sellerEmail||'').trim().toLowerCase();
- const users=(await c.query('SELECT email,phone FROM web_user_access WHERE enabled AND lower(email)=$1',[email])).rows;
+ const sellerId=String(document?.seller||'').trim();
+ const users=email
+  ? (await c.query('SELECT email,phone FROM web_user_access WHERE enabled AND lower(email)=$1',[email])).rows
+  : /^\d+$/.test(sellerId)
+    ? (await c.query('SELECT email,phone FROM web_user_access WHERE enabled AND m8_employee_id::text=$1',[sellerId])).rows
+    : [];
+ if(!email&&users.length>1)throw new CrmError('Mais de um usuário ativo possui o ID M8 deste vendedor. Selecione o vendedor responsável no portal ou corrija os cadastros duplicados.');
  if(users.length!==1)throw new CrmError('Selecione o vendedor responsável no portal, no cabeçalho da proposta, para receber a tarefa e a notificação.');
  if(!users[0].phone?.trim())throw new CrmError('Cadastre o WhatsApp do vendedor responsável no portal antes de concluir a revisão.');
  return users[0].email as string;
