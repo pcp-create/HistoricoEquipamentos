@@ -16,6 +16,7 @@ import {
   Settings,
 } from "lucide-react";
 import SiteHeader from "./site-header";
+import ModuleHeaderActions from "./module-header-actions";
 import SubmoduleCard from "./submodule-card";
 
 const modules = [
@@ -95,13 +96,15 @@ export default function ModuleHome({ moduleId }: { moduleId?: string }) {
   return (
     <div className="module-home">
       <SiteHeader active="home" moduleId={selected?.id} />
+      {selected && (
+        <ModuleHeaderActions>
+          <Link prefetch={false} className="module-back-action" href="/" aria-label="Todos os módulos" title="Todos os módulos">
+            <ArrowLeft size={18} aria-hidden="true" /> Todos os módulos
+          </Link>
+        </ModuleHeaderActions>
+      )}
       <main className="module-home-main">
         <div className="module-home-heading">
-          {selected && (
-            <Link prefetch={false} className="module-back" href="/">
-              <ArrowLeft size={16} /> Todos os módulos
-            </Link>
-          )}
           <span className="module-eyebrow">PORTAL DA EMPRESA</span>
           <h1>{selected ? selected.title : "Módulos"}</h1>
           <p>
