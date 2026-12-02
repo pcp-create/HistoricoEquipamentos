@@ -1,0 +1,178 @@
+import { stageLimit, stageOverdue, type StageLimits } from "./stage-limits";
+export type AnalyticsOpportunity = {
+  id: string;
+  day: string;
+  type_id: string;
+  type_name: string;
+  seller: string;
+  seller_name: string;
+  converted: boolean;
+};
+export type AnalyticsProposal = {
+  id: string;
+  day: string;
+  type_id: string;
+  type_name: string;
+  seller: string;
+  seller_name: string;
+  status: string;
+  total_cents: number;
+  stage_since: string;
+  creation_limit_minutes: number | null;
+  opportunity_status: string;
+  number: string;
+  title: string;
+};
+export function analyticsRange(days: number, now = new Date()) {
+  const end = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  const start = new Date(end + "T12:00:00Z");
+  start.setUTCDate(start.getUTCDate() - days + 1);
+  return { start: start.toISOString().slice(0, 10), end };
+}
+export function aggregateCrmAnalytics(
+  opportunities: AnalyticsOpportunity[],
+  proposals: AnalyticsProposal[],
+  limits: StageLimits,
+  range: { start: string; end: string },
+  seller = "",
+  now = Date.now(),
+) {
+  const inPeriod = (row: { day: string }) =>
+    row.day >= range.start && row.day <= range.end;
+  const mine = (row: { seller: string }) => !seller || row.seller === seller;
+  const os = opportunities.filter((o) => mine(o) && inPeriod(o)),
+    ps = proposals.filter((p) => mine(p) && inPeriod(p));
+  const sellers = Array.from(
+    new Map(
+      [...opportunities, ...proposals].map((r) => [
+        r.seller,
+        { id: r.seller, name: r.seller_name },
+      ]),
+    ).values(),
+  ).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const daily = [];
+  for (
+    let date = new Date(range.start + "T12:00:00Z");
+    date.toISOString().slice(0, 10) <= range.end;
+    date.setUTCDate(date.getUTCDate() + 1)
+  ) {
+    const day = date.toISOString().slice(0, 10);
+    daily.push({ day, proposals: 0, opportunities: 0 });
+  }
+  const dates = new Map(daily.map((d) => [d.day, d]));
+  for (const p of ps) dates.get(p.day)!.proposals++;
+  for (const o of os) dates.get(o.day)!.opportunities++;
+  const statuses = new Map<string, number>(),
+    bySeller = new Map<
+      string,
+      { id: string; name: string; count: number; value: number }
+    >(),
+    types = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        proposals: number;
+        value: number;
+        opportunities: number;
+        converted: number;
+      }
+    >();
+  function type(row: { type_id: string; type_name: string }) {
+    if (!types.has(row.type_id))
+      types.set(row.type_id, {
+        id: row.type_id,
+        name: row.type_name,
+        proposals: 0,
+        value: 0,
+        opportunities: 0,
+        converted: 0,
+      });
+    return types.get(row.type_id)!;
+  }
+  for (const p of ps) {
+    statuses.set(p.status, (statuses.get(p.status) || 0) + 1);
+    if (p.status === "cancelled") continue;
+    const t = type(p);
+    t.proposals++;
+    t.value += Number(p.total_cents);
+    const s = bySeller.get(p.seller) || {
+      id: p.seller,
+      name: p.seller_name,
+      count: 0,
+      value: 0,
+    };
+    s.count++;
+    s.value += Number(p.total_cents);
+    bySeller.set(p.seller, s);
+  }
+  for (const o of os) {
+    const t = type(o);
+    t.opportunities++;
+    if (o.converted) t.converted++;
+  }
+  const valid = ps.filter((p) => p.status !== "cancelled"),
+    value = valid.reduce((n, p) => n + Number(p.total_cents), 0);
+  const overdue = proposals
+    .filter(
+      (p) =>
+        mine(p) &&
+        stageOverdue(
+          { ...p, stage_limit_minutes: stageLimit("proposal", p, limits) },
+          now,
+        ),
+    )
+    .sort((a, b) => a.stage_since.localeCompare(b.stage_since));
+  const overdueStages = new Map<string, number>();
+  for (const p of overdue)
+    overdueStages.set(p.status, (overdueStages.get(p.status) || 0) + 1);
+  return {
+    range,
+    updatedAt: new Date(now).toISOString(),
+    sellers,
+    summary: {
+      proposals: ps.length,
+      opportunities: os.length,
+      ticket: valid.length ? value / valid.length / 100 : null,
+      converted: os.filter((o) => o.converted).length,
+      conversion: os.length
+        ? (os.filter((o) => o.converted).length / os.length) * 100
+        : null,
+      overdue: overdue.length,
+    },
+    daily,
+    statuses: [...statuses].map(([name, value]) => ({ name, value })),
+    bySeller: [...bySeller.values()].sort(
+      (a, b) => b.count - a.count || a.name.localeCompare(b.name),
+    ),
+    types: [...types.values()]
+      .map((t) => ({
+        ...t,
+        ticket: t.proposals ? t.value / t.proposals / 100 : null,
+        conversion: t.opportunities
+          ? (t.converted / t.opportunities) * 100
+          : null,
+      }))
+      .sort(
+        (a, b) =>
+          b.opportunities - a.opportunities || a.name.localeCompare(b.name),
+      ),
+    overdueStages: [...overdueStages].map(([name, value]) => ({ name, value })),
+    overdue: overdue
+      .slice(0, 10)
+      .map((p) => ({
+        id: p.id,
+        number: p.number,
+        title: p.title,
+        status: p.status,
+        seller: p.seller_name,
+        since: p.stage_since,
+      })),
+  };
+}
+export type CrmAnalytics = ReturnType<typeof aggregateCrmAnalytics>;

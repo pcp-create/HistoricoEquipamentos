@@ -1,0 +1,123 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  aggregateCrmAnalytics,
+  analyticsRange,
+  type AnalyticsOpportunity,
+  type AnalyticsProposal,
+} from "../lib/crm/analytics-model";
+const now = Date.parse("2026-12-02T15:00:00Z"),
+  range = { start: "2026-12-01", end: "2026-12-02" };
+const o = (
+  id: string,
+  extra: Partial<AnalyticsOpportunity> = {},
+): AnalyticsOpportunity => ({
+  id,
+  day: "2026-12-01",
+  type_id: "1",
+  type_name: "Venda",
+  seller: "a",
+  seller_name: "Ana",
+  converted: false,
+  ...extra,
+});
+const p = (
+  id: string,
+  extra: Partial<AnalyticsProposal> = {},
+): AnalyticsProposal => ({
+  id,
+  number: id,
+  title: "Proposta",
+  day: "2026-12-01",
+  type_id: "1",
+  type_name: "Venda",
+  seller: "a",
+  seller_name: "Ana",
+  status: "creating",
+  total_cents: 10000,
+  stage_since: "2026-12-01T12:00:00Z",
+  creation_limit_minutes: 60,
+  opportunity_status: "open",
+  ...extra,
+});
+test("analytics counts creation cohorts, excludes cancelled tickets, avoids duplicate converted opportunities and retains older overdue proposals", () => {
+  const result = aggregateCrmAnalytics(
+    [o("1", { converted: true }), o("2")],
+    [
+      p("1"),
+      p("2", { total_cents: 30000 }),
+      p("3", { status: "cancelled", total_cents: 90000 }),
+      p("4", { day: "2026-11-01" }),
+      p("5", {
+        seller: "b",
+        seller_name: "Bia",
+        type_id: "2",
+        type_name: "Locação",
+        total_cents: 50000,
+      }),
+    ],
+    {},
+    range,
+    "a",
+    now,
+  );
+  assert.deepEqual(result.summary, {
+    proposals: 3,
+    opportunities: 2,
+    ticket: 200,
+    converted: 1,
+    conversion: 50,
+    overdue: 3,
+  });
+  assert.equal(result.daily.length, 2);
+  assert.equal(result.daily[1].proposals, 0);
+  assert.equal(result.bySeller[0].count, 2);
+  assert.equal(result.types[0].ticket, 200);
+  assert.equal(result.types[0].conversion, 50);
+  assert.equal(result.sellers.length, 2);
+  assert.ok(result.overdue.some((r) => r.id === "4"));
+  assert.equal(result.statuses.find((s) => s.name === "cancelled")?.value, 1);
+});
+test("empty cohorts use null averages; closed and unmonitored proposals are never overdue; negotiation keeps elapsed-time rules", () => {
+  const result = aggregateCrmAnalytics(
+    [],
+    [
+      p("1", { status: "lost" }),
+      p("2", { status: "order" }),
+      p("3", { opportunity_status: "cancelled" }),
+      p("4", { creation_limit_minutes: null }),
+    ],
+    {},
+    range,
+    "b",
+    now,
+  );
+  assert.equal(result.summary.ticket, null);
+  assert.equal(result.summary.conversion, null);
+  assert.equal(result.summary.overdue, 0);
+  const saturday = Date.parse("2026-12-05T15:00:00Z");
+  const rows = [
+    p("5", { status: "negotiation", stage_since: "2026-12-05T12:00:00Z" }),
+    p("6", { stage_since: "2026-12-05T12:00:00Z" }),
+    p("7", { status: "not_selected" }),
+    p("8", { status: "creating", opportunity_status: "won" }),
+  ];
+  const active = aggregateCrmAnalytics(
+    [],
+    rows,
+    { "proposal:negotiation": 60 },
+    range,
+    "",
+    saturday,
+  );
+  assert.deepEqual(
+    active.overdue.map((r) => r.id),
+    ["5"],
+  );
+});
+test("date ranges use Brasília and cover exactly 30 days across year boundaries", () => {
+  assert.deepEqual(analyticsRange(30, new Date("2027-01-01T01:00:00Z")), {
+    start: "2026-12-02",
+    end: "2026-12-31",
+  });
+});

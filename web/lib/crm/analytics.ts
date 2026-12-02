@@ -1,0 +1,48 @@
+import "server-only";
+import { database } from "../db";
+import { CrmError } from "./model";
+import { stageLimitSettings } from "./stage-limit-store";
+import { proposalDisplayStatusSql, proposalStageSinceSql } from "./stage-sql";
+import {
+  aggregateCrmAnalytics,
+  analyticsRange,
+  type AnalyticsOpportunity,
+  type AnalyticsProposal,
+} from "./analytics-model";
+// Attribute every proposal and opportunity to the opportunity's commercial owner.
+const sellerSql =
+  "lower(COALESCE(NULLIF(o.commercial->>'sellerEmail',''),o.created_by))";
+export async function crmAnalytics(days = 30, seller = "") {
+  if (![30, 90, 365].includes(days) || seller.length > 200)
+    throw new CrmError("Filtro de indicadores inválido.");
+  const now = new Date(),
+    range = analyticsRange(days, now),
+    db = database();
+  const [opportunities, proposals, settings] = await Promise.all([
+    db.query<AnalyticsOpportunity>(
+      `SELECT o.id,(o.created_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS day,o.type_id::text,t.name type_name,${sellerSql} seller,COALESCE(NULLIF(u.display_name,''),${sellerSql}) seller_name,
+ EXISTS(SELECT 1 FROM crm_proposals p JOIN crm_order_links l ON l.proposal_id=p.id WHERE p.opportunity_id=o.id AND l.order_id IS NOT NULL) converted
+ FROM crm_opportunities o JOIN crm_opportunity_types t ON t.id=o.type_id LEFT JOIN web_user_access u ON u.email=${sellerSql}
+ WHERE o.created_at >= ($1::date::timestamp AT TIME ZONE 'America/Sao_Paulo') AND o.created_at < (($2::date+1)::timestamp AT TIME ZONE 'America/Sao_Paulo')`,
+      [range.start, range.end],
+    ),
+    db.query<AnalyticsProposal>(
+      `SELECT p.id,p.number::text,p.title,(p.created_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS day,o.type_id::text,t.name type_name,${sellerSql} seller,COALESCE(NULLIF(u.display_name,''),${sellerSql}) seller_name,${proposalDisplayStatusSql} status,p.total_cents,${proposalStageSinceSql} stage_since,pt.creation_limit_minutes,o.status opportunity_status
+ FROM crm_proposals p JOIN crm_opportunities o ON o.id=p.opportunity_id JOIN crm_opportunity_types t ON t.id=o.type_id JOIN crm_proposal_types pt ON pt.id=p.type_id LEFT JOIN crm_proposal_workflows w ON w.proposal_id=p.id LEFT JOIN web_user_access u ON u.email=${sellerSql}
+ WHERE p.created_at >= ($1::date::timestamp AT TIME ZONE 'America/Sao_Paulo') OR (o.status='open' AND p.status IN ('pending','converting'))`,
+      [range.start],
+    ),
+    stageLimitSettings(),
+  ]);
+  return aggregateCrmAnalytics(
+    opportunities.rows,
+    proposals.rows.map((p) => ({
+      ...p,
+      stage_since: new Date(p.stage_since).toISOString(),
+    })),
+    settings.limits,
+    range,
+    seller.toLowerCase(),
+    now.getTime(),
+  );
+}

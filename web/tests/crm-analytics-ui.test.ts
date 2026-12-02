@@ -1,0 +1,160 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+import { readFileSync } from "node:fs";
+import { chromium, expect } from "@playwright/test";
+import {
+  aggregateCrmAnalytics,
+  type AnalyticsProposal,
+} from "../lib/crm/analytics-model";
+const fixture = aggregateCrmAnalytics(
+  [
+    {
+      id: "o",
+      day: "2026-12-01",
+      type_id: "1",
+      type_name: "Venda de equipamentos",
+      seller: "ana",
+      seller_name: "Ana",
+      converted: true,
+    },
+  ],
+  Array.from(
+    { length: 4 },
+    (_, i) =>
+      ({
+        id: "p" + i,
+        number: String(i),
+        title: "Compressor industrial",
+        day: "2026-12-01",
+        type_id: "1",
+        type_name: "Venda de equipamentos",
+        seller: "ana",
+        seller_name: "Ana",
+        status: i === 3 ? "cancelled" : "creating",
+        total_cents: 100000,
+        stage_since: "2026-11-01T12:00:00Z",
+        creation_limit_minutes: 60,
+        opportunity_status: "open",
+      }) satisfies AnalyticsProposal,
+  ),
+  {},
+  { start: "2026-11-03", end: "2026-12-02" },
+  "",
+  Date.parse("2026-12-02T15:00:00Z"),
+);
+test("CRM insights filters, chart interaction, retry, source links and responsive layouts", async () => {
+  const bundle = await build({
+    stdin: {
+      contents: `import React from 'react';import{createRoot}from'react-dom/client';import Analytics from './components/crm-analytics';import './components/crm.css';createRoot(document.getElementById('root')).render(<main className="crm-overview"><Analytics/></main>);`,
+      resolveDir: process.cwd(),
+      loader: "tsx",
+    },
+    bundle: true,
+    write: false,
+    outdir: "out",
+    jsx: "automatic",
+  });
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({
+        viewport: { width: 1440, height: 1000 },
+      }),
+      errors: string[] = [],
+      requests: string[] = [];
+    let fail = false,
+      empty = false;
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route("https://crm.test/**", async (route) => {
+      const url = route.request().url();
+      if (url.includes("/api/crm")) {
+        requests.push(url);
+        await route.fulfill({
+          status: fail ? 503 : 200,
+          contentType: "application/json",
+          body: JSON.stringify(
+            fail
+              ? { error: "Falha de teste" }
+              : empty
+                ? aggregateCrmAnalytics([], [], {}, fixture.range)
+                : fixture,
+          ),
+        });
+      } else
+        await route.fulfill({
+          contentType: "text/html",
+          body: `<meta name="viewport" content="width=device-width,initial-scale=1"><style>${readFileSync("app/globals.css", "utf8")} ${bundle.outputFiles.find((f) => f.path.endsWith(".css"))!.text}</style><div id="root"></div><script>${bundle.outputFiles.find((f) => f.path.endsWith(".js"))!.text}</script>`,
+        });
+    });
+    await page.goto("https://crm.test/");
+    await expect(
+      page.getByRole("heading", {
+        name: "Ticket médio por tipo de oportunidade",
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("R$ 1.000,00", { exact: true }).first(),
+    ).toBeVisible();
+    await page
+      .getByRole("button", {
+        name: "01/12/2026: 4 propostas e 1 oportunidades",
+        exact: true,
+      })
+      .click();
+    await expect(page.locator(".crm-insight-selection")).toContainText(
+      "4 propostas",
+    );
+    await page
+      .getByLabel("Período de criação", { exact: true })
+      .selectOption("90");
+    await expect(
+      page.getByRole("button", { name: "Atualizar indicadores" }),
+    ).toBeEnabled();
+    assert.ok(requests.at(-1)?.includes("days=90"));
+    await page
+      .getByLabel("Vendedor responsável", { exact: true })
+      .selectOption("ana");
+    await expect(
+      page.getByRole("button", { name: "Atualizar indicadores" }),
+    ).toBeEnabled();
+    assert.ok(requests.at(-1)?.includes("seller=ana"));
+    await expect(
+      page.locator(".crm-insight-overdue a").first(),
+    ).toHaveAttribute("href", "/crm/propostas/p0");
+    await page.getByRole("button", { name: "Limpar filtros" }).click();
+    await expect(
+      page.getByLabel("Período de criação", { exact: true }),
+    ).toHaveValue("30");
+    for (const width of [1440, 1024, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+        `overflow at ${width}`,
+      );
+    }
+    await page.screenshot({
+      path: "/tmp/crm-insights-mobile.png",
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.screenshot({
+      path: "/tmp/crm-insights-desktop.png",
+      fullPage: true,
+    });
+    fail = true;
+    await page.getByRole("button", { name: "Atualizar indicadores" }).click();
+    await expect(page.getByRole("alert")).toContainText("Falha de teste");
+    fail = false;
+    empty = true;
+    await page.getByRole("button", { name: "Tentar novamente" }).click();
+    await expect(
+      page.getByText("Nenhuma proposta ultrapassou o prazo configurado."),
+    ).toBeVisible();
+    await expect(page.locator(".crm-insight-kpis")).toContainText("—");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

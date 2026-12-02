@@ -1,4 +1,5 @@
 "use client";
+import CrmAnalyticsPanel from "./crm-analytics";
 import { proposalCode } from "@/lib/crm/proposal-code";
 
 import {stageOverdue} from '../lib/crm/stage-limits';
@@ -356,6 +357,7 @@ export default function Crm() {
             </section>
             </div>
             <p className="data-note">Conversão = oportunidades com ao menos uma OS criada ÷ total de oportunidades. Uma oportunidade é contada uma única vez.</p>
+            <CrmAnalyticsPanel revision={refresh}/>
           </section> : <>
           <div className="crm-list-heading">
             <div>
