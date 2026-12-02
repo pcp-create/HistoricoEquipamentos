@@ -19,8 +19,8 @@ export async function visitOpportunityContext(id:string,actor:string,c:any=datab
  if(!customer)throw new CrmError('Cliente da visita não encontrado.');
  return {visit,initial:{sourceVisitId:id,customer_id:lead?'':visit.customer_key.slice(3),lead_id:lead?visit.customer_key.slice(5):'',customer_name:customer.name,company_id:customer.company_id||1,title:`Visita comercial — ${customer.name}`.slice(0,200),notes:[visit.description,visit.outcome,visit.phone?`Telefone: ${visit.phone}`:''].filter(Boolean).join('\n'),commercial:{origin:'visit',stage:'proposal',contact:visit.contact||''}},customer};
 }
-export async function transferVisitOpportunity(c:any,visit:any,opportunity:any,actor:string,customer:any) {
- const direct=visit.customer_key.startsWith('m8:')?(await c.query('SELECT assignee FROM web_customer_registry WHERE company_id=1 AND person_id=$1',[visit.customer_key.slice(3)])).rows[0]?.assignee:null;
+export async function opportunityEstimator(c:any,customerId:any,customer:any){
+ const direct=!!customerId?(await c.query('SELECT assignee FROM web_customer_registry WHERE company_id=1 AND person_id=$1',[customerId])).rows[0]?.assignee:null;
  const territory=direct?null:(await c.query('SELECT assignee FROM web_task_territories WHERE city_key=$1 AND uf=$2 ORDER BY id LIMIT 1',[cityKey(customer.city||''),String(customer.uf||'').toUpperCase()])).rows[0]?.assignee;
  let email=direct||territory;
  if(!email){
@@ -30,6 +30,11 @@ export async function transferVisitOpportunity(c:any,visit:any,opportunity:any,a
  }
  const responsible=(await c.query('SELECT email,display_name FROM web_user_access WHERE email=$1 AND enabled',[email])).rows[0];
  if(!responsible)throw new CrmError('O orçamentista configurado está inativo. Atualize o cadastro do cliente ou a Divisão Comercial.');
+ return responsible;
+}
+export async function transferVisitOpportunity(c:any,visit:any,opportunity:any,actor:string,customer:any) {
+ const responsible=await opportunityEstimator(c,visit.customer_key.startsWith('m8:')?visit.customer_key.slice(3):null,customer);
+ const email=responsible.email;
  const task=(await c.query("SELECT * FROM web_tasks WHERE source_key=ANY($1::text[]) ORDER BY id LIMIT 1 FOR UPDATE",[[`visit:${visit.id}`,`manual:visit:${visit.id}`]])).rows[0];
  if(!task)throw new CrmError('Tarefa da visita não encontrada.');
  const updated=(await c.query(`UPDATE web_tasks SET source_key=$2,cycle='manual',origin='Visita comercial',source_status='manual',source_resolved=false,status='not_started',completed_at=NULL,kanban_column=NULL,assigned_to=$3,title=$4,version=version+1,updated_at=now(),updated_by=$5,first_assigned_at=COALESCE(first_assigned_at,now()) WHERE id=$1 RETURNING *`,[task.id,`manual:crm-visit:${opportunity.id}`,email,`Desenvolver proposta · OP-${opportunity.number} · ${opportunity.customer_name}`.slice(0,160),actor])).rows[0];

@@ -6,7 +6,7 @@ import ActionNotice from "./action-notice";
 import {operationTask,manuallyCompletableTask} from "@/lib/tasks/completion-policy";
 import TaskNoteDescription from "./task-note-description";
 import { taskOriginGroup } from "@/lib/tasks/origin-group";
-import {crmReviewProposalPath} from "@/lib/tasks/crm-review-link";
+import {crmReviewProposalPath,crmOpportunityPath} from "@/lib/tasks/crm-review-link";
 import { matchesSearch } from "@/lib/filters";
 
 import TaskApproval from "./task-approval";
@@ -363,6 +363,7 @@ export function TaskDrawer({
               <dl>
                 <dt>Origem</dt>
                 <dd>{t.origin}</dd>
+                {crmOpportunityPath(t.source_key)&&<><dt>Oportunidade vinculada</dt><dd><a href={crmOpportunityPath(t.source_key)!}>Abrir oportunidade</a></dd></>}
                 {crmReviewProposalPath(t.source_key)&&<><dt>Proposta vinculada</dt><dd><a href={crmReviewProposalPath(t.source_key)!}>Abrir proposta</a></dd></>}
                 {t.source_key?.startsWith("inspection:")&&<><dt>Plano de inspeção</dt><dd><a href={"/equipamentos/inspecoes?plan="+t.plan_id}>Abrir plano do cliente</a></dd></>}
                 {t.order_id && (

@@ -961,6 +961,7 @@ function OpportunityDialog({
           <X size={20} />
         </button>
       </header>
+      {data.task_id&&<p><Link href={"/tarefas?task="+data.task_id}>Tarefa vinculada: TAR-{data.task_id}</Link></p>}
       <form className="crm-opportunity-form" id="crm-opportunity-form"
         onSubmit={(e) => {
           e.preventDefault();
