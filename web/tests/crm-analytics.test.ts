@@ -121,3 +121,58 @@ test("date ranges use Brasília and cover exactly 30 days across year boundaries
     end: "2026-12-31",
   });
 });
+
+test("cross filters combine seller, opportunity type and proposal status without duplicating opportunities", () => {
+  const opportunities = [
+    o("1", { converted: true }),
+    o("2", { type_id: "2", type_name: "Locação" }),
+    o("3", { seller: "b", seller_name: "Bia" }),
+  ];
+  const proposals = [
+    p("1", { opportunity_id: "1", status: "sent" }),
+    p("2", { opportunity_id: "1", status: "sent", total_cents: 30000 }),
+    p("3", {
+      opportunity_id: "2",
+      type_id: "2",
+      type_name: "Locação",
+      status: "sent",
+    }),
+    p("4", {
+      opportunity_id: "3",
+      seller: "b",
+      seller_name: "Bia",
+      status: "sent",
+    }),
+    p("5", { opportunity_id: "1", status: "creating" }),
+  ];
+  const filtered = aggregateCrmAnalytics(
+    opportunities,
+    proposals,
+    { "proposal:sent": 60 },
+    range,
+    "a",
+    now,
+    { type: "1", status: "sent" },
+  );
+  assert.equal(filtered.summary.proposals, 2);
+  assert.equal(filtered.summary.opportunities, 1);
+  assert.equal(filtered.summary.converted, 1);
+  assert.equal(filtered.summary.conversion, 100);
+  assert.equal(filtered.summary.ticket, 200);
+  assert.equal(filtered.summary.overdue, 2);
+  assert.deepEqual(filtered.statuses, [{ name: "sent", value: 2 }]);
+  assert.equal(filtered.bySeller.length, 1);
+  assert.equal(filtered.types.length, 1);
+  assert.equal(filtered.daily[0].proposals, 2);
+  const empty = aggregateCrmAnalytics(
+    opportunities,
+    proposals,
+    {},
+    range,
+    "b",
+    now,
+    { type: "2", status: "sent" },
+  );
+  assert.equal(empty.summary.proposals, 0);
+  assert.equal(empty.summary.conversion, null);
+});

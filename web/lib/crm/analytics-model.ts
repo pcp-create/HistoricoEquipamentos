@@ -9,6 +9,7 @@ export type AnalyticsOpportunity = {
   converted: boolean;
 };
 export type AnalyticsProposal = {
+  opportunity_id?: string;
   id: string;
   day: string;
   type_id: string;
@@ -41,12 +42,22 @@ export function aggregateCrmAnalytics(
   range: { start: string; end: string },
   seller = "",
   now = Date.now(),
+  filters: { type?: string; status?: string } = {},
 ) {
   const inPeriod = (row: { day: string }) =>
     row.day >= range.start && row.day <= range.end;
-  const mine = (row: { seller: string }) => !seller || row.seller === seller;
-  const os = opportunities.filter((o) => mine(o) && inPeriod(o)),
-    ps = proposals.filter((p) => mine(p) && inPeriod(p));
+  const mine = (row: { seller: string; type_id: string }) =>
+    (!seller || row.seller === seller) &&
+    (!filters.type || row.type_id === filters.type);
+  const matchesStatus = (p: AnalyticsProposal) =>
+    !filters.status || p.status === filters.status;
+  const linked = new Set(
+    proposals.filter(matchesStatus).map((p) => p.opportunity_id),
+  );
+  const os = opportunities.filter(
+      (o) => mine(o) && inPeriod(o) && (!filters.status || linked.has(o.id)),
+    ),
+    ps = proposals.filter((p) => mine(p) && inPeriod(p) && matchesStatus(p));
   const sellers = Array.from(
     new Map(
       [...opportunities, ...proposals].map((r) => [
@@ -122,6 +133,7 @@ export function aggregateCrmAnalytics(
     .filter(
       (p) =>
         mine(p) &&
+        matchesStatus(p) &&
         stageOverdue(
           { ...p, stage_limit_minutes: stageLimit("proposal", p, limits) },
           now,
@@ -163,16 +175,14 @@ export function aggregateCrmAnalytics(
           b.opportunities - a.opportunities || a.name.localeCompare(b.name),
       ),
     overdueStages: [...overdueStages].map(([name, value]) => ({ name, value })),
-    overdue: overdue
-      .slice(0, 10)
-      .map((p) => ({
-        id: p.id,
-        number: p.number,
-        title: p.title,
-        status: p.status,
-        seller: p.seller_name,
-        since: p.stage_since,
-      })),
+    overdue: overdue.slice(0, 10).map((p) => ({
+      id: p.id,
+      number: p.number,
+      title: p.title,
+      status: p.status,
+      seller: p.seller_name,
+      since: p.stage_since,
+    })),
   };
 }
 export type CrmAnalytics = ReturnType<typeof aggregateCrmAnalytics>;

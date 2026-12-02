@@ -39,8 +39,14 @@ function Bars({
   rows,
   moneyValues = false,
   percentage = false,
+  onSelect,
+  selected,
+  disabled,
 }: {
-  rows: { label: string; value: number | null; note?: string }[];
+  rows: { id?: string; label: string; value: number | null; note?: string }[];
+  onSelect?: (id: string, label: string) => void;
+  selected?: string;
+  disabled?: boolean;
   moneyValues?: boolean;
   percentage?: boolean;
 }) {
@@ -48,27 +54,36 @@ function Bars({
   return rows.length ? (
     <ul className="crm-insight-bars">
       {rows.map((row, index) => (
-        <li key={row.label + index}>
-          <div>
-            <span>{row.label}</span>
-            <strong>
-              {moneyValues
-                ? money(row.value)
-                : percentage
-                  ? percent(row.value)
-                  : row.value === null
-                    ? "—"
-                    : count(row.value)}
-            </strong>
-          </div>
-          <div className="crm-insight-track" aria-hidden="true">
-            <span
-              style={{
-                width: `${Math.min(100, ((row.value || 0) / max) * 100)}%`,
-              }}
-            />
-          </div>
-          {row.note && <small>{row.note}</small>}
+        <li key={row.id || row.label + index}>
+          <button
+            className="crm-insight-bar-button"
+            type="button"
+            disabled={disabled || !onSelect}
+            aria-pressed={!!selected && selected === row.id}
+            aria-label={`Filtrar por ${row.label}`}
+            onClick={() => onSelect?.(row.id!, row.label)}
+          >
+            <div>
+              <span>{row.label}</span>
+              <strong>
+                {moneyValues
+                  ? money(row.value)
+                  : percentage
+                    ? percent(row.value)
+                    : row.value === null
+                      ? "—"
+                      : count(row.value)}
+              </strong>
+            </div>
+            <div className="crm-insight-track" aria-hidden="true">
+              <span
+                style={{
+                  width: `${Math.min(100, ((row.value || 0) / max) * 100)}%`,
+                }}
+              />
+            </div>
+            {row.note && <small>{row.note}</small>}
+          </button>
         </li>
       ))}
     </ul>
@@ -140,8 +155,14 @@ function Activity({ data }: { data: CrmAnalytics }) {
             onClick={() => setSelected(r.key)}
           >
             <span className="crm-insight-columns">
-              <i style={{ height: `${(r.proposals / max) * 100}%` }} />
-              <i style={{ height: `${(r.opportunities / max) * 100}%` }} />
+              <i style={{ height: `${(r.proposals / max) * 100}%` }}>
+                <b className="crm-insight-data-label">{r.proposals || ""}</b>
+              </i>
+              <i style={{ height: `${(r.opportunities / max) * 100}%` }}>
+                <b className="crm-insight-data-label">
+                  {r.opportunities || ""}
+                </b>
+              </i>
             </span>
             <small>
               {index % Math.ceil(rows.length / 8) === 0
@@ -166,6 +187,8 @@ export default function CrmAnalyticsPanel({
 }) {
   const [days, setDays] = useState("30"),
     [seller, setSeller] = useState(""),
+    [type, setType] = useState({ id: "", label: "" }),
+    [status, setStatus] = useState({ id: "", label: "" }),
     [data, setData] = useState<CrmAnalytics | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -175,7 +198,7 @@ export default function CrmAnalyticsPanel({
     setLoading(true);
     setError("");
     crmApi(
-      `?analytics=1&days=${days}&seller=${encodeURIComponent(seller)}`,
+      `?analytics=1&days=${days}&seller=${encodeURIComponent(seller)}&analyticsType=${encodeURIComponent(type.id)}&analyticsStatus=${encodeURIComponent(status.id)}`,
       undefined,
       controller.signal,
     )
@@ -189,9 +212,13 @@ export default function CrmAnalyticsPanel({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [days, seller, retry, revision]);
+  }, [days, seller, type.id, status.id, retry, revision]);
   return (
-    <section className="crm-insights" aria-label="Indicadores de gestão do CRM">
+    <section
+      className="crm-insights"
+      aria-label="Indicadores de gestão do CRM"
+      aria-busy={loading}
+    >
       <header className="crm-insight-heading">
         <div>
           <span className="crm-insight-eyebrow">
@@ -245,13 +272,15 @@ export default function CrmAnalyticsPanel({
             ))}
           </select>
         </label>
-        {(seller || days !== "30") && (
+        {(seller || type.id || status.id || days !== "30") && (
           <button
             type="button"
             className="button"
             onClick={() => {
               setSeller("");
               setDays("30");
+              setType({ id: "", label: "" });
+              setStatus({ id: "", label: "" });
             }}
           >
             Limpar filtros
@@ -262,12 +291,40 @@ export default function CrmAnalyticsPanel({
           histórico.
         </span>
       </div>
+      <div className="crm-insight-crossfilters">
+        <span>
+          Clique em uma barra para cruzar os gráficos. Clique novamente para
+          remover a seleção.
+        </span>
+        {seller && (
+          <button type="button" onClick={() => setSeller("")}>
+            Vendedor:{" "}
+            {data?.sellers.find((s) => s.id === seller)?.name || seller} ×
+          </button>
+        )}
+        {type.id && (
+          <button type="button" onClick={() => setType({ id: "", label: "" })}>
+            Tipo: {type.label} ×
+          </button>
+        )}
+        {status.id && (
+          <button
+            type="button"
+            onClick={() => setStatus({ id: "", label: "" })}
+          >
+            Situação: {status.label} ×
+          </button>
+        )}
+      </div>
+      {loading && data && (
+        <p role="status">Atualizando gráficos com os filtros selecionados…</p>
+      )}
       <nav className="crm-insight-nav" aria-label="Seções dos indicadores">
         <a href="#crm-volume">Volume e situação</a>
         <a href="#crm-performance">Desempenho</a>
         <a href="#crm-delays">Atenção aos atrasos</a>
       </nav>
-      {loading ? (
+      {loading && !data ? (
         <p className="crm-insight-loading" role="status">
           Carregando indicadores…
         </p>
@@ -336,7 +393,15 @@ export default function CrmAnalyticsPanel({
                   canceladas.
                 </p>
                 <Bars
+                  disabled={loading}
+                  selected={status.id}
+                  onSelect={(id, label) =>
+                    setStatus(
+                      status.id === id ? { id: "", label: "" } : { id, label },
+                    )
+                  }
                   rows={data.statuses.map((s) => ({
+                    id: s.name,
                     label: crmStatus(s.name),
                     value: s.value,
                   }))}
@@ -349,7 +414,11 @@ export default function CrmAnalyticsPanel({
                   canceladas.
                 </p>
                 <Bars
+                  disabled={loading}
+                  selected={seller}
+                  onSelect={(id) => setSeller(seller === id ? "" : id)}
                   rows={data.bySeller.map((s) => ({
+                    id: s.id,
                     label: s.name,
                     value: s.count,
                     note: money(s.value / 100) + " em propostas",
@@ -365,7 +434,15 @@ export default function CrmAnalyticsPanel({
                 </p>
                 <Bars
                   moneyValues
+                  disabled={loading}
+                  selected={type.id}
+                  onSelect={(id, label) =>
+                    setType(
+                      type.id === id ? { id: "", label: "" } : { id, label },
+                    )
+                  }
                   rows={data.types.map((t) => ({
+                    id: t.id,
                     label: t.name,
                     value: t.ticket,
                     note: `${count(t.proposals)} propostas na média`,
@@ -380,7 +457,15 @@ export default function CrmAnalyticsPanel({
                 </p>
                 <Bars
                   percentage
+                  disabled={loading}
+                  selected={type.id}
+                  onSelect={(id, label) =>
+                    setType(
+                      type.id === id ? { id: "", label: "" } : { id, label },
+                    )
+                  }
                   rows={data.types.map((t) => ({
+                    id: t.id,
                     label: t.name,
                     value: t.conversion,
                     note: `${count(t.converted)} convertidas de ${count(t.opportunities)} oportunidades`,
@@ -400,9 +485,9 @@ export default function CrmAnalyticsPanel({
                     Propostas em atraso agora
                   </h3>
                   <p>
-                    Todo o histórico, respeitando o vendedor selecionado.
-                    Considera o prazo da etapa configurado no CRM, não a
-                    validade da proposta.
+                    Todo o histórico, respeitando os filtros de vendedor, tipo e
+                    situação. Considera o prazo da etapa configurado no CRM, não
+                    a validade da proposta.
                   </p>
                 </div>
                 <strong>{count(data.summary.overdue)}</strong>
@@ -412,7 +497,17 @@ export default function CrmAnalyticsPanel({
                   <h3>Atrasos por etapa</h3>
                   {data.summary.overdue ? (
                     <Bars
+                      disabled={loading}
+                      selected={status.id}
+                      onSelect={(id, label) =>
+                        setStatus(
+                          status.id === id
+                            ? { id: "", label: "" }
+                            : { id, label },
+                        )
+                      }
                       rows={data.overdueStages.map((s) => ({
+                        id: s.name,
                         label: crmStatus(s.name),
                         value: s.value,
                       }))}
@@ -454,6 +549,13 @@ export default function CrmAnalyticsPanel({
             </section>
             <details className="crm-insight-method">
               <summary>Como os indicadores são calculados</summary>
+              <p>
+                Os filtros dos gráficos são combinados. Ao selecionar uma
+                situação de proposta, os indicadores de oportunidades consideram
+                apenas aquelas com ao menos uma proposta nessa situação, sem
+                duplicá-las. O período continua sendo a data de criação de cada
+                registro. Os atrasos consideram todo o histórico.
+              </p>
               <p>
                 O período considera a data de criação de cada proposta ou
                 oportunidade, em Brasília, e mostra sua situação atual. Não

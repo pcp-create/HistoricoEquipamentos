@@ -27,6 +27,12 @@ test("analytics queries full cohorts with distinct OS conversion, effective work
     assert.equal(r.statuses.find((s) => s.name === "negotiation")?.value, 1);
     assert.equal(r.summary.overdue, 1);
     assert.equal(r.bySeller[0].name, "Ana");
+    const cross = await crmAnalytics(30, "ana@test", "1", "negotiation");
+    assert.equal(cross.summary.proposals, 1);
+    assert.equal(cross.summary.opportunities, 1);
+    assert.equal(cross.summary.converted, 1);
+    assert.equal(cross.summary.overdue, 1);
+
     assert.equal((await crmAnalytics(30, "missing")).summary.proposals, 0);
     await assert.rejects(crmAnalytics(10000), /Filtro/);
   } finally {

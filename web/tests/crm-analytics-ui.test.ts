@@ -121,6 +121,59 @@ test("CRM insights filters, chart interaction, retry, source links and responsiv
     await expect(
       page.locator(".crm-insight-overdue a").first(),
     ).toHaveAttribute("href", "/crm/propostas/p0");
+
+    await expect(
+      page.locator(".crm-insight-data-label").filter({ hasText: "4" }),
+    ).toHaveCount(1);
+    await page
+      .getByRole("button", { name: "Filtrar por Em criação", exact: true })
+      .first()
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Situação: Em criação ×", exact: true }),
+    ).toBeVisible();
+    await expect
+      .poll(() => requests.at(-1)?.includes("analyticsStatus=creating"))
+      .toBe(true);
+    await expect(
+      page.getByRole("button", { name: "Atualizar indicadores" }),
+    ).toBeEnabled();
+    await page
+      .getByRole("button", {
+        name: "Filtrar por Venda de equipamentos",
+        exact: true,
+      })
+      .first()
+      .click();
+    await expect(
+      page.getByRole("button", {
+        name: "Tipo: Venda de equipamentos ×",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect
+      .poll(
+        () =>
+          requests.at(-1)?.includes("analyticsType=1") &&
+          requests.at(-1)?.includes("analyticsStatus=creating") &&
+          requests.at(-1)?.includes("seller=ana"),
+      )
+      .toBe(true);
+    await expect(
+      page.getByRole("button", { name: "Atualizar indicadores" }),
+    ).toBeEnabled();
+    await page
+      .getByRole("button", {
+        name: "Tipo: Venda de equipamentos ×",
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.getByRole("button", {
+        name: "Tipo: Venda de equipamentos ×",
+        exact: true,
+      }),
+    ).toHaveCount(0);
     await page.getByRole("button", { name: "Limpar filtros" }).click();
     await expect(
       page.getByLabel("Período de criação", { exact: true }),

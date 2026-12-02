@@ -12,8 +12,18 @@ import {
 // Attribute every proposal and opportunity to the opportunity's commercial owner.
 const sellerSql =
   "lower(COALESCE(NULLIF(o.commercial->>'sellerEmail',''),o.created_by))";
-export async function crmAnalytics(days = 30, seller = "") {
-  if (![30, 90, 365].includes(days) || seller.length > 200)
+export async function crmAnalytics(
+  days = 30,
+  seller = "",
+  type = "",
+  status = "",
+) {
+  if (
+    ![30, 90, 365].includes(days) ||
+    seller.length > 200 ||
+    type.length > 30 ||
+    status.length > 40
+  )
     throw new CrmError("Filtro de indicadores inválido.");
   const now = new Date(),
     range = analyticsRange(days, now),
@@ -27,9 +37,9 @@ export async function crmAnalytics(days = 30, seller = "") {
       [range.start, range.end],
     ),
     db.query<AnalyticsProposal>(
-      `SELECT p.id,p.number::text,p.title,(p.created_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS day,o.type_id::text,t.name type_name,${sellerSql} seller,COALESCE(NULLIF(u.display_name,''),${sellerSql}) seller_name,${proposalDisplayStatusSql} status,p.total_cents,${proposalStageSinceSql} stage_since,pt.creation_limit_minutes,o.status opportunity_status
+      `SELECT p.id,p.opportunity_id,p.number::text,p.title,(p.created_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS day,o.type_id::text,t.name type_name,${sellerSql} seller,COALESCE(NULLIF(u.display_name,''),${sellerSql}) seller_name,${proposalDisplayStatusSql} status,p.total_cents,${proposalStageSinceSql} stage_since,pt.creation_limit_minutes,o.status opportunity_status
  FROM crm_proposals p JOIN crm_opportunities o ON o.id=p.opportunity_id JOIN crm_opportunity_types t ON t.id=o.type_id JOIN crm_proposal_types pt ON pt.id=p.type_id LEFT JOIN crm_proposal_workflows w ON w.proposal_id=p.id LEFT JOIN web_user_access u ON u.email=${sellerSql}
- WHERE p.created_at >= ($1::date::timestamp AT TIME ZONE 'America/Sao_Paulo') OR (o.status='open' AND p.status IN ('pending','converting'))`,
+ WHERE p.created_at >= ($1::date::timestamp AT TIME ZONE 'America/Sao_Paulo') OR o.created_at >= ($1::date::timestamp AT TIME ZONE 'America/Sao_Paulo') OR (o.status='open' AND p.status IN ('pending','converting'))`,
       [range.start],
     ),
     stageLimitSettings(),
@@ -44,5 +54,6 @@ export async function crmAnalytics(days = 30, seller = "") {
     range,
     seller.toLowerCase(),
     now.getTime(),
+    { type, status },
   );
 }
