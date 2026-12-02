@@ -10,6 +10,8 @@ export type AnalyticsOpportunity = {
 };
 export type AnalyticsProposal = {
   opportunity_id?: string;
+  estimator?: string;
+  estimator_name?: string;
   id: string;
   day: string;
   type_id: string;
@@ -42,7 +44,7 @@ export function aggregateCrmAnalytics(
   range: { start: string; end: string },
   seller = "",
   now = Date.now(),
-  filters: { type?: string; status?: string } = {},
+  filters: { type?: string; status?: string; estimator?: string } = {},
 ) {
   const inPeriod = (row: { day: string }) =>
     row.day >= range.start && row.day <= range.end;
@@ -50,12 +52,12 @@ export function aggregateCrmAnalytics(
     (!seller || row.seller === seller) &&
     (!filters.type || row.type_id === filters.type);
   const matchesStatus = (p: AnalyticsProposal) =>
-    !filters.status || p.status === filters.status;
+    (!filters.status || p.status === filters.status) && (!filters.estimator || (p.estimator || "unassigned") === filters.estimator);
   const linked = new Set(
     proposals.filter(matchesStatus).map((p) => p.opportunity_id),
   );
   const os = opportunities.filter(
-      (o) => mine(o) && inPeriod(o) && (!filters.status || linked.has(o.id)),
+      (o) => mine(o) && inPeriod(o) && (!(filters.status || filters.estimator) || linked.has(o.id)),
     ),
     ps = proposals.filter((p) => mine(p) && inPeriod(p) && matchesStatus(p));
   const sellers = Array.from(
@@ -66,6 +68,8 @@ export function aggregateCrmAnalytics(
       ]),
     ).values(),
   ).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const estimators = Array.from(new Map(proposals.map(p=>[p.estimator||"unassigned",{id:p.estimator||"unassigned",name:p.estimator_name||"Não informado"}])).values()).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+  const byEstimator = new Map<string,{id:string;name:string;count:number;value:number}>();
   const daily = [];
   for (
     let date = new Date(range.start + "T12:00:00Z");
@@ -109,6 +113,9 @@ export function aggregateCrmAnalytics(
   for (const p of ps) {
     statuses.set(p.status, (statuses.get(p.status) || 0) + 1);
     if (p.status === "cancelled") continue;
+    const estimatorId=p.estimator||"unassigned";
+    const estimator=byEstimator.get(estimatorId)||{id:estimatorId,name:p.estimator_name||"Não informado",count:0,value:0};
+    estimator.count++;estimator.value+=Number(p.total_cents);byEstimator.set(estimatorId,estimator);
     const t = type(p);
     t.proposals++;
     t.value += Number(p.total_cents);
@@ -147,6 +154,8 @@ export function aggregateCrmAnalytics(
     range,
     updatedAt: new Date(now).toISOString(),
     sellers,
+    estimators,
+    byEstimator: [...byEstimator.values()].sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name)),
     summary: {
       proposals: ps.length,
       opportunities: os.length,

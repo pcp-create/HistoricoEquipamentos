@@ -9,18 +9,18 @@ import {
   type AnalyticsOpportunity,
   type AnalyticsProposal,
 } from "./analytics-model";
-// Attribute every proposal and opportunity to the opportunity's commercial owner.
-const sellerSql =
-  "lower(COALESCE(NULLIF(o.commercial->>'sellerEmail',''),o.created_by))";
+import {opportunitySellerIdSql, opportunitySellerNameSql, proposalSellerIdSql, proposalSellerNameSql, proposalEstimatorIdSql, proposalEstimatorNameSql} from './seller-sql';
 export async function crmAnalytics(
   days = 30,
   seller = "",
   type = "",
   status = "",
+  estimator = "",
 ) {
   if (
     ![30, 90, 365].includes(days) ||
     seller.length > 200 ||
+    estimator.length > 200 ||
     type.length > 30 ||
     status.length > 40
   )
@@ -30,15 +30,15 @@ export async function crmAnalytics(
     db = database();
   const [opportunities, proposals, settings] = await Promise.all([
     db.query<AnalyticsOpportunity>(
-      `SELECT o.id,(o.created_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS day,o.type_id::text,t.name type_name,${sellerSql} seller,COALESCE(NULLIF(u.display_name,''),${sellerSql}) seller_name,
+      `SELECT o.id,(o.created_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS day,o.type_id::text,t.name type_name,${opportunitySellerIdSql} seller,${opportunitySellerNameSql} seller_name,
  EXISTS(SELECT 1 FROM crm_proposals p JOIN crm_order_links l ON l.proposal_id=p.id WHERE p.opportunity_id=o.id AND l.order_id IS NOT NULL) converted
- FROM crm_opportunities o JOIN crm_opportunity_types t ON t.id=o.type_id LEFT JOIN web_user_access u ON u.email=${sellerSql}
+ FROM crm_opportunities o JOIN crm_opportunity_types t ON t.id=o.type_id
  WHERE o.created_at >= ($1::date::timestamp AT TIME ZONE 'America/Sao_Paulo') AND o.created_at < (($2::date+1)::timestamp AT TIME ZONE 'America/Sao_Paulo')`,
       [range.start, range.end],
     ),
     db.query<AnalyticsProposal>(
-      `SELECT p.id,p.opportunity_id,p.number::text,p.title,(p.created_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS day,o.type_id::text,t.name type_name,${sellerSql} seller,COALESCE(NULLIF(u.display_name,''),${sellerSql}) seller_name,${proposalDisplayStatusSql} status,p.total_cents,${proposalStageSinceSql} stage_since,pt.creation_limit_minutes,o.status opportunity_status
- FROM crm_proposals p JOIN crm_opportunities o ON o.id=p.opportunity_id JOIN crm_opportunity_types t ON t.id=o.type_id JOIN crm_proposal_types pt ON pt.id=p.type_id LEFT JOIN crm_proposal_workflows w ON w.proposal_id=p.id LEFT JOIN web_user_access u ON u.email=${sellerSql}
+      `SELECT p.id,p.opportunity_id,p.number::text,p.title,(p.created_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS day,o.type_id::text,t.name type_name,${proposalSellerIdSql} seller,${proposalSellerNameSql} seller_name,${proposalEstimatorIdSql} estimator,${proposalEstimatorNameSql} estimator_name,${proposalDisplayStatusSql} status,p.total_cents,${proposalStageSinceSql} stage_since,pt.creation_limit_minutes,o.status opportunity_status
+ FROM crm_proposals p JOIN crm_opportunities o ON o.id=p.opportunity_id JOIN crm_opportunity_types t ON t.id=o.type_id JOIN crm_proposal_types pt ON pt.id=p.type_id LEFT JOIN crm_proposal_workflows w ON w.proposal_id=p.id
  WHERE p.created_at >= ($1::date::timestamp AT TIME ZONE 'America/Sao_Paulo') OR o.created_at >= ($1::date::timestamp AT TIME ZONE 'America/Sao_Paulo') OR (o.status='open' AND p.status IN ('pending','converting'))`,
       [range.start],
     ),
@@ -54,6 +54,6 @@ export async function crmAnalytics(
     range,
     seller.toLowerCase(),
     now.getTime(),
-    { type, status },
+    { type, status, estimator: estimator.toLowerCase() },
   );
 }

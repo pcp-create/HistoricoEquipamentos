@@ -31,6 +31,8 @@ const fixture = aggregateCrmAnalytics(
         type_name: "Venda de equipamentos",
         seller: "ana",
         seller_name: "Ana",
+        estimator: "bia",
+        estimator_name: "Bia",
         status: i === 3 ? "cancelled" : "creating",
         total_cents: 100000,
         stage_since: "2026-11-01T12:00:00Z",
@@ -178,6 +180,11 @@ test("CRM insights filters, chart interaction, retry, source links and responsiv
     await expect(
       page.getByLabel("Período de criação", { exact: true }),
     ).toHaveValue("30");
+    await page.getByLabel("Orçamentista", {exact:true}).selectOption("bia");
+    await expect.poll(()=>requests.at(-1)?.includes("estimator=bia")).toBe(true);
+    await expect(page.getByRole("heading",{name:"Propostas por orçamentista",exact:true})).toBeVisible();
+    await page.getByRole("button", {name:"Limpar filtros"}).click();
+    await expect(page.getByLabel("Orçamentista",{exact:true})).toHaveValue("");
     for (const width of [1440, 1024, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
       assert.ok(

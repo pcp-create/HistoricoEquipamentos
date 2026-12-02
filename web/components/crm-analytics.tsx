@@ -187,6 +187,7 @@ export default function CrmAnalyticsPanel({
 }) {
   const [days, setDays] = useState("30"),
     [seller, setSeller] = useState(""),
+    [estimator, setEstimator] = useState(""),
     [type, setType] = useState({ id: "", label: "" }),
     [status, setStatus] = useState({ id: "", label: "" }),
     [data, setData] = useState<CrmAnalytics | null>(null),
@@ -198,7 +199,7 @@ export default function CrmAnalyticsPanel({
     setLoading(true);
     setError("");
     crmApi(
-      `?analytics=1&days=${days}&seller=${encodeURIComponent(seller)}&analyticsType=${encodeURIComponent(type.id)}&analyticsStatus=${encodeURIComponent(status.id)}`,
+      `?analytics=1&days=${days}&seller=${encodeURIComponent(seller)}&estimator=${encodeURIComponent(estimator)}&analyticsType=${encodeURIComponent(type.id)}&analyticsStatus=${encodeURIComponent(status.id)}`,
       undefined,
       controller.signal,
     )
@@ -212,7 +213,7 @@ export default function CrmAnalyticsPanel({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [days, seller, type.id, status.id, retry, revision]);
+  }, [days, seller, estimator, type.id, status.id, retry, revision]);
   return (
     <section
       className="crm-insights"
@@ -272,12 +273,19 @@ export default function CrmAnalyticsPanel({
             ))}
           </select>
         </label>
-        {(seller || type.id || status.id || days !== "30") && (
+        <label>Orçamentista
+          <select aria-label="Orçamentista" value={estimator} onChange={e=>setEstimator(e.target.value)}>
+            <option value="">Todos os orçamentistas</option>
+            {data?.estimators?.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>
+        {(seller || estimator || type.id || status.id || days !== "30") && (
           <button
             type="button"
             className="button"
             onClick={() => {
               setSeller("");
+              setEstimator("");
               setDays("30");
               setType({ id: "", label: "" });
               setStatus({ id: "", label: "" });
@@ -296,6 +304,7 @@ export default function CrmAnalyticsPanel({
           Clique em uma barra para cruzar os gráficos. Clique novamente para
           remover a seleção.
         </span>
+        {estimator && <button type="button" onClick={()=>setEstimator("")}>Orçamentista: {data?.estimators?.find(s=>s.id===estimator)?.name||estimator} ×</button>}
         {seller && (
           <button type="button" onClick={() => setSeller("")}>
             Vendedor:{" "}
@@ -410,8 +419,7 @@ export default function CrmAnalyticsPanel({
               <article className="crm-insight-card">
                 <h3>Propostas por vendedor</h3>
                 <p>
-                  Responsável comercial da oportunidade. Exclui propostas
-                  canceladas.
+                  Vendedor cadastrado na proposta. Exclui propostas canceladas.
                 </p>
                 <Bars
                   disabled={loading}
@@ -426,6 +434,11 @@ export default function CrmAnalyticsPanel({
                 />
               </article>
             </div>
+            <article className="crm-insight-card">
+              <h3>Propostas por orçamentista</h3>
+              <p>Responsável pela elaboração cadastrado na proposta. Exclui propostas canceladas. Registros antigos sem atribuição aparecem como “Não informado”.</p>
+              <Bars disabled={loading} selected={estimator} onSelect={id=>setEstimator(estimator===id?"":id)} rows={(data.byEstimator||[]).map(s=>({id:s.id,label:s.name,value:s.count,note:money(s.value/100)+" em propostas"}))}/>
+            </article>
             <div id="crm-performance" className="crm-insight-grid">
               <article className="crm-insight-card">
                 <h3>Ticket médio por tipo de oportunidade</h3>
@@ -485,7 +498,7 @@ export default function CrmAnalyticsPanel({
                     Propostas em atraso agora
                   </h3>
                   <p>
-                    Todo o histórico, respeitando os filtros de vendedor, tipo e
+                    Todo o histórico, respeitando os filtros de vendedor, orçamentista, tipo e
                     situação. Considera o prazo da etapa configurado no CRM, não
                     a validade da proposta.
                   </p>
@@ -567,9 +580,10 @@ export default function CrmAnalyticsPanel({
               <p>
                 A conversão divide as oportunidades com OS criada pelo total de
                 oportunidades da mesma seleção, sem duplicar oportunidades com
-                várias propostas ou OSs. O vendedor é o responsável comercial da
-                oportunidade; em registros antigos sem responsável informado,
-                utiliza-se o criador.
+                várias propostas ou OSs. As propostas usam seu vendedor cadastrado;
+                quando ainda não definido, usam o vendedor explícito da oportunidade.
+                Orçamentista e criador são informações independentes. O filtro de
+                orçamentista seleciona oportunidades com propostas atribuídas a ele.
               </p>
               <p>
                 Os atrasos incluem propostas de qualquer data, somente em etapas

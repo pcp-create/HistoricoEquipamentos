@@ -15,7 +15,7 @@ test('commercial sellers resolve separately from creators and proposal overrides
   const result=await db.query(`SELECT p.id,${opportunitySellerNameSql} opportunity_seller,${proposalSellerNameSql} proposal_seller FROM crm_opportunities o CROSS JOIN crm_proposals p ORDER BY p.id`);
   assert.deepEqual(result.rows.map((r:any)=>[r.opportunity_seller,r.proposal_seller]),[['Vendedora','Vendedor M8'],['Vendedora','Outro vendedor'],['Vendedora','Vendedora'],['Vendedora','Vendedora']]);
   await db.exec(`UPDATE crm_opportunities SET commercial='{}'`);
-  assert.equal((await db.query<{name:string}>(`SELECT ${opportunitySellerNameSql} name FROM crm_opportunities o`)).rows[0].name,'Criador');
+  assert.equal((await db.query<{name:string}>(`SELECT ${opportunitySellerNameSql} name FROM crm_opportunities o`)).rows[0].name,'Não informado');
   await db.exec(`UPDATE crm_opportunities SET commercial='{"sellerEmail":"missing@test"}'`);
   assert.equal((await db.query<{name:string}>(`SELECT ${opportunitySellerNameSql} name FROM crm_opportunities o`)).rows[0].name,'missing@test');
  }finally{await db.close();}

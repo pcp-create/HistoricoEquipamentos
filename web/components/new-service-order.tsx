@@ -763,6 +763,15 @@ export default function NewServiceOrder({
                           (proposal ? "" : "Preenchido pelo padrão do cliente, quando disponível. Clique para selecionar ou trocar o vendedor."),
                   )}
                   </div>
+                  {proposal&&<label>
+                    <span className="os-field-title">Orçamentista</span>
+                    <select value={form.commercial?.estimatorEmail||""} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,estimatorEmail:e.target.value}}))}>
+                      <option value="">Não informado</option>
+                      {form.commercial?.estimatorEmail && !(meta?.users||[]).some((u:any)=>u.email===form.commercial?.estimatorEmail) && <option value={form.commercial.estimatorEmail}>{form.commercial.estimatorEmail}</option>}
+                      {(meta?.users||[]).map((u:any)=><option key={u.email} value={u.email}>{u.name}</option>)}
+                    </select>
+                    <small>Responsável pela elaboração do orçamento. Independente do vendedor e de quem criou a proposta.</small>
+                  </label>}
                   {proposal&&<label data-proposal-required-empty={!(meta?.users||[]).some((u:any)=>u.email===form.commercial?.sellerEmail) ? "true" : undefined}>
                     <span className="os-field-title">Vendedor responsável no portal <b>*</b></span>
                     <select value={form.commercial?.sellerEmail||""} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,sellerEmail:e.target.value}}))}>

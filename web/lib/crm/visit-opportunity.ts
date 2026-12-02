@@ -17,7 +17,7 @@ export async function visitOpportunityContext(id:string,actor:string,c:any=datab
  const lead=visit.customer_key.startsWith('lead:');
  const customer=lead?(await c.query('SELECT name,city,uf FROM web_sales_leads WHERE id=$1',[visit.customer_key.slice(5)])).rows[0]:(await c.query("SELECT name,company_id,payload->>'municipioNome' city,payload->>'ufSigla' uf FROM m8_customer_directory WHERE person_id=$1 ORDER BY company_id LIMIT 1",[visit.customer_key.slice(3)])).rows[0];
  if(!customer)throw new CrmError('Cliente da visita não encontrado.');
- return {visit,initial:{sourceVisitId:id,customer_id:lead?'':visit.customer_key.slice(3),lead_id:lead?visit.customer_key.slice(5):'',customer_name:customer.name,company_id:customer.company_id||1,title:`Visita comercial — ${customer.name}`.slice(0,200),notes:[visit.description,visit.outcome,visit.phone?`Telefone: ${visit.phone}`:''].filter(Boolean).join('\n'),commercial:{origin:'visit',stage:'proposal',contact:visit.contact||''}},customer};
+ return {visit,initial:{sourceVisitId:id,customer_id:lead?'':visit.customer_key.slice(3),lead_id:lead?visit.customer_key.slice(5):'',customer_name:customer.name,company_id:customer.company_id||1,title:`Visita comercial — ${customer.name}`.slice(0,200),notes:[visit.description,visit.outcome,visit.phone?`Telefone: ${visit.phone}`:''].filter(Boolean).join('\n'),commercial:{sellerEmail:visit.seller||'',origin:'visit',stage:'proposal',contact:visit.contact||''}},customer};
 }
 export async function opportunityEstimator(c:any,customerId:any,customer:any){
  const direct=!!customerId?(await c.query('SELECT assignee FROM web_customer_registry WHERE company_id=1 AND person_id=$1',[customerId])).rows[0]?.assignee:null;

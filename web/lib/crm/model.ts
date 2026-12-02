@@ -58,7 +58,7 @@ export function proposalDraft(raw:any):OrderDraft {
  });
  if(raw.commercial!==undefined){
   if(!raw.commercial||typeof raw.commercial!=='object'||Array.isArray(raw.commercial))throw new CrmError('Condições comerciais inválidas.');
-  out.commercial=Object.fromEntries(['contact','phone','validity','sellerName','sellerEmail','sellerPhone','paymentName','freightName','carrier','deliveryDays','taxBudgetType'].filter(k=>Object.hasOwn(raw.commercial,k)).map(k=>[k,text(raw.commercial[k],500,false,fieldLabels[k]||k)]));
+  out.commercial=Object.fromEntries(['contact','phone','validity','sellerName','sellerEmail','estimatorEmail','sellerPhone','paymentName','freightName','carrier','deliveryDays','taxBudgetType'].filter(k=>Object.hasOwn(raw.commercial,k)).map(k=>[k,text(raw.commercial[k],500,false,fieldLabels[k]||k)]));
   for(const k of ['backupEnabled','backupDays','backupRentalIncluded','backupRentalValue','backupTerms'])if(Object.hasOwn(raw.commercial,k))out.commercial[k]=text(raw.commercial[k],k==='backupTerms'?4000:30,false,fieldLabels[k]||k);
   for(const k of ['backupEnabled','backupRentalIncluded'])if(out.commercial[k]&&!['yes','no'].includes(out.commercial[k]))throw new CrmError('Confira as opções de equipamento backup.');
   if(out.commercial.backupDays&&!/^[1-9]\d{0,3}$/.test(out.commercial.backupDays))throw new CrmError('Informe o prazo de utilização entre 1 e 9999 dias.');
