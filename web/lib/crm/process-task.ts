@@ -26,7 +26,7 @@ export async function proposalSeller(c:Pick<PoolClient,'query'>,document:any){
  return users[0].email as string;
 }
 /** Caller holds the proposal/workflow lock. Assignment and outbox are committed together. */
-export async function assignProposalTask(c:Pick<PoolClient,'query'>,proposal:any,workflow:any,recipient:string,actor:string,status:string,title:string,reason:string){
+export async function assignProposalTask(c:Pick<PoolClient,'query'>,proposal:any,workflow:any,recipient:string,actor:string,status:string,title:string,reason:string,followActor=true){
  let task;
  if(workflow.review_task_id){
   task=(await c.query(`UPDATE web_tasks SET assigned_to=$2,title=$3,source_status=$4,
@@ -37,7 +37,7 @@ export async function assignProposalTask(c:Pick<PoolClient,'query'>,proposal:any
  if(!task){
   task=(await c.query(`INSERT INTO web_tasks(source_key,cycle,origin,title,equipment_name,customer,source_status,priority,assigned_to,first_assigned_at,created_by,updated_by,followers)
    VALUES($1,$2,'CRM',$3,$4,$5,$6,'normal',$7,now(),$8,$8,$9::text[]) RETURNING id,version`,[
-    `manual:crm-review:${proposal.id}:${randomUUID()}`,String(workflow.revision||0),title,proposal.names?.equipment||'',proposal.customer_name||'',status,recipient,actor,recipient===actor?[]:[actor]
+    `manual:crm-review:${proposal.id}:${randomUUID()}`,String(workflow.revision||0),title,proposal.names?.equipment||'',proposal.customer_name||'',status,recipient,actor,!followActor||recipient===actor?[]:[actor]
    ])).rows[0];
   await c.query('UPDATE crm_proposal_workflows SET review_task_id=$2 WHERE proposal_id=$1',[proposal.id,task.id]);
  }

@@ -1,3 +1,5 @@
+import {redirect} from "next/navigation";
+import {planReturnPath} from "@/lib/plan-return-path";
 import {headers} from "next/headers";
 import {canOpenPath,modulesForPath} from "@/lib/user-modules";
 import NumberInputGuard from "@/components/number-input-guard";
@@ -49,7 +51,12 @@ export default async function Layout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const access = await initialSessionAccess();
-  const path=(await headers()).get("x-rj-request-path")||"";
+  const requestHeaders=await headers();
+  const path=requestHeaders.get("x-rj-request-path")||"";
+  if(modulesForPath(path).length && !access.cacheUser && !("mustChangePassword" in access && access.mustChangePassword)){
+    const destination=planReturnPath(requestHeaders.get("x-rj-request-target")||path);
+    redirect("/login?next="+encodeURIComponent(destination));
+  }
   const denied=modulesForPath(path).length>0&&(!access.checkedAt||!canOpenPath(access.modules,path));
   return (
     <html lang="pt-BR">

@@ -2,8 +2,8 @@
 import ModuleHeaderActions from "./module-header-actions";
 import VisitLeadSeller from "./visit-lead-seller";
 import ActionNotice from "./action-notice";
-import {visitCalendarDay} from "@/lib/visits/calendar-day";
-import VisitCalendarTotals from "./visit-calendar-totals";
+
+
 import VisitListRow from "./visit-list-row";
 import { matchesSearch } from "@/lib/filters";
 
@@ -41,7 +41,7 @@ import {
 } from "@/lib/visits/model";
 import { lastSeen } from "@/lib/last-seen";
 import VisitAdminActions from "./visit-admin-actions";
-import VisitsPeriodCalendar from "./visits-period-calendar";
+import VisitsCalendar from "./visits-calendar";
 import VisitTaskButton from "./visit-task-button";
 import VisitCustomerMachines from "./visit-customer-machines";
 import SalesVisits from "./sales-visits";
@@ -75,7 +75,7 @@ function SellerPhoto({id,name}:{id:string;name:string}) {
 export default function SalesVisitsManagement() {
   const menuRef=useRef<HTMLElement>(null);
   const [moreTabs,setMoreTabs]=useState(false);
-  const [calendarView,setCalendarView]=useState<"month"|"week"|"day">("month");
+
   const [filtersExpanded,setFiltersExpanded]=useState(false);
   const [data, setData] = useState<VisitsData | null>(null),
     [error, setError] = useState(""),
@@ -93,8 +93,7 @@ export default function SalesVisitsManagement() {
       setStatus("completed");
     }
   }, []);
-  const [month, setMonth] = useState(() => brazilDay(new Date()).slice(0, 7)),
-    [day, setDay] = useState("");
+
   const [detail, setDetail] = useState<VisitCustomer | null>(null);
   const [page, setPage] = useState(0);
   const [portfolioOnly,setPortfolioOnly]=useState(false);
@@ -225,25 +224,6 @@ export default function SalesVisitsManagement() {
     };
   });
   const maxChart = Math.max(1, ...chart.map((x) => x.count));
-  const monthDate = new Date(month + "-01T12:00:00Z"),
-    first = monthDate.getUTCDay(),
-    days = new Date(
-      Date.UTC(monthDate.getUTCFullYear(), monthDate.getUTCMonth() + 1, 0),
-    ).getUTCDate();
-  const moveMonth = (delta: number) => {
-    setMonth(
-      new Date(
-        Date.UTC(
-          monthDate.getUTCFullYear(),
-          monthDate.getUTCMonth() + delta,
-          1,
-        ),
-      )
-        .toISOString()
-        .slice(0, 7),
-    );
-    setDay("");
-  };
   const renderVisit = (v: SalesVisit) => (
     <VisitListRow key={v.id} visit={v} customer={customerMap.get(v.customer_key)?.name || "Cliente não disponível · " + v.customer_key} seller={sellerMap.get(v.seller || "")?.name || v.seller || "Não informado"} date={dateTime(v.scheduled_at)}>
       {v.status === "scheduled" && Date.parse(v.scheduled_at) < now && (
@@ -270,13 +250,6 @@ export default function SalesVisitsManagement() {
 
     </VisitListRow>
   );
-  const calendarVisits = filteredVisits
-    .filter(
-      (v) =>
-        brazilDay(v.scheduled_at).startsWith(month) &&
-        (!day || brazilDay(v.scheduled_at) === day),
-    )
-    .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
   return (
     <div className="sales-shell">
       <SiteHeader active="visitsManagement" moduleId="visitas" />
@@ -676,81 +649,7 @@ export default function SalesVisitsManagement() {
               </section>
             )}
             {tab === "calendar" && (
-              <section className="field-calendar sales-visits-calendar" aria-label="Calendário de visitas">
-                <div className="sales-actions sales-calendar-controls">{(["month","week","day"] as const).map(mode=><button key={mode} aria-pressed={calendarView===mode} onClick={()=>setCalendarView(mode)}>{mode==="month"?"Mês":mode==="week"?"Semana":"Dia"}</button>)}</div>{calendarView!=="month"?<VisitsPeriodCalendar mode={calendarView} visits={filteredVisits} renderVisit={renderVisit}/>:<>
-<div className="field-calendar-heading">
-                  <button
-                    aria-label="Mês anterior"
-                    onClick={() => moveMonth(-1)}
-                  >
-                    <ChevronLeft size={18} />
-                  </button>
-                  <strong>
-                    {monthDate.toLocaleDateString("pt-BR", {
-                      month: "long",
-                      year: "numeric",
-                      timeZone: "UTC",
-                    })}
-                  </strong>
-                  <button aria-label="Próximo mês" onClick={() => moveMonth(1)}>
-                    <ChevronRight size={18} />
-                  </button>
-                  <button
-                    onClick={() => {
-                      setMonth(today.slice(0, 7));
-                      setDay(today);
-                    }}
-                  >
-                    Hoje
-                  </button>
-                </div>
-                <div className="visit-calendar-legend"><span className="completed">Realizadas</span><span className="neutral">Pendentes</span><span className="overdue">Atrasadas</span></div>
-                <div className="field-calendar-grid">
-                  {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(
-                    (d) => (
-                      <span className="field-calendar-weekday" key={d}>
-                        {d}
-                      </span>
-                    ),
-                  )}
-                  {Array.from({ length: first }, (_, i) => (
-                    <span key={`blank${i}`} />
-                  ))}
-                  {Array.from({ length: days }, (_, i) => {
-                    const d = `${month}-${String(i + 1).padStart(2, "0")}`,
-                      summary = visitCalendarDay(filteredVisits,d,today);
-                    return (
-                      <button
-                        key={d}
-                        aria-label={`${d.split("-").reverse().join("/")}: ${summary.rows.length} visitas`}
-                        aria-description={`${summary.completed} realizadas, ${summary.pending} pendentes, ${summary.cancelled} canceladas`}
-                        className={"visit-day-"+summary.tone+(summary.tone==="overdue"?" field-calendar-overdue":"")}
-                        aria-pressed={day === d}
-                        aria-current={today === d ? "date" : undefined}
-                        onClick={() => setDay(d)}
-                      >
-                        <span>{i + 1}</span>
-                        <VisitCalendarTotals day={summary}/>
-                      </button>
-                    );
-                  })}
-                </div>
-                <h2 className="field-calendar-selected">
-                  {day
-                    ? `Visitas de ${day.split("-").reverse().join("/")}`
-                    : "Visitas do mês"}
-                </h2>
-                <p className="sales-muted">
-                  Distribuição pela data agendada; inclui realizadas e
-                  canceladas conforme os filtros.
-                </p>
-                {day && (
-                  <button onClick={() => setDay("")}>Ver todo o mês</button>
-                )}
-                {calendarVisits.map(renderVisit)}
-                {!calendarVisits.length && <p>Nenhuma visita neste período.</p>}
-              </>}
-</section>
+              <VisitsCalendar visits={filteredVisits} renderVisit={renderVisit}/>
             )}
             {tab === "map" && (
               <>

@@ -29,6 +29,7 @@ test('proposal review creates one task and records who completed it',async()=>{
   await db.exec(readFileSync(new URL('../sql/125_crm_proposal_review_workflow.sql',import.meta.url),'utf8'));
   await db.exec(readFileSync(new URL('../sql/128_crm_proposal_equipment_required.sql',import.meta.url),'utf8'));
   await db.exec(readFileSync(new URL('../sql/131_crm_proposal_external_delivery.sql',import.meta.url),'utf8'));
+  await db.exec("ALTER TABLE crm_proposal_workflows ADD COLUMN customer_state text DEFAULT 'waiting'; ALTER TABLE crm_proposal_workflows ADD COLUMN customer_state_at timestamptz");
   assert.equal((await db.query<any>('SELECT equipment_required FROM crm_proposal_types WHERE id=1')).rows[0].equipment_required,true);
   const id='00000000-0000-4000-8000-000000000001',op='00000000-0000-4000-8000-000000000002';
   await db.query('INSERT INTO crm_opportunities(id,customer_name) VALUES($1,$2)',[op,'Cliente']);
@@ -54,10 +55,16 @@ test('proposal review creates one task and records who completed it',async()=>{
   await assert.rejects(()=>changeProposalReview({id,version:2,action:'complete_review'},'revisor'),/Equipamento/);
   await query('UPDATE crm_proposal_types SET equipment_required=false WHERE id=1');
   const checkPrices:any=async()=>({items:[{approved:false},{approved:false}],approved:false});
+  await assert.rejects(()=>changeProposalReview({id,version:2,action:'request_price_approval',reviewer:'revisor'},'solicitante',checkPrices),/gestor autorizado/);
+  await assert.rejects(()=>changeProposalReview({id,version:2,action:'request_price_approval',reviewer:'admin'},'terceiro',checkPrices),/responsáveis pela revisão/);
   const warning=await changeProposalReview({id,version:2,action:'complete_review'},'solicitante',checkPrices);
   assert.equal(warning.pendingCount,2);assert.equal(warning.needsPriceApprovalConfirmation,true);
   assert.equal((await query<any>('SELECT state FROM crm_proposal_workflows')).rows[0].state,'in_review');
-  const completed=await changeProposalReview({id,version:2,action:'complete_review',allowUnapprovedPrices:true},'solicitante',checkPrices);
+  const blocked=await changeProposalReview({id,version:2,action:'complete_review',allowUnapprovedPrices:true},'solicitante',checkPrices);
+  assert.ok('requiresPriceApproval' in blocked);
+  assert.equal(blocked.requiresPriceApproval,true);
+  assert.equal((await query<any>('SELECT state FROM crm_proposal_workflows')).rows[0].state,'in_review');
+  const completed=await changeProposalReview({id,version:2,action:'complete_review'},'solicitante',async()=>({items:[],approvals:[],approved:true,minimumPrices:{}}));
   assert.equal(completed.state,'reviewed');
   const workflow=(await query<any>('SELECT * FROM crm_proposal_workflows')).rows[0];
   assert.equal(workflow.reviewed_by,'solicitante');assert.ok(workflow.reviewed_at);

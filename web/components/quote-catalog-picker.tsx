@@ -23,6 +23,7 @@ export default function QuoteCatalogPicker({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [scope,setScope]=useState("all");
   const [query, setQuery] = useState(""),
     [page, setPage] = useState(1);
   const [items, setItems] = useState<QuoteItem[]>([]),
@@ -46,7 +47,7 @@ export default function QuoteCatalogPicker({
               lookup: kind === "material" ? "materials" : "services",
               q: query,
               page: String(page),
-              ...(historyContext ? {historyFirst:"1",customer:historyContext.customer,equipment:historyContext.equipment} : {}),
+              ...(historyContext ? {historyFirst:"1",catalogScope:scope,customer:historyContext.customer,equipment:historyContext.equipment} : {}),
             }),
           { signal: controller.signal },
         );
@@ -73,7 +74,7 @@ export default function QuoteCatalogPicker({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [kind, query, page, historyContext?.customer, historyContext?.equipment]);
+  }, [kind, query, page, scope, historyContext?.customer, historyContext?.equipment]);
   return (
     <dialog
       ref={dialog}
@@ -110,6 +111,9 @@ export default function QuoteCatalogPicker({
           }}
         />
       </label>
+      {historyContext && kind === "material" && <div className="view-tabs app-section-tabs" role="tablist" aria-label="Origem dos produtos">
+        {[["all","Todos"],["equipment","Cliente/Equipamento"],["customer","Cliente"],["general","Base Geral"]].map(([value,label])=><button key={value} type="button" role="tab" aria-selected={scope===value} className={scope===value?"active":""} onClick={()=>{setScope(value);setPage(1);setItems([]);setLoading(true);}}>{label}</button>)}
+      </div>}
       <small>
         A pesquisa atualiza enquanto você digita. A última venda abaixo é geral,
         não apenas deste cliente. Itens já presentes na lista ficam bloqueados
@@ -128,7 +132,7 @@ export default function QuoteCatalogPicker({
             <article key={item.key}>
               <div>
                 <strong>{item.name}</strong>
-                {historyContext && <small>{item.source?.startsWith("Histórico") ? "Histórico do equipamento/cliente" : kind === "material" ? "Demais produtos cadastrados" : "Demais serviços cadastrados"}</small>}
+                {historyContext && <small>{item.source?.startsWith("Histórico") ? item.source.split(" · ")[0] : kind === "material" ? "Demais produtos cadastrados" : "Demais serviços cadastrados"}</small>}
                 <small>
                   Cód. {item.code} · {item.unit || "Unidade não informada"}
                 </small>

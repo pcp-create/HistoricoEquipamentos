@@ -26,7 +26,7 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "0 7 * * 1-5"
+              "expression": "0 6 * * 1-5"
             }
           ]
         }
@@ -118,7 +118,7 @@
         250
       ],
       "parameters": {
-        "content": "## Resumo diário por responsável\nUma mensagem por usuário ativo com tarefas em aberto e WhatsApp cadastrado. Não envia avisos de atribuição.\n1. Publicar aplicação.\n2. Configurar Authorization: Bearer TOKEN (TASK_AUTOMATION_TOKEN ou PREVENTIVE_REPORT_TOKEN) em Gerar resumo diário.\n3. Configurar Evolution e credencial apikey no envio.\n4. deliver=false: consulte a saída de Gerar resumo diário sem enviar.\n5. Para testar: deliver=true, testMode=true e testPhone preenchido. Todos os resumos irão somente para esse número.\n6. Produção: testMode=false e deliver=true. Ative/publice uma única cópia do workflow.\nAgenda: segunda a sexta, 07:00 America/Sao_Paulo (cron 0 7 * * 1-5).\nReexecutar manualmente envia novamente: não há bloqueio de duplicidade diária.",
+        "content": "## Resumo diário por responsável\nUma mensagem por usuário ativo com tarefas em aberto e WhatsApp cadastrado. Não envia avisos de atribuição.\n1. Publicar aplicação.\n2. Configurar Authorization: Bearer TOKEN (TASK_AUTOMATION_TOKEN ou PREVENTIVE_REPORT_TOKEN) em Gerar resumo diário.\n3. Configurar Evolution e credencial apikey no envio.\n4. deliver=false: consulte a saída de Gerar resumo diário sem enviar.\n5. Para testar: deliver=true, testMode=true e testPhone preenchido. Todos os resumos irão somente para esse número.\n6. Produção: testMode=false e deliver=true. Ative/publice uma única cópia do workflow.\nAgenda: segunda a sexta, 07:00 America/Sao_Paulo (cron 0 6 * * 1-5).\nReexecutar manualmente envia novamente: não há bloqueio de duplicidade diária.",
         "height": 450,
         "width": 420
       }

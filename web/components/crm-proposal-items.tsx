@@ -93,7 +93,10 @@ export default function CrmProposalItems({
     setSearch("");
   }, [customer, equipment]);
   useEffect(() => {
-    if (!active || !customer) return;
+    if (!active || !customer || (kind === "material" && !equipment)) {
+      setHistory({items:[],histories:{},warnings:[]});
+      return;
+    }
     const c = new AbortController();
     setLoading(true);
     setError("");
@@ -105,7 +108,7 @@ export default function CrmProposalItems({
           clientId: customer,
           equipmentId: equipment,
           company,
-          historyScope: "customer",
+          historyScope: kind === "material" ? "equipment" : "customer",
         }),
       { cache: "no-store", signal: c.signal },
     )
@@ -127,7 +130,7 @@ export default function CrmProposalItems({
         if (!c.signal.aborted) setLoading(false);
       });
     return () => c.abort();
-  }, [active, customer, equipment, company, refresh]);
+  }, [active, customer, equipment, company, refresh, kind]);
   const selected = items.map((item) =>
     savedItem(
       item,
@@ -195,7 +198,7 @@ export default function CrmProposalItems({
           <p>
             {equipment
               ? "Histórico deste equipamento e cliente"
-              : "Histórico do cliente"}{" "}
+              : kind === "material" ? "Selecione um equipamento para consultar o histórico" : "Histórico do cliente"}{" "}
             · mesma consulta utilizada no Novo Orçamento.
           </p>
         </div>

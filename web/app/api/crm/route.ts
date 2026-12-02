@@ -42,7 +42,7 @@ export async function POST(req:Request){if(!sameOrigin(req))return json({error:'
  case 'create-proposal':return json(await createProposal(b,user.email));
  case 'cancel-proposal':return json(await cancelProposal(b,user.email));
  case 'save-proposal':return json(await saveProposal(b,user.email));
- case 'reopen_proposal':case 'request_review':case 'complete_review':return json(await changeProposalReview(b,user.email));
+ case 'request_price_approval':case 'reopen_proposal':case 'request_review':case 'complete_review':return json(await changeProposalReview(b,user.email));
  case 'send-proposal-email':return json(await sendProposalEmail(b,user.email));
  case 'prepare-proposal-email':return json(await prepareProposalEmail(b));
  case 'resolve-proposal-email':return json(await resolveProposalEmail(b,user.email));

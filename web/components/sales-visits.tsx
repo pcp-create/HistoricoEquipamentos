@@ -1,5 +1,5 @@
 "use client";
-import UnifiedCalendar from "./unified-calendar";
+import VisitsCalendar from "./visits-calendar";
 import VisitLeadSeller from "./visit-lead-seller";
 import ActionNotice from "./action-notice";
 import VisitFollowUpPrompt from "./visit-follow-up-prompt";
@@ -885,11 +885,7 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
             )}
             {tab === "calendar" && <>
               <button type="button" className="sales-primary" disabled={!online} onClick={() => openForm("schedule")}><Plus size={17}/>Agendar visita</button>
-              <UnifiedCalendar revision={data} onDayChange={setSelectedDay} initialDay={data.visits.find(v=>v.id===(typeof window!=="undefined"?new URLSearchParams(window.location.search).get("visit"):null))?.scheduled_at} renderEvent={event=>{
-                if(event.source!=="visits")return null;
-                const visit=data.visits.find(v=>v.id===event.sourceId);
-                return visit?renderVisit(visit):null;
-              }}/>
+              <VisitsCalendar visits={visits} onDayChange={setSelectedDay} initialDay={data.visits.find(v=>v.id===(typeof window!=="undefined"?new URLSearchParams(window.location.search).get("visit"):null))?.scheduled_at} renderVisit={renderVisit}/>
             </>}
             {tab === "map" && (
               <SalesVisitsMap

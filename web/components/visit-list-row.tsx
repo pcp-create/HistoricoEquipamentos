@@ -14,7 +14,7 @@ export default function VisitListRow({visit,customer,seller,date,children}:{visi
     <span className={'sales-badge '+(visit.status==='completed'?'current':visit.status==='cancelled'?'neutral':'scheduled')}>{status}</span>
     <span className="sales-visit-expand"><span>Detalhes</span><ChevronDown size={16}/></span>
    </summary>
-   <div className="sales-visit-details">{children}</div>
+   <div className="sales-visit-details"><p>Data e hora da visita: <time dateTime={visit.scheduled_at}>{date}</time></p>{children}</div>
   </details>
  </article>;
 }

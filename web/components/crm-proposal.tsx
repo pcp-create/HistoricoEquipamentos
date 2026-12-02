@@ -7,7 +7,7 @@ import CrmProposalDelivery from "./crm-proposal-delivery";
 import CrmProposalEmail from "./crm-proposal-email";
 import OrderDetailLink from "./order-detail-link";
 import {canEditProposalReview} from "@/lib/crm/review-access";
-import {ChevronDown,ChevronUp,CircleX,FileText,Send,ClipboardList,FilePenLine,ClipboardCheck,CheckCheck} from "lucide-react";
+import {ChevronDown,ChevronUp,CircleX,FileText,Send,ClipboardList,FilePenLine,ClipboardCheck,Clock,MessagesSquare} from "lucide-react";
 import ActionNotice from "./action-notice";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -30,6 +30,7 @@ export default function CrmProposal({ id }: { id: string }) {
   const [revisionsOpen,setRevisionsOpen]=useState(false);
   const [emailOpen,setEmailOpen]=useState(false);
   const [deliveryOpen,setDeliveryOpen]=useState(false);
+  const [approvalRequest,setApprovalRequest]=useState(false);
   const [reviewOpen,setReviewOpen]=useState(false),[reviewer,setReviewer]=useState(''),[reviewComment,setReviewComment]=useState(''),[reviewUsers,setReviewUsers]=useState<any[]>([]);
   const [reviewPriceWarning,setReviewPriceWarning]=useState<any>(null),[productsFocus,setProductsFocus]=useState(0);
   const [choosingType,setChoosingType]=useState(false);
@@ -60,10 +61,11 @@ export default function CrmProposal({ id }: { id: string }) {
   }, [id]);
   async function requestReview(){
     setBusy(true);setError('');
-    try{await crmApi('',{action:'request_review',id,version:data.version,reviewer,comment:reviewComment});setReviewOpen(false);setReviewer('');setReviewComment('');await load();}
+    try{await crmApi('',{action:approvalRequest?'request_price_approval':'request_review',id,version:data.version,reviewer,comment:reviewComment});setReviewOpen(false);setReviewer('');setReviewComment('');await load();}
     catch(e){setError((e as Error).message);}finally{setBusy(false);}
   }
   async function openReview(){
+    setApprovalRequest(false);
     setError('');
     try{const r=await fetch('/api/service-orders?lookup=metadata');const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível carregar funcionários.');setReviewUsers(d.users||[]);setReviewOpen(true);}
     catch(e){setError((e as Error).message);}
@@ -167,15 +169,23 @@ export default function CrmProposal({ id }: { id: string }) {
       <div className="crm-actions"><button type="button" className="button" onClick={()=>setChoosingType(false)}><CircleX size={16} aria-hidden="true"/>Cancelar</button><button type="button" className="button primary" disabled={cannotConvert||!orderConfirmation.paymentConfirmed||!orderConfirmation.approver.trim()||!paymentChoices.some((p:any)=>String(p.id)===orderConfirmation.payment)||!orderChoices.some((t:any)=>String(t.id)===conversionType)} onClick={()=>{setChoosingType(false);void convert(undefined,false,conversionType);}}><ClipboardList size={16} aria-hidden="true"/>Confirmar e gerar OS</button></div>
     </dialog>}
   </div>;
-  const currentStage=data.status==='won'||data.status==='converting'?'order':data.workflow?.state||'creating';
+  async function openApproval(){
+    if(changed){setError('Salve as alterações da proposta e depois clique em Enviar para aprovação.');return;}
+    setBusy(true);setError('');
+    try{const prices=await crmApi('',{action:'price-review',id,orderType:data.document.type||''});
+      if(!prices.items.some((i:any)=>!i.approved)){setError('Não há itens pendentes de aprovação.');return;}
+      setReviewUsers(prices.users||[]);setReviewer('');setReviewComment('');setApprovalRequest(true);setReviewOpen(true);
+    }catch(e){setError((e as Error).message);}finally{setBusy(false);}
+  }
+  const currentStage=data.status==='won'||data.status==='converting'?'order':data.workflow?.state==='sent'&&data.workflow?.customer_state==='accepted'?'order':data.workflow?.state==='sent'&&data.workflow?.customer_state==='negotiation'?'negotiation':data.workflow?.state||'creating';
   async function goStage(stage:string){
     setError('');
     if(busy)return;
     if(['won','lost','cancelled'].includes(data.status)){setError('Esta proposta está encerrada e não pode mudar de etapa.');return;}
-    if(changed){setError('Salve a proposta antes de mudar de etapa.');return;}
+    if(changed){setError(stage==='reviewed'?'Salve as alterações e solicite a aprovação dos itens pendentes antes de concluir a revisão.':'Salve a proposta antes de mudar de etapa.');return;}
     if(data.emailAttempt){setError('Aguarde a confirmação do envio de e-mail antes de mudar de etapa.');return;}
     if(stage==='in_review'){
-      if(data.workflow?.state==='in_review'){setError('A proposta já está em revisão. Para finalizar, clique em Revisada.');return;}
+      if(data.workflow?.state==='in_review'){setError('A proposta já está em revisão. Para finalizar, clique em Aguardando Envio.');return;}
       await openReview();return;
     }
     if(stage==='sent'){
@@ -208,9 +218,9 @@ export default function CrmProposal({ id }: { id: string }) {
       await load();
     }catch(e){setError((e as Error).message);}finally{setBusy(false);}
   }
-  const stages=[{key:'creating',label:'Em criação',Icon:FilePenLine},{key:'in_review',label:'Em revisão',Icon:ClipboardCheck},{key:'reviewed',label:'Revisada',Icon:CheckCheck},{key:'sent',label:'Enviada ao cliente',Icon:Send},{key:'order',label:'Pedido de Venda',Icon:ClipboardList}];
+  const stages=[{key:'creating',label:'Em criação',Icon:FilePenLine},{key:'in_review',label:'Em revisão',Icon:ClipboardCheck},{key:'reviewed',label:'Aguardando Envio',Icon:Clock},{key:'sent',label:'Enviado ao Cliente',Icon:Send},{key:'negotiation',label:'Em Negociação',Icon:MessagesSquare},{key:'financial',label:'Aprovação Financeira',Icon:ClipboardCheck},{key:'order',label:'Pedido de Venda',Icon:ClipboardList}];
   const stageActions=<section className="crm-proposal-stages" aria-label="Etapas da proposta">
-    <nav aria-label="Alterar etapa da proposta">{stages.map(({key,label,Icon})=><button key={key} type="button" data-stage={key} aria-current={currentStage===key?'step':undefined} disabled={busy||['won','lost','cancelled'].includes(data.status)} onClick={()=>void goStage(key)}><Icon size={17} aria-hidden="true"/><span>{label}</span></button>)}</nav>
+    <nav aria-label="Alterar etapa da proposta">{stages.map(({key,label,Icon})=><button key={key} type="button" data-stage={key} aria-current={currentStage===key?'step':undefined} disabled={busy||key==='financial'||key==='negotiation'||['won','lost','cancelled'].includes(data.status)} onClick={()=>void goStage(key)}><Icon size={17} aria-hidden="true"/><span>{label}</span></button>)}</nav>
   </section>;
   const actions = changed ? <p>Salve a proposta antes de concretizar ou gerar uma OS.</p> : null;
   const revisionEntry=(r:any)=><article key={r.revision}><a className="crm-revision-pdf" href={`/api/crm/pdf?id=${encodeURIComponent(id)}&revision=${r.revision}`} target="_blank" rel="noreferrer"><span className="crm-revision-pdf-icon" aria-hidden="true"><FileText size={18}/><span>PDF</span></span>Rev.{r.revision} · Abrir PDF enviado</a><p>{crmDate(r.sent_at)} · {r.sent_by_name || r.sent_by} · {r.recipients}</p>{r.deliveries?.length>1&&<ul className="crm-revision-deliveries">{r.deliveries.map((d:any)=><li key={d.id}>{crmDate(d.sent_at)} · {d.actor_name} · {d.channel==='whatsapp'?'WhatsApp':d.channel==='manual'?'Envio confirmado pelo usuário':'E-mail'}{d.recipients?` · ${d.recipients}`:''}</li>)}</ul>}</article>;
@@ -286,7 +296,7 @@ export default function CrmProposal({ id }: { id: string }) {
         </label>
         <label>
           Status da proposta
-          <input readOnly value={data.status==='won'?'Concretizada':({creating:'Em criação',in_review:'Em revisão',reviewed:'Revisada',sent:'Enviada ao cliente'} as Record<string,string>)[data.workflow?.state]||crmStatus(data.status)}/>
+          <input readOnly value={crmStatus(currentStage)}/>
         </label>
         {validityControl}
       </div>
@@ -333,10 +343,10 @@ export default function CrmProposal({ id }: { id: string }) {
         locked: locked || busy,
         canCompleteReview:false,
         stageActions,
-        footerActions:<>{reviewOpen&&<ProposalDialog label="Enviar proposta para revisão" onClose={()=>setReviewOpen(false)}><h2>Enviar para revisão</h2><label>Funcionário<select value={reviewer} onChange={e=>setReviewer(e.target.value)}><option value="">Selecione</option>{reviewUsers.map((u:any)=><option key={u.email} value={u.email}>{u.display_name||u.name||u.email}</option>)}</select></label><label>Comentário<textarea value={reviewComment} maxLength={2000} onChange={e=>setReviewComment(e.target.value)}/></label><div className="crm-actions crm-review-dialog-actions"><button type="button" onClick={()=>setReviewOpen(false)}>Cancelar</button><button type="button" className="crm-review-dialog-submit" disabled={busy||!reviewer} onClick={()=>void requestReview()}>Enviar para revisão</button></div></ProposalDialog>}</>,
+        footerActions:<>{data.workflow?.state==='in_review'&&!locked&&<><button type="button" disabled={busy} onClick={()=>void goStage('reviewed')}><ClipboardCheck size={17}/>Concluir Revisão</button><button type="button" disabled={busy} onClick={()=>void openApproval()}><Send size={17}/>Enviar para aprovação</button></>}{reviewOpen&&<ProposalDialog label={approvalRequest?"Enviar para aprovação":"Enviar proposta para revisão"} onClose={()=>setReviewOpen(false)}><h2>{approvalRequest?"Enviar para aprovação":"Enviar para revisão"}</h2><label>Funcionário<select value={reviewer} onChange={e=>setReviewer(e.target.value)}><option value="">Selecione</option>{reviewUsers.map((u:any)=><option key={u.email} value={u.email}>{u.display_name||u.name||u.email}</option>)}</select></label><label>Comentário<textarea value={reviewComment} maxLength={2000} onChange={e=>setReviewComment(e.target.value)}/></label><div className="crm-actions crm-review-dialog-actions"><button type="button" onClick={()=>setReviewOpen(false)}>Cancelar</button><button type="button" className="crm-review-dialog-submit" disabled={busy||!reviewer} onClick={()=>void requestReview()}>{approvalRequest?"Enviar para aprovação":"Enviar para revisão"}</button></div></ProposalDialog>}</>,
         tools,
         overviewActions:<CrmProposalPdf proposal={data} disabled={changed||busy} locked={locked} onSaved={load} onError={setError}/>,
-        headerActions:<><div className="crm-proposal-title-meta"><CrmProposalTiming proposal={data}/>{headerActions}</div>{reviewPriceWarning&&<ProposalDialog label="Concluir revisão com preços pendentes" onClose={()=>setReviewPriceWarning(null)}><h2>{reviewPriceWarning.requiresPriceApproval?'Aprovações pendentes':'Deseja concluir a revisão?'}</h2><p>Possui {reviewPriceWarning.pendingCount} itens abaixo do mínimo ainda para aprovação.</p><div className="crm-actions"><button type="button" className="button" onClick={()=>{setReviewPriceWarning(null);setProductsFocus(n=>n+1);}}>Ir para produtos</button>{!reviewPriceWarning.requiresPriceApproval&&<button type="button" className="button primary" disabled={busy} onClick={async()=>{setBusy(true);try{await crmApi('',{action:'complete_review',id,version:reviewPriceWarning.version,allowUnapprovedPrices:true});setReviewPriceWarning(null);await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}>Concluir revisão</button>}<button type="button" className="button" onClick={()=>setReviewPriceWarning(null)}>Cancelar</button></div></ProposalDialog>}</>,
+        headerActions:<><div className="crm-proposal-title-meta"><CrmProposalTiming proposal={data}/>{headerActions}</div>{reviewPriceWarning&&<ProposalDialog label="Concluir revisão com preços pendentes" onClose={()=>setReviewPriceWarning(null)}><h2>{reviewPriceWarning.requiresPriceApproval?'Aprovações pendentes':'Deseja concluir a revisão?'}</h2><p>Possui {reviewPriceWarning.pendingCount} itens abaixo do mínimo ainda para aprovação. Solicite a aprovação antes de avançar para Aguardando Envio.</p><div className="crm-actions"><button type="button" className="button" onClick={()=>{setReviewPriceWarning(null);setProductsFocus(n=>n+1);}}>Ir para produtos</button><button type="button" className="button primary" disabled={busy} onClick={()=>{setReviewPriceWarning(null);void openApproval();}}>Enviar para aprovação</button><button type="button" className="button" onClick={()=>setReviewPriceWarning(null)}>Cancelar</button></div></ProposalDialog>}</>,
         productsFocus,
         itemPriceApprovals:data.itemPriceApprovals||[],
         canApproveItemPrice:!!data.canApproveItemPrice&&['pending','converting'].includes(data.status)&&!busy,

@@ -115,13 +115,14 @@ test("scheduled reminders validate time, lease once, acknowledge and cancel with
       ).rows.length,
       1,
     );
-    await db.exec(`CREATE TABLE web_sales_visits (id uuid PRIMARY KEY, scheduled_at timestamptz); CREATE TABLE web_sales_visit_tasks (visit_id uuid,task_id bigint); INSERT INTO web_sales_visits VALUES ('00000000-0000-0000-0000-000000000001','2026-12-01T16:30:00Z'); INSERT INTO web_sales_visit_tasks VALUES ('00000000-0000-0000-0000-000000000001',1); UPDATE web_tasks SET source_key='visit:00000000-0000-0000-0000-000000000001',status='in_progress';`);
+    await db.exec(`CREATE TABLE web_sales_visits (id uuid PRIMARY KEY, scheduled_at timestamptz,contact text,phone text); CREATE TABLE web_sales_visit_tasks (visit_id uuid,task_id bigint); INSERT INTO web_sales_visits VALUES ('00000000-0000-0000-0000-000000000001','2026-12-01T16:30:00Z','Nei','(49) 99144-6025'); INSERT INTO web_sales_visit_tasks VALUES ('00000000-0000-0000-0000-000000000001',1); UPDATE web_tasks SET source_key='visit:00000000-0000-0000-0000-000000000001',status='in_progress';`);
     await saveReminder({ action: 'create', taskId: '1', when: '2099-01-04T07:30' }, 'a@example.com');
     await db.exec("UPDATE web_task_reminders SET scheduled_at=now()-interval '1 minute' WHERE state='pending'");
     const visitReminder = (await claimReminders('https://app.example'))[0];
     assert.match(visitReminder.text, /Visita agendada para: 01\/12\/2026, 13:30:00/);
     const visitFollower = (await claimNotifications('https://app.example', true))[0];
     assert.match(visitFollower.text, /Visita agendada para: 01\/12\/2026, 13:30:00/);
+    for(const message of [visitReminder.text,visitFollower.text]){assert.match(message,/Quem receberá a visita: Nei/);assert.match(message,/Contato: \(49\) 99144-6025/);}
     await acknowledgeReminder(visitReminder.id.replace('reminder:', ''), visitReminder.token);
     await acknowledgeNotification(visitFollower.id, visitFollower.token);
     await db.exec("UPDATE web_tasks SET source_key='manual:x'");

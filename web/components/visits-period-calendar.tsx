@@ -6,13 +6,15 @@ import { brazilDay, type SalesVisit } from "@/lib/visits/model";
 export default function VisitsPeriodCalendar({
   visits,
   renderVisit,
-  mode,
+  mode,initialDay,onDayChange,
 }: {
   visits: SalesVisit[];
   renderVisit: (v: SalesVisit) => React.ReactNode;
   mode: "week" | "day";
+  initialDay?:string;onDayChange?:(day:string)=>void;
 }) {
-  const [anchor, setAnchor] = useState(() => brazilDay(new Date()));
+  const [anchor, updateAnchor] = useState(() => initialDay||brazilDay(new Date()));
+  const setAnchor=(value:string)=>{updateAnchor(value);onDayChange?.(value)};
   const plus = (s: string, n: number) =>
     new Date(Date.parse(s + "T12:00:00Z") + n * 86400000)
       .toISOString()

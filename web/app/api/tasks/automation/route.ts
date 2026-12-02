@@ -1,3 +1,5 @@
+import {dailyNotificationsAllowed} from "@/lib/tasks/notification-hours";
+import {claimProposalFollowups,acknowledgeProposalFollowup} from '@/lib/crm/followups';
 import {claimStageDelays,acknowledgeStageDelay} from '@/lib/crm/stage-delay-notifications';
 import {claimServiceMessages,acknowledgeServiceMessage} from '@/lib/service-scheduling/notifications';
 import {claimVisitAlerts,acknowledgeVisitAlert} from "@/lib/visits/alerts";
@@ -25,7 +27,8 @@ export async function POST(req: Request) {
     if (raw.length > 1000) throw new TaskInputError("Dados excedem o limite.");
     const body = JSON.parse(raw);
     if (body.action === "ack") {
-      if(typeof body.id==='string'&&body.id.startsWith('crm-delay:'))await acknowledgeStageDelay(body.id.slice(10),body.token);
+      if(typeof body.id==='string'&&body.id.startsWith('crm-followup:'))await acknowledgeProposalFollowup(body.id.slice(13),body.token);
+      else if(typeof body.id==='string'&&body.id.startsWith('crm-delay:'))await acknowledgeStageDelay(body.id.slice(10),body.token);
       else if(typeof body.id==='string'&&body.id.startsWith('service:'))await acknowledgeServiceMessage(body.id.slice(8),body.token);
       else if (typeof body.id === "string" && body.id.startsWith("warehouse:"))
         await acknowledgeWarehouseNotification(body.id.slice(10),body.token);
@@ -42,12 +45,13 @@ export async function POST(req: Request) {
         {
           notifications:
             body.deliver === true
-              ? [...await claimServiceMessages(), ...await claimWarehouseNotifications(), ...await claimVisitAlerts(PUBLIC_SYSTEM_URL), ...await claimStageDelays(PUBLIC_SYSTEM_URL), ...await claimReminders(PUBLIC_SYSTEM_URL), ...await claimNotifications(PUBLIC_SYSTEM_URL,true)]
+              ? [...await claimServiceMessages(), ...await claimWarehouseNotifications(), ...await claimVisitAlerts(PUBLIC_SYSTEM_URL), ...await claimProposalFollowups(PUBLIC_SYSTEM_URL), ...await claimStageDelays(PUBLIC_SYSTEM_URL), ...await claimReminders(PUBLIC_SYSTEM_URL), ...await claimNotifications(PUBLIC_SYSTEM_URL,true)]
               : [],
         },
         { headers },
       );
     if (body.action === "daily-summary") {
+      if(!dailyNotificationsAllowed())return Response.json({date:brazilToday(),summaries:[],skipped:[],unassigned:0},{headers});
       await syncTasks();
       const db = database();
       const tasks = (
@@ -80,6 +84,7 @@ export async function POST(req: Request) {
         () => claimServiceMessages(1),
         () => claimWarehouseNotifications(1),
         () => claimVisitAlerts(PUBLIC_SYSTEM_URL,1),
+        () => claimProposalFollowups(PUBLIC_SYSTEM_URL,1),
         () => claimStageDelays(PUBLIC_SYSTEM_URL,1),
       ]) {
         const notifications = await claim();
@@ -93,7 +98,7 @@ export async function POST(req: Request) {
     const result = await syncTasks();
     const notifications =
       body.deliver === true
-        ? [...await claimServiceMessages(), ...await claimWarehouseNotifications(), ...await claimVisitAlerts(PUBLIC_SYSTEM_URL), ...await claimStageDelays(PUBLIC_SYSTEM_URL), ...await claimPasswordResetNotifications(), ...await claimNotifications(PUBLIC_SYSTEM_URL)]
+        ? [...await claimServiceMessages(), ...await claimWarehouseNotifications(), ...await claimVisitAlerts(PUBLIC_SYSTEM_URL), ...await claimProposalFollowups(PUBLIC_SYSTEM_URL), ...await claimStageDelays(PUBLIC_SYSTEM_URL), ...await claimPasswordResetNotifications(), ...await claimNotifications(PUBLIC_SYSTEM_URL)]
         : [];
     return Response.json({ ...result, notifications }, { headers });
   } catch (e) {

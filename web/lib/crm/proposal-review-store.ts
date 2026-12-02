@@ -1,3 +1,4 @@
+import {priceManager} from "./price-manager";
 import { proposalCode } from "./proposal-code";
 import {reviewItemPrices} from './item-price-approval';
 import 'server-only';
@@ -12,6 +13,8 @@ import {isReviewAdmin} from './review-admin';
 
 /** Atomically assign or complete a review; callers must also enforce CRM route access. */
 export async function changeProposalReview(input:any, actor:string,checkPrices=reviewItemPrices) {
+ const approvalRequest=input?.action==='request_price_approval';
+ if(approvalRequest)input={...input,action:'request_review'};
  const id=uuid(input?.id), expected=version(input?.version);
  if(!['request_review','complete_review','reopen_proposal'].includes(input?.action))throw new CrmError('Ação de revisão inválida.');
  const c=await database().connect();
@@ -25,7 +28,12 @@ export async function changeProposalReview(input:any, actor:string,checkPrices=r
   await c.query('INSERT INTO crm_proposal_workflows(proposal_id) VALUES($1) ON CONFLICT DO NOTHING',[id]);
   const row=(await c.query('SELECT * FROM crm_proposal_workflows WHERE proposal_id=$1 FOR UPDATE',[id])).rows[0];
   const current={state:row.state,revision:row.revision,lastSentRevision:row.last_sent_revision} as ReturnType<typeof initialProposalWorkflow>;
-  let next;try{next=transitionProposalWorkflow(current,input.action);}catch{throw new CrmError('A revisão não pode ser alterada nesta etapa.');}
+  if(approvalRequest){
+   if(!['creating','in_review'].includes(current.state)||(current.state==='in_review'&&!canEditProposalReview(row,actor)&&!await isReviewAdmin(c,actor)))throw new CrmError('Somente os responsáveis pela revisão podem solicitar aprovação nesta etapa.');
+   const prices=await checkPrices(c,id,proposal.document,proposal.lead_id||'');
+   if(!prices.items.some(i=>!i.approved))throw new CrmError('Não há itens pendentes de aprovação.');
+  }
+  let next;try{next=approvalRequest&&current.state==='in_review'?current:transitionProposalWorkflow(current,input.action);}catch{throw new CrmError('A revisão não pode ser alterada nesta etapa.');}
   if(input.action==='complete_review'){
    const type=(await c.query('SELECT equipment_required FROM crm_proposal_types WHERE id=$1',[proposal.type_id])).rows[0];
    const missing=missingProposalFields(proposal.document,type?.equipment_required !== false,!!proposal.lead_id);
@@ -34,20 +42,21 @@ export async function changeProposalReview(input:any, actor:string,checkPrices=r
   if(input.action==='reopen_proposal'){
    if(proposal.status!=='pending'||(await c.query("SELECT 1 FROM crm_order_links WHERE proposal_id=$1 AND state NOT IN ('complete','validation_failed')",[id])).rows.length)throw new CrmError('Não é possível voltar à criação com uma OS em andamento.');
    if(current.state==='in_review'&&!canEditProposalReview(row,actor)&&!await isReviewAdmin(c,actor))throw new CrmError('Somente o solicitante, o revisor ou um administrador pode interromper a revisão.');
-   await c.query("UPDATE crm_proposal_workflows SET state='creating',revision=$2,reviewer=NULL,review_requested_by=NULL,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE proposal_id=$1",[id,next.revision]);
+   await c.query("UPDATE crm_proposal_workflows SET customer_state='waiting',customer_state_at=NULL,state='creating',revision=$2,reviewer=NULL,review_requested_by=NULL,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE proposal_id=$1",[id,next.revision]);
    await c.query("UPDATE web_tasks SET status='completed',source_status='Revisão interrompida: proposta voltou à criação',source_resolved=true,completed_at=now(),updated_by=$2,updated_at=now(),version=version+1 WHERE id=$1",[row.review_task_id,actor]);
   } else if(input.action==='request_review'){
    const reviewer=text(input.reviewer,254,true,'Revisor').toLowerCase(), comment=text(input.comment??'',2000,false,'Comentário da revisão');
    const employee=(await c.query('SELECT * FROM web_user_access WHERE email=$1 AND enabled',[reviewer])).rows[0];
    if(!employee||!canOpenPath(userModules(employee),'/crm'))throw new CrmError('Selecione um funcionário ativo com acesso ao CRM.');
-   const task=await assignProposalTask(c,proposal,{...row,revision:next.revision},reviewer,actor,'Aguardando revisão',`Revisar proposta ${proposalCode(proposal)} · Rev.${next.revision}`,comment||'Revisão de proposta solicitada.');
-   await c.query('INSERT INTO web_task_notes(task_id,title,description,automatic,created_by,created_name) VALUES($1,$2,$3,false,$4,coalesce((SELECT display_name FROM web_user_access WHERE email=$4),$4))',[task.id,'Solicitação de revisão',comment||'Revisão de proposta solicitada.',actor]);
-   await c.query("UPDATE crm_proposal_workflows SET state=$2,revision=$3,reviewer=$4,review_requested_by=$5,review_task_id=$6,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE proposal_id=$1",[id,next.state,next.revision,reviewer,actor,task.id]);
+   if(approvalRequest&&!priceManager(employee))throw new CrmError('Selecione um gestor autorizado a aprovar os itens.');
+   const task=await assignProposalTask(c,proposal,{...row,revision:next.revision},reviewer,actor,'Aguardando revisão',`Revisar proposta ${proposalCode(proposal)} · Rev.${next.revision}`,comment||(approvalRequest?'Aprovação dos itens abaixo do mínimo solicitada.':'Revisão de proposta solicitada.'));
+   await c.query('INSERT INTO web_task_notes(task_id,title,description,automatic,created_by,created_name) VALUES($1,$2,$3,false,$4,coalesce((SELECT display_name FROM web_user_access WHERE email=$4),$4))',[task.id,'Solicitação de revisão',comment||(approvalRequest?'Aprovação dos itens abaixo do mínimo solicitada.':'Revisão de proposta solicitada.'),actor]);
+   await c.query("UPDATE crm_proposal_workflows SET customer_state='waiting',customer_state_at=NULL,state=$2,revision=$3,reviewer=$4,review_requested_by=$5,review_task_id=$6,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE proposal_id=$1",[id,next.state,next.revision,reviewer,actor,task.id]);
   } else {
    if(current.state==='in_review'&&!canEditProposalReview(row,actor)&&!await isReviewAdmin(c,actor))throw new CrmError('Somente o solicitante, o revisor designado ou um administrador pode concluir esta revisão.');
    const prices=await checkPrices(c,id,proposal.document,proposal.lead_id||'');
    const pendingCount=prices.items.filter(i=>!i.approved).length;
-   if(pendingCount&&(current.state==='creating'||input.allowUnapprovedPrices!==true)){await c.query('ROLLBACK');return {...current,needsPriceApprovalConfirmation:true,requiresPriceApproval:current.state==='creating',pendingCount,version:proposal.version};}
+   if(pendingCount){await c.query('ROLLBACK');return {...current,needsPriceApprovalConfirmation:true,requiresPriceApproval:true,pendingCount,version:proposal.version};}
    await c.query("UPDATE crm_proposal_workflows SET state='reviewed',reviewed_by=$2,reviewed_at=now(),updated_at=now() WHERE proposal_id=$1",[id,actor]);
    const sellerEmail=await proposalSeller(c,proposal.document);
    if(!proposal.document.commercial?.sellerEmail?.trim()){

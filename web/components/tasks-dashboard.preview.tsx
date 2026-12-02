@@ -3,7 +3,7 @@ import ModuleHeaderActions from "./module-header-actions";
 import {useSessionAccess} from "./session-access";
 import UnifiedCalendar from "./unified-calendar";
 import ActionNotice from "./action-notice";
-import {operationTask,manuallyCompletableTask} from "@/lib/tasks/completion-policy";
+import {operationTask,manuallyCompletableTask,proposalReviewTask} from "@/lib/tasks/completion-policy";
 import TaskNoteDescription from "./task-note-description";
 import { taskOriginGroup } from "@/lib/tasks/origin-group";
 import {crmReviewProposalPath,crmOpportunityPath} from "@/lib/tasks/crm-review-link";
@@ -527,7 +527,7 @@ export function TaskDrawer({
                 )}
               </dl>
               <p>
-                {operationTask(t)?"Esta tarefa será concluída automaticamente quando a operação atingir o status Revisado.":t.source_key?.startsWith("manual:")
+                {proposalReviewTask(t)?"Finalize a revisão na proposta. A tarefa acompanha automaticamente o andamento da revisão.":operationTask(t)?"Esta tarefa será concluída automaticamente quando a operação atingir o status Revisado.":t.source_key?.startsWith("manual:")
                   ? "Esta tarefa manual pode ser concluída aqui ou pelo Kanban."
                   : "Esta tarefa será concluída automaticamente quando a pendência do processo de origem for resolvida."}
               </p>
@@ -1064,7 +1064,7 @@ export default function TasksDashboard() {
       return;
     if (column === "completed" && !manuallyCompletableTask(task)) {
       setError(
-        operationTask(task)?"Esta tarefa será concluída automaticamente quando a operação atingir o status Revisado.":"Tarefas de alertas são concluídas automaticamente após a resolução da pendência de origem.",
+        proposalReviewTask(task)?"Finalize a revisão na proposta. Não é possível concluir esta tarefa manualmente.":operationTask(task)?"Esta tarefa será concluída automaticamente quando a operação atingir o status Revisado.":"Tarefas de alertas são concluídas automaticamente após a resolução da pendência de origem.",
       );
       setDragging(null);
       return;

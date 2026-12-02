@@ -1,4 +1,6 @@
 import "server-only";
+import {priceManager} from "./price-manager";
+import {canOpenPath,userModules} from "../user-modules";
 import { database } from "../db";
 import { CrmError, uuid } from "./model";
 import { getProposal } from "./store";
@@ -36,5 +38,6 @@ export async function priceReview(id: string, orderType: string) {
     type: orderType || p.document.type,
   };
   const result = await reviewItemPrices(database(), id, draft, p.lead_id || "");
-  return { ...result, users: [], draft, version: p.version, number: p.number };
+  const users=(await database().query('SELECT * FROM web_user_access WHERE enabled')).rows.filter(u=>priceManager(u)&&canOpenPath(userModules(u),'/crm')).map(u=>({email:u.email,display_name:u.display_name}));
+  return { ...result, users, draft, version: p.version, number: p.number };
 }

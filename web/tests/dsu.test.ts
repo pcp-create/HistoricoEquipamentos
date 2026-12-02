@@ -112,6 +112,11 @@ test("DSU: conversa persistente, criação/conclusão atômicas, deduplicação,
       await db.exec(
         readFileSync(new URL("../sql/" + f, import.meta.url), "utf8"),
       );
+    await db.exec(`CREATE TABLE crm_opportunities(id uuid,status text);
+      CREATE TABLE crm_proposals(id uuid,opportunity_id uuid,status text,proposal_code text,number int);
+      CREATE TABLE crm_proposal_workflows(proposal_id uuid,state text,customer_state text,revision int);
+      CREATE TABLE crm_proposal_customer_links(token text,phone text,proposal_id uuid,revision int,expires_at timestamptz);
+      CREATE TABLE crm_proposal_followups(proposal_id uuid,revision int,day int,sent_at timestamptz);`);
     let failSession = false;
     const q = async (sql: string, params?: any[]) => {
       if (failSession && sql.startsWith("INSERT INTO web_dsu_sessions"))

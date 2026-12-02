@@ -1,3 +1,4 @@
+import {proposalBotResponse} from '../crm/customer-response';
 import {canViewTask} from "../tasks/privacy";
 import "server-only";
 import { randomUUID } from "node:crypto";
@@ -557,6 +558,8 @@ export async function processMessage(
       await c.query("COMMIT");
       return {replies:[]};
     }
+    const proposalReply=await proposalBotResponse(c,event,old);
+    if(proposalReply){await c.query('COMMIT');return {replies:[{endpoint:'sendText',body:{number:event.phone,text:proposalReply}}]};}
     const users = (
       await c.query(
         "SELECT email,display_name,phone,user_id,role,enabled FROM web_user_access WHERE coalesce(phone,'')<>''",

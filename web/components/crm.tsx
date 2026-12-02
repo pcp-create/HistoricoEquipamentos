@@ -415,7 +415,7 @@ export default function Crm() {
                   {(kind === "opportunities"
                     ? ["open", "lost", "cancelled"]
                     : kind === "proposals"
-                      ? ["creating", "in_review", "reviewed", "sent", "converting", "won", "not_selected", "lost", "cancelled"]
+                      ? ["creating", "in_review", "reviewed", "sent", "negotiation", "financial", "order", "converting", "not_selected", "lost", "cancelled"]
                       : [
                           "complete",
                           "preparing",
@@ -806,9 +806,9 @@ function CrmKanban({kind, rows, open}: {kind: string; rows: any[]; open: (id: st
   useEffect(()=>{setClock(Date.now());const timer=setInterval(()=>setClock(Date.now()),60000);return()=>clearInterval(timer);},[]);
   const proposals = kind === "proposals";
   const columns = proposals
-    ? ["creating", "in_review", "reviewed", "sent", "converting", "won", "not_selected", "lost", "cancelled"].map(key => [key, crmStatus(key)])
+    ? ["creating", "in_review", "reviewed", "sent", "negotiation", "financial", "order"].map(key => [key, crmStatus(key)])
     : [...Object.entries(stages), ["won", "Ganha"], ["lost", "Perdida"], ["cancelled", "Cancelada"]];
-  const keyFor = (row: any) => proposals ? row.status : row.order_count > 0 ? "won" : row.status !== "open" ? row.status : row.commercial?.stage || "prospecting";
+  const keyFor = (row: any) => proposals ? (row.status==='won'?'order':row.status) : row.order_count > 0 ? "won" : row.status !== "open" ? row.status : row.commercial?.stage || "prospecting";
   for (const row of rows) {
     const key = keyFor(row);
     if (!columns.some(([id]) => id === key)) columns.push([key, crmStatus(key)]);
@@ -819,7 +819,7 @@ function CrmKanban({kind, rows, open}: {kind: string; rows: any[]; open: (id: st
     {columns.map(([key, label]) => {
       const items = rows.filter(row => keyFor(row) === key);
       return <section className="crm-kanban-column" key={key} aria-label={label}>
-        <header><h3>{label}</h3><span>{items.length}</span></header>
+        <header><h3>{label}</h3><span>{items.length}</span></header>{proposals&&key==='financial'&&<p className="crm-kanban-empty">Desabilitado · fluxo em definição</p>}
         <div className="crm-kanban-cards">
           {items.map(row => <article className={"crm-kanban-card"+(stageOverdue(row,clock)?" crm-kanban-card-overdue":"")} key={row.id}>
             {proposals ? <Link className="crm-kanban-proposal-link" href={"/crm/propostas/" + row.id}>{proposalCode(row)} · {row.title}</Link> : <button type="button" className="crm-record-link crm-kanban-opportunity-link" onClick={() => void open(row.id)}>OP-{row.number} · {row.title}</button>}
@@ -867,10 +867,12 @@ function OpportunityDialog({
         stage: "prospecting",
         probability: 0,
         closeDate: "",
+        sellerEmail: initial.created_by||"",alertDays: "",
         contact: "",
         origin: "",
         ...initial.commercial,
         amount: initial.commercial?.amount !== undefined && initial.commercial.amount !== "" ? Number(initial.commercial.amount).toFixed(2) : "",
+        representation:{mode:"direct",supplierId:"",saleValue:"",discountValue:"0",deliveryDate:"",...initial.commercial?.representation},
         loss: {reason:"",actionPlan:"",...initial.commercial?.loss},
         customerProfile: {partsType:"",currentBrands:"",partsBrands:"",offeredBrands:"",servicePartner:"",competitors:"",profileNotes:"",...initial.commercial?.customerProfile},
       },
@@ -929,6 +931,8 @@ function OpportunityDialog({
   const eventLabel = (s: string) =>
     ({
       opportunity_created: "Oportunidade criada",
+      customer_accepted: "Cliente aceitou a proposta",
+      customer_requested_seller: "Cliente solicitou contato com o vendedor",
       opportunity_updated: "Oportunidade alterada",
       proposal_created: "Proposta criada",
       proposal_updated: "Proposta alterada",
@@ -1077,6 +1081,8 @@ function OpportunityDialog({
                 ))}
               </select>
             </label>
+            <label>Vendedor responsável<select value={form.commercial.sellerEmail} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,sellerEmail:e.target.value}}))}><option value="">Usuário que criou a oportunidade</option>{catalog.users?.map((u:any)=><option key={u.email} value={u.email}>{u.display_name||u.email}</option>)}</select></label>
+            <label>Dias de alerta antes do fechamento<input type="number" min="0" max="365" step="1" value={form.commercial.alertDays??''} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,alertDays:e.target.value}}))}/><small>Alerta ao vendedor às 9h de Brasília. Em branco: sem alerta antecipado.</small></label>
             <label>
               Data prevista de fechamento
               <input
@@ -1090,6 +1096,15 @@ function OpportunityDialog({
                 }
               />
             </label>
+            {catalog.opportunityTypes.find((t:any)=>String(t.id)===form.typeId)?.code==='VEQ'&&<fieldset className="crm-wide"><legend>Venda de equipamentos</legend><div className="crm-form-grid">
+              <label>Modalidade<select value={form.commercial.representation.mode} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,representation:{...f.commercial.representation,mode:e.target.value}}}))}><option value="direct">Venda direta</option><option value="representation">Representação</option></select></label>
+              {form.commercial.representation.mode==='representation'&&<>
+                <label>Fornecedor *<select required value={form.commercial.representation.supplierId} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,representation:{...f.commercial.representation,supplierId:e.target.value}}}))}><option value="">Selecione</option><option value="21662">21662 · METALPLAN EQUIPAMENTOS LTDA</option><option value="21695">21695 · ELGI COMPRESSORES DO BRASIL IMP. EXP.L</option></select></label>
+                {([['saleValue','Valor de venda do equipamento (R$)'],['discountValue','Desconto (R$)']] as const).map(([key,label])=><label key={key}>{label} *<input type="number" required min="0" step="0.01" value={form.commercial.representation[key]} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,representation:{...f.commercial.representation,[key]:e.target.value}}}))}/></label>)}
+                <label>Previsão de entrega do equipamento *<input required type="date" value={form.commercial.representation.deliveryDate} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,representation:{...f.commercial.representation,deliveryDate:e.target.value}}}))}/></label>
+                <p>Valor líquido: {Math.max(0,Number(form.commercial.representation.saleValue)-Number(form.commercial.representation.discountValue)).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}<br/>Comissão a faturar ao fornecedor: <strong>Regra de comissão pendente</strong></p>
+              </>}
+            </div></fieldset>}
             <label>
               Valor estimado (R$)
               <input

@@ -1,3 +1,4 @@
+import {dailyNotificationsAllowed} from "../tasks/notification-hours";
 import 'server-only';
 import {randomUUID} from 'node:crypto';
 import {businessMilliseconds} from './business-time';
@@ -9,6 +10,7 @@ import {opportunityStageSinceSql,proposalStageSinceSql,proposalDisplayStatusSql}
 
 /** Recompute current stages on every claim: no stale queue survives a transition or a changed limit. */
 export async function claimStageDelays(origin:string,limit:1|20=20) {
+ if(!dailyNotificationsAllowed())return [];
  const c=await database().connect();
  try {
   await c.query('BEGIN READ WRITE');
@@ -20,7 +22,7 @@ export async function claimStageDelays(origin:string,limit:1|20=20) {
    WITH records AS (
     SELECT 'opportunity'::text kind,o.id,o.number,'OP-'||o.number AS display_code,o.title,o.customer_name,
      COALESCE(o.commercial->>'stage','prospecting') stage,${opportunityStageSinceSql} stage_since,
-     o.created_by recipient,NULL::integer creation_limit_minutes
+     COALESCE((SELECT t.assigned_to FROM web_tasks t WHERE t.source_key IN ('manual:crm-opportunity:'||o.id,'manual:crm-visit:'||o.id) ORDER BY t.id LIMIT 1),NULLIF(o.commercial->>'sellerEmail',''),o.created_by) recipient,NULL::integer creation_limit_minutes
     FROM crm_opportunities o WHERE o.status='open'
     UNION ALL
     SELECT 'proposal',p.id,p.number,p.proposal_code AS display_code,p.title,o.customer_name,
@@ -36,9 +38,9 @@ export async function claimStageDelays(origin:string,limit:1|20=20) {
     (now() AT TIME ZONE 'America/Sao_Paulo')::date notice_day
    FROM records r CROSS JOIN crm_stage_limit_settings s JOIN web_user_access u ON lower(u.email)=lower(r.recipient)
    WHERE s.id=1 AND u.enabled AND NULLIF(trim(u.phone),'') IS NOT NULL
-    AND r.stage NOT IN ('closed','won','lost','cancelled','not_selected')
+    AND r.stage NOT IN ('closed','won','lost','cancelled','not_selected','order','financial')
     AND (CASE WHEN r.kind='proposal' AND r.stage='creating' THEN r.creation_limit_minutes ELSE (s.limits->>(r.kind||':'||r.stage))::integer END)>0
-    AND crm_business_minutes(r.stage_since,now()) > (CASE WHEN r.kind='proposal' AND r.stage='creating' THEN r.creation_limit_minutes ELSE (s.limits->>(r.kind||':'||r.stage))::integer END)
+    AND (CASE WHEN r.kind='proposal' AND r.stage='negotiation' THEN extract(epoch from (now()-r.stage_since))/60 ELSE crm_business_minutes(r.stage_since,now()) END) > (CASE WHEN r.kind='proposal' AND r.stage='creating' THEN r.creation_limit_minutes ELSE (s.limits->>(r.kind||':'||r.stage))::integer END)
     AND NOT EXISTS(SELECT 1 FROM crm_stage_delay_notifications n
      WHERE n.kind=r.kind AND n.record_id=r.id AND n.stage=r.stage AND n.stage_since=r.stage_since
       AND n.notice_day=(now() AT TIME ZONE 'America/Sao_Paulo')::date)
@@ -51,10 +53,10 @@ export async function claimStageDelays(origin:string,limit:1|20=20) {
    const stage=crmStageDefinitions[r.kind as StageKind].find(([key])=>key===r.stage)?.[1]||r.stage;
    const name=r.kind==='proposal'?'Proposta':'Oportunidade',prefix=r.kind==='proposal'?'PROP':'OP';
    const path=r.kind==='proposal'?'/crm/propostas/'+r.id:'/crm?tab=opportunities&opportunity='+r.id;
-   const duration=elapsedTime(new Date(0).toISOString(),businessMilliseconds(new Date(r.stage_since).getTime(),Date.now()));
+   const duration=elapsedTime(new Date(0).toISOString(),r.stage==='negotiation'?Date.now()-new Date(r.stage_since).getTime():businessMilliseconds(new Date(r.stage_since).getTime(),Date.now()));
    const allowed=elapsedTime(new Date(0).toISOString(),r.limit_minutes*60000);
    messages.push({id:'crm-delay:'+id,token,number:r.phone,
-    text:`⏰ *${name} com etapa em atraso*\n*${r.display_code} · ${r.title}*\nCliente: ${r.customer_name||'Não informado'}\nEtapa: ${stage}\nTempo útil na etapa: ${duration}\nLimite em dias úteis: ${allowed}\nFaça a tratativa e atualize a etapa. Este aviso será repetido diariamente enquanto o atraso persistir.\n${origin}${path}`});
+    text:`⏰ *${name} com etapa em atraso*\n*${r.display_code} · ${r.title}*\nCliente: ${r.customer_name||'Não informado'}\nEtapa: ${stage}\nTempo ${r.stage==='negotiation'?'corrido':'útil'} na etapa: ${duration}\nLimite (${r.stage==='negotiation'?'dias corridos':'dias úteis'}): ${allowed}\nFaça a tratativa e atualize a etapa. Este aviso será repetido diariamente enquanto o atraso persistir.\n${origin}${path}`});
   }
   await c.query('COMMIT');return messages;
  } catch(e) {await c.query('ROLLBACK');throw e;} finally {c.release();}

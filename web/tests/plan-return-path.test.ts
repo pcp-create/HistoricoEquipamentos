@@ -41,3 +41,12 @@ test('equipment submodules preserve authorized deep links on login',()=>{
  for(const section of ['preventivas','locacao','clientes'])assert.equal(planReturnPath(`/equipamentos/${section}?equipment=100&ignored=1`),`/equipamentos/${section}?equipment=100`);
  assert.equal(planReturnPath('/equipamentos/externo?equipment=100'),'/');
 });
+
+test('WhatsApp CRM proposal and opportunity links return to the original record after login', () => {
+ const id='12345678-1234-1234-1234-123456789abc';
+ assert.equal(planReturnPath(`/crm/propostas/${id}`), `/crm/propostas/${id}`);
+ assert.equal(planReturnPath(`/crm?opportunity=${id}`), `/crm?opportunity=${id}`);
+ assert.equal(planReturnPath(`/tarefas?task=2493`), '/tarefas?task=2493');
+ for(const path of [`/crm/propostas/${id}?next=https://evil.test`, `/crm/propostas/${id}#ignored`])assert.equal(planReturnPath(path),`/crm/propostas/${id}`);
+ for(const path of ['/crm/propostas/invalid','/crm/../../login','/\n/evil.test','/%2f%2fevil.test'])assert.equal(planReturnPath(path),'/');
+});

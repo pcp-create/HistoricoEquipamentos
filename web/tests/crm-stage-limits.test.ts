@@ -47,6 +47,7 @@ test('daily delay queue uses current stage and owner, deduplicates and stops aft
   await db.query("INSERT INTO crm_proposals VALUES($1,$2,1,'MAN0001','Proposta teste','pending','{}','seller',now()-interval '2 hours',now(),1)",[p,op]);
   await db.query("INSERT INTO crm_proposal_workflows VALUES($1,'in_review','reviewer',1,now()-interval '90 minutes')",[p]);
   await db.exec("INSERT INTO web_tasks VALUES(1,'reviewer')");
+  await db.exec("ALTER TABLE crm_proposal_workflows ADD COLUMN IF NOT EXISTS customer_state text DEFAULT 'waiting'; ALTER TABLE crm_proposal_workflows ADD COLUMN IF NOT EXISTS customer_state_at timestamptz; ALTER TABLE web_tasks ADD COLUMN IF NOT EXISTS source_key text");
   assert.deepEqual(await claimStageDelays('https://example.test'),[]);
   const config=await saveStageLimits({version:1,limits:{'proposal:in_review':60,'opportunity:prospecting':60}},'admin');
   assert.equal(config.version,2);

@@ -161,7 +161,7 @@ RJ Compressores`);
       {proposal.workflow?.state === "sent" && <p>O reenvio utiliza o mesmo PDF da revisão enviada, com os impostos originais.</p>}
       {!ready && (
         <p>
-          Conclua a revisão na etapa Revisada antes de registrar ou enviar a
+          Conclua a revisão na etapa Aguardando Envio antes de registrar ou enviar a
           proposta ao cliente.
         </p>
       )}

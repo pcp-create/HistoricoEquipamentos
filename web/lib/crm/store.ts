@@ -1,5 +1,6 @@
+import {representationDetails} from './representation';
 import {visitOpportunityContext,transferVisitOpportunity} from "./visit-opportunity";
-import {createOpportunityTask} from './opportunity-task';
+import {createOpportunityTask,syncOpportunityTask} from './opportunity-task';
 import {opportunityStageSinceSql,proposalDisplayStatusSql,proposalStageSinceSql} from './stage-sql';
 import {stageLimitSettings} from './stage-limit-store';
 import {stageLimit} from './stage-limits';
@@ -24,7 +25,7 @@ export async function catalogs(){
  db.query('SELECT * FROM crm_opportunity_types ORDER BY id'),
  db.query(`SELECT p.*,COALESCE((SELECT jsonb_agg(m8_order_type_id::text ORDER BY m8_order_type_id) FROM crm_proposal_order_types m WHERE m.proposal_type_id=p.id),'[]') AS order_types FROM crm_proposal_types p ORDER BY id`),
  db.query('SELECT id::text,name,active FROM m8_order_type_catalog ORDER BY id')]);
- return {opportunityTypes:o.rows,proposalTypes:p.rows,orderTypes:m.rows};
+ return {opportunityTypes:o.rows,proposalTypes:p.rows,orderTypes:m.rows,commissionRules:(await db.query('SELECT id::text,supplier_id::text,name,active FROM crm_representation_commission_rules ORDER BY supplier_id,id')).rows,users:(await db.query('SELECT email,display_name FROM web_user_access WHERE enabled ORDER BY display_name')).rows};
 }
 // Keep the value live as proposals are added or edited; retain the manual estimate only without proposals.
 const opportunityValueSql=`COALESCE((SELECT round(avg(p.total_cents))/100.0 FROM crm_proposals p WHERE p.opportunity_id=o.id),nullif(o.commercial->>'amount','')::numeric)`;
@@ -51,16 +52,16 @@ export async function crmOverview(){
 export async function listCrm(kind:string,q='',page=1,status='',mineActor=''){
  if(!['opportunities','proposals','orders'].includes(kind)||!Number.isSafeInteger(page)||page<1||page>100000)throw new CrmError('Consulta inválida.');
  const search='%'+text(q,150,false,'Pesquisa').replace(/[\\%_]/g,'\\$&')+'%';
- const source=kind==='opportunities'?`SELECT o.*,${opportunityStageSinceSql} stage_since,${opportunityValueSql} effective_amount,customer.payload->>'municipioNome' customer_city,customer.payload->>'ufSigla' customer_state,COALESCE(u.display_name,o.created_by) owner_name,t.name type_name,(SELECT count(*)::int FROM crm_proposals WHERE opportunity_id=o.id) proposal_count,(SELECT count(*)::int FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id WHERE p.opportunity_id=o.id AND l.order_id IS NOT NULL) order_count FROM crm_opportunities o JOIN crm_opportunity_types t ON t.id=o.type_id LEFT JOIN web_user_access u ON u.email=o.created_by LEFT JOIN LATERAL (SELECT d.payload FROM m8_customer_directory d WHERE d.person_id=o.customer_id AND d.company_id=o.company_id LIMIT 1) customer ON true`
+ const source=kind==='opportunities'?`SELECT o.*,${opportunityStageSinceSql} stage_since,${opportunityValueSql} effective_amount,customer.payload->>'municipioNome' customer_city,customer.payload->>'ufSigla' customer_state,COALESCE((SELECT u2.display_name FROM web_tasks t2 JOIN web_user_access u2 ON u2.email=t2.assigned_to WHERE t2.source_key IN ('manual:crm-opportunity:'||o.id,'manual:crm-visit:'||o.id) ORDER BY t2.id LIMIT 1),u.display_name,o.created_by) owner_name,t.name type_name,(SELECT count(*)::int FROM crm_proposals WHERE opportunity_id=o.id) proposal_count,(SELECT count(*)::int FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id WHERE p.opportunity_id=o.id AND l.order_id IS NOT NULL) order_count FROM crm_opportunities o JOIN crm_opportunity_types t ON t.id=o.type_id LEFT JOIN web_user_access u ON u.email=o.created_by LEFT JOIN LATERAL (SELECT d.payload FROM m8_customer_directory d WHERE d.person_id=o.customer_id AND d.company_id=o.company_id LIMIT 1) customer ON true`
  :kind==='proposals'?`SELECT p.id,p.number,p.proposal_code,p.title,${proposalDisplayStatusSql} status,w.revision,p.opportunity_id,p.type_id,p.total_cents,p.version,p.created_at,p.updated_at,${proposalStageSinceSql} stage_since,p.names->>'equipment' equipment_name,o.number opportunity_number,o.status opportunity_status,o.customer_name,o.company_id,o.created_by owner_email,t.name type_name,t.creation_limit_minutes,linked.order_id,linked.company_id order_company_id FROM crm_proposals p JOIN crm_opportunities o ON o.id=p.opportunity_id JOIN crm_proposal_types t ON t.id=p.type_id LEFT JOIN crm_proposal_workflows w ON w.proposal_id=p.id LEFT JOIN LATERAL (SELECT l.order_id,l.company_id FROM crm_order_links l WHERE l.proposal_id=p.id AND l.order_id IS NOT NULL ORDER BY l.created_at,l.id LIMIT 1) linked ON true`
  :`SELECT l.id,l.proposal_id,l.company_id,l.order_id,l.state,l.message,l.actor,l.created_at,l.updated_at,l.state status,p.number proposal_number,p.proposal_code,p.opportunity_id,o.number opportunity_number,o.customer_name,p.title FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id JOIN crm_opportunities o ON o.id=p.opportunity_id WHERE l.order_id IS NOT NULL`;
  const assignedProposal=`(lower(mp.created_by)=lower($3) OR lower(mo.created_by)=lower($3)
  OR EXISTS(SELECT 1 FROM crm_proposal_workflows mw WHERE mw.proposal_id=mp.id AND lower(mw.reviewer)=lower($3))
  OR lower(mp.document->'commercial'->>'sellerEmail')=lower($3)
  OR EXISTS(SELECT 1 FROM web_user_access mu WHERE lower(mu.email)=lower($3) AND mu.m8_employee_id IS NOT NULL AND mu.m8_employee_id::text=mp.document->>'seller'))`;
- const mineFilter=kind==='opportunities'?`(lower(records.created_by)=lower($3) OR EXISTS(SELECT 1 FROM crm_proposals mp JOIN crm_opportunities mo ON mo.id=mp.opportunity_id WHERE mp.opportunity_id=records.id AND ${assignedProposal}))`
+ const mineFilter=kind==='opportunities'?`(lower(records.created_by)=lower($3) OR EXISTS(SELECT 1 FROM web_tasks ot WHERE ot.source_key IN ('manual:crm-opportunity:'||records.id,'manual:crm-visit:'||records.id) AND lower(ot.assigned_to)=lower($3)) OR EXISTS(SELECT 1 FROM crm_proposals mp JOIN crm_opportunities mo ON mo.id=mp.opportunity_id WHERE mp.opportunity_id=records.id AND ${assignedProposal}))`
  :kind==='proposals'?`EXISTS(SELECT 1 FROM crm_proposals mp JOIN crm_opportunities mo ON mo.id=mp.opportunity_id WHERE mp.id=records.id AND ${assignedProposal})`:'true';
- const from=`WITH records AS (${source}) SELECT * FROM records WHERE concat_ws(' ',${kind==='orders'?'order_id,proposal_number,proposal_code':kind==='proposals'?'number,proposal_code':'number'},title,customer_name) ILIKE $1 ESCAPE '\\' AND ($2='' OR status=$2) AND ($3='' OR ${mineFilter})`;
+ const from=`WITH records AS (${source}) SELECT * FROM records WHERE concat_ws(' ',${kind==='orders'?'order_id,proposal_number,proposal_code':kind==='proposals'?'number,proposal_code':'number'},title,customer_name) ILIKE $1 ESCAPE '\\' AND ($2='' OR status=$2 OR ($2='order' AND status='won')) AND ($3='' OR ${mineFilter})`;
  const args=[search,status,mineActor];
  const db=database();const [rows,count]=await Promise.all([db.query(from+' ORDER BY created_at DESC,id DESC LIMIT 30 OFFSET $4',[...args,(page-1)*30]),db.query(`SELECT count(*)::int total FROM (${from}) r`,args)]);
  const limits=kind==='orders'?{}:(await stageLimitSettings()).limits;
@@ -99,7 +100,7 @@ export async function saveOpportunity(raw:any,actor:string){
   raw.commercial={...raw.commercial,origin:'visit',stage:'proposal'};
  }
 
- const t=(await c.query('SELECT id FROM crm_opportunity_types WHERE id=$1 AND active',[type])).rows[0];
+ const t=(await c.query('SELECT id,code FROM crm_opportunity_types WHERE id=$1 AND active',[type])).rows[0];
  const user=lead?(await c.query('SELECT enabled,role FROM web_user_access WHERE email=$1',[actor])).rows[0]:null;
  const client=lead?(await c.query('SELECT name FROM web_sales_leads WHERE id=$1',[lead])).rows[0]:(await c.query('SELECT name FROM m8_customer_directory WHERE person_id=$1 ORDER BY company_id LIMIT 1',[customer])).rows[0];
  if(!t||!client||(lead&&!user?.enabled))throw new CrmError('Selecione um tipo ativo e um cliente ou lead disponível.');
@@ -126,12 +127,19 @@ export async function saveOpportunity(raw:any,actor:string){
  const profile=customerProfile(details.customerProfile??(accountChanged?{}:old?.commercial?.customerProfile)??{});
  const loss=(raw.status??old?.status)==='lost'?lossDetails(details.loss??old?.commercial?.loss):old?.commercial?.loss;
  if(old?.status==='lost'&&old.commercial?.loss?.taskId&&loss&&(loss.reason!==old.commercial.loss.reason||loss.actionPlan!==old.commercial.loss.actionPlan))throw new CrmError('Registre a correção do plano na tarefa de aprovação vinculada.');
- const commercial={stage,probability,amount,closeDate,contact,origin,customerProfile:profile,...(loss?{loss:{...old?.commercial?.loss,...loss}}:{})};
+ const sellerEmail=text(details.sellerEmail||old?.commercial?.sellerEmail||sourceVisit?.visit.seller||old?.created_by||actor,200,true,'Vendedor responsável').toLowerCase();
+ const alertDays=details.alertDays==null||details.alertDays===''?null:Number(details.alertDays);
+ if(alertDays!==null&&!closeDate)throw new CrmError('Informe a data prevista de fechamento para programar o alerta.');
+ if(alertDays!==null&&(!Number.isInteger(alertDays)||alertDays<0||alertDays>365))throw new CrmError('Dias de alerta: informe um número inteiro entre 0 e 365.');
+ if(!(await c.query('SELECT 1 FROM web_user_access WHERE email=$1 AND enabled',[sellerEmail])).rows.length)throw new CrmError('Selecione um vendedor ativo.');
+ const representation=representationDetails(details.representation??old?.commercial?.representation,t.code);
+ const commercial={stage,probability,amount,closeDate,contact,origin,sellerEmail,alertDays,representation,customerProfile:profile,...(loss?{loss:{...old?.commercial?.loss,...loss}}:{})};
  const originLead=lead || old?.lead_id || (accountChanged&&old?.customer_id?null:old?.origin_lead_id) || null;
  const args=[id,type,title,customer,client.name,company,raw.status??'open',text(raw.notes??'',10000,false,'Observações da oportunidade'),actor,JSON.stringify(commercial),lead,originLead];
  const row=(await c.query(old?`UPDATE crm_opportunities SET type_id=$2,title=$3,customer_id=$4,customer_name=$5,company_id=$6,status=$7,notes=$8,updated_by=$9,updated_at=now(),version=version+1,commercial=$10::jsonb,lead_id=$11,origin_lead_id=$12 WHERE id=$1 RETURNING *`:`INSERT INTO crm_opportunities(id,type_id,title,customer_id,customer_name,company_id,status,notes,created_by,updated_by,commercial,lead_id,origin_lead_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10::jsonb,$11,$12) RETURNING *`,args)).rows[0];
  if(sourceVisit)await transferVisitOpportunity(c,sourceVisit.visit,row,actor,sourceVisit.customer);
  else if(!old&&row.status==='open')await createOpportunityTask(c,row,actor);
+ if(old||sourceVisit)await syncOpportunityTask(c,row,actor);
  if(row.status==='lost'&&(old?.status!=='lost'||!old?.commercial?.loss?.taskId)){
   row.commercial.loss=await createOpportunityLossTask(c,row,actor,loss!);
   await c.query('UPDATE crm_opportunities SET commercial=$2::jsonb WHERE id=$1',[id,JSON.stringify(row.commercial)]);

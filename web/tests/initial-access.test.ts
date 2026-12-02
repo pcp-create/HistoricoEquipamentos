@@ -36,3 +36,14 @@ test('only enabled managers and admins see visits management, without granting a
     }
   }
 });
+
+test('missing or expired sessions differ from authenticated users without module access', async () => {
+ const {resolveInitialSession}=await import('../lib/initial-access');
+ const absent=await resolveInitialSession(undefined);
+ const expired=await resolveInitialSession('expired',async()=>new Response('',{status:401}));
+ const denied=await resolveInitialSession('valid',async()=>Response.json(user),async()=>({enabled:false,role:'user'}));
+ assert.equal(absent.cacheUser,'');
+ assert.equal(expired.cacheUser,'');
+ assert.equal(denied.cacheUser,user.id);
+ assert.deepEqual(denied.modules,[]);
+});
