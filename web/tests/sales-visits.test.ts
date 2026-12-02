@@ -449,6 +449,11 @@ test("seller scope, lead isolation, completion, historical dates and idempotent 
     assert.equal(creationNotices.length,2);
     assert.deepEqual(new Set(creationNotices.map(n=>n.number)),new Set(['49999999999','49888888888']));
     assert.ok(creationNotices.every(n=>n.text.includes('TAR-'+automatic.id)));
+    for(const notice of creationNotices){
+      assert.ok(notice.text.includes('Visita agendada para: '+new Date(delegated.scheduled_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' (Brasília)'));
+      assert.ok(notice.text.includes('Quem receberá a visita: '+delegated.contact));
+      assert.ok(notice.text.includes('Contato: '+delegated.phone));
+    }
     await syncTasks(async()=>[],{client:{query} as any});
     assert.equal((await db.query<any>("SELECT status FROM web_tasks WHERE id=$1",[automatic.id])).rows[0].status,'not_started');
     await saveVisit({action:'complete',id:delegated.id,version:1,completed_at:'2026-01-10T12:00:00Z',outcome:'Visita concluída pelo vendedor'},'b@test.com');

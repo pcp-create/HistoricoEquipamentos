@@ -44,7 +44,7 @@ export async function claimNotifications(origin: string, reminderOnly = false, l
         "UPDATE web_task_notifications SET lease_token=$2,leased_until=now()+interval '30 minutes',attempts=attempts+1 WHERE id=$1",
         [n.id, token],
       );
-      const visitDetails = n.kind === "reminder" ? await visitReminderDetails(c, n) : null;
+      const visitDetails = (n.kind === "reminder" || n.kind === "assignment") ? await visitReminderDetails(c, n) : null;
       const visitTime=visitDetails?.scheduled_at;
       result.push({
         id: String(n.id),
@@ -58,7 +58,7 @@ export async function claimNotifications(origin: string, reminderOnly = false, l
           ? `⏰ *Lembrete de tarefa*\n*TAR-${n.task_id} · ${n.title}*\nEtapa: ${n.stage_name || "Não definida"}\nResponsável: ${n.assignee_name || "Não atribuído"}\n${visitTime ? "Visita agendada para" : "Alerta agendado para"}: ${new Date(visitTime || n.reminder_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})} (Brasília)${visitReminderContact(visitDetails)}\n${origin}/tarefas?task=${n.task_id}`
           : n.kind === "completed"
           ? `✅ *Tarefa concluída*\n*TAR-${n.task_id} · ${n.title}*\nOrigem: ${n.origin}\nEquipamento: ${n.equipment_name || "Não informado"}\nCliente: ${n.customer || "Não informado"}\nConclusão: ${n.completed_at ? new Date(n.completed_at).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"}) : "Registrada"}\nConfira: ${origin}/tarefas?task=${n.task_id}`
-          : `${n.assigned_to === n.recipient ? "📋 *Nova tarefa atribuída a você*" : n.source_key?.startsWith('time-request:') ? "📋 *Solicitação de apontamento para acompanhar*" : "📋 *Responsável da tarefa atualizado*"}\n*TAR-${n.task_id} · ${n.title}*\nEtapa: ${n.stage_name || "Não definida"}\nResponsável: ${n.assignee_name || "Não atribuído"}\nOrigem: ${n.origin}\nEquipamento: ${n.equipment_name}\nCliente: ${n.customer || "Não informado"}${n.assignment_reason ? `\nJustificativa: ${n.assignment_reason}` : ""}\nAbra para acompanhar: ${origin}/tarefas?task=${n.task_id}`,
+          : `${n.assigned_to === n.recipient ? "📋 *Nova tarefa atribuída a você*" : n.source_key?.startsWith('time-request:') ? "📋 *Solicitação de apontamento para acompanhar*" : "📋 *Responsável da tarefa atualizado*"}\n*TAR-${n.task_id} · ${n.title}*\nEtapa: ${n.stage_name || "Não definida"}\nResponsável: ${n.assignee_name || "Não atribuído"}\nOrigem: ${n.origin}\nEquipamento: ${n.equipment_name}\nCliente: ${n.customer || "Não informado"}${visitTime ? `\nVisita agendada para: ${new Date(visitTime).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"})} (Brasília)` : ""}${visitReminderContact(visitDetails)}${n.assignment_reason ? `\nJustificativa: ${n.assignment_reason}` : ""}\nAbra para acompanhar: ${origin}/tarefas?task=${n.task_id}`,
       });
     }
     await c.query("COMMIT");
