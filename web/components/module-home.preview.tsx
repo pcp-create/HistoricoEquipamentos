@@ -7,7 +7,6 @@ import Link from "next/link";
 import {equipmentSections} from "@/lib/equipment-sections";
 import {
   CalendarDays,
-  ArrowUpRight,
   ArrowLeft,
   Users,
   Wrench,
@@ -17,6 +16,7 @@ import {
   Settings,
 } from "lucide-react";
 import SiteHeader from "./site-header";
+import SubmoduleCard from "./submodule-card";
 
 const modules = [
   {
@@ -116,15 +116,7 @@ export default function ModuleHome({ moduleId }: { moduleId?: string }) {
             aria-label={"Menus de " + selected.title}
           >
             {(MODULE_SECTIONS[selected.id]?[...MODULE_SECTIONS[selected.id].map(section=>[section.name,section.paths[0]]),...(selected.id==='assistencia-tecnica'?[["Portal técnico","/tecnico"],["Apontamentos e produtividade","/programacao/produtividade"]]:[])]:selected.links).filter(([,href])=>!allowed||(href==='/visitas'?allowed.includes('visitas'):canOpenPath(allowed,href))).filter(([, href]) => href !== "/visitas/gestao" || visitManager).map(([label, href]) => (
-              <Link
-                prefetch={false}
-                className="module-menu-item"
-                key={label}
-                href={href + (href.includes("?") ? "&" : "?") + "module=" + selected.id}
-              >
-                {label}
-                <ArrowUpRight size={18} aria-hidden="true" />
-              </Link>
+              <SubmoduleCard key={href} label={label} href={href} moduleId={selected.id} />
             ))}
           </nav>
         ) : (
