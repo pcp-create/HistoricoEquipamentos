@@ -115,7 +115,10 @@ export async function saveOpportunity(raw:any,actor:string){
  if(old&&old.version!==version(raw.version))throw new CrmError('A oportunidade foi alterada. Reabra antes de salvar.');
  const accountChanged=!!old&&(String(old.customer_id??'')!==String(customer??'')||String(old.lead_id??'')!==String(lead??''));
  const proposals=old?(await c.query('SELECT id FROM crm_proposals WHERE opportunity_id=$1 FOR UPDATE',[id])).rows:[];
- if(old&&proposals.length&&(Number(old.type_id)!==type||old.company_id!==company))throw new CrmError('Tipo e empresa não podem ser trocados após incluir propostas.');
+ const companyChanged=!!old&&Number(old.company_id)!==company;
+ if(old&&proposals.length&&Number(old.type_id)!==type)throw new CrmError('Tipo não pode ser trocado após incluir propostas.');
+ if(companyChanged&&(await c.query("SELECT 1 FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id WHERE p.opportunity_id=$1 AND (l.order_id IS NOT NULL OR l.state NOT IN ('complete','validation_failed')) LIMIT 1",[id])).rows.length)throw new CrmError('A empresa não pode ser alterada após a geração ou durante o envio da OS.');
+ if(companyChanged&&(await c.query("SELECT 1 FROM crm_proposal_email_attempts a JOIN crm_proposals p ON p.id=a.proposal_id WHERE p.opportunity_id=$1 AND a.state IN ('sending','uncertain') LIMIT 1",[id])).rows.length)throw new CrmError('Aguarde a conclusão ou conferência do envio de proposta antes de alterar a empresa.');
  if(accountChanged&&(await c.query("SELECT 1 FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id WHERE p.opportunity_id=$1 AND (l.order_id IS NOT NULL OR l.state NOT IN ('complete','validation_failed')) LIMIT 1",[id])).rows.length)throw new CrmError('O cliente não pode ser alterado após a geração ou durante o envio do pedido.');
  if(accountChanged&&(await c.query("SELECT 1 FROM crm_proposal_email_attempts a JOIN crm_proposals p ON p.id=a.proposal_id WHERE p.opportunity_id=$1 AND a.state IN ('sending','uncertain') LIMIT 1",[id])).rows.length)throw new CrmError('Aguarde a conclusão ou conferência do envio de proposta antes de alterar o cliente.');
  const details=raw.commercial??old?.commercial??{};
@@ -149,8 +152,8 @@ export async function saveOpportunity(raw:any,actor:string){
   row.commercial.loss=await createOpportunityLossTask(c,row,actor,loss!);
   await c.query('UPDATE crm_opportunities SET commercial=$2::jsonb WHERE id=$1',[id,JSON.stringify(row.commercial)]);
  }
- if(accountChanged&&proposals.length){
-  await c.query(`UPDATE crm_proposals SET document=jsonb_set(jsonb_set(document,'{customer}',to_jsonb($2::text),true),'{items}',COALESCE((SELECT jsonb_agg(item-'taxes' ORDER BY ord) FROM jsonb_array_elements(COALESCE(document->'items','[]'::jsonb)) WITH ORDINALITY AS entry(item,ord)),'[]'::jsonb),true),names=jsonb_set(names,'{customer}',to_jsonb($3::text),true),version=version+1,updated_at=now(),updated_by=$4 WHERE opportunity_id=$1`,[id,customer == null ? '' : String(customer),client.name,actor]);
+ if((accountChanged||companyChanged)&&proposals.length){
+  await c.query(`UPDATE crm_proposals SET document=jsonb_set(jsonb_set(jsonb_set(document,'{company}',to_jsonb($5::text),true),'{customer}',to_jsonb($2::text),true),'{items}',COALESCE((SELECT jsonb_agg(item-'taxes' ORDER BY ord) FROM jsonb_array_elements(COALESCE(document->'items','[]'::jsonb)) WITH ORDINALITY AS entry(item,ord)),'[]'::jsonb),true),names=jsonb_set(names,'{customer}',to_jsonb($3::text),true),version=version+1,updated_at=now(),updated_by=$4 WHERE opportunity_id=$1`,[id,customer == null ? '' : String(customer),client.name,actor,String(company)]);
   await c.query("UPDATE crm_proposal_workflows w SET state='creating',revision=CASE WHEN w.state='sent' THEN w.revision+1 ELSE w.revision END,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() FROM crm_proposals p WHERE p.opportunity_id=$1 AND p.id=w.proposal_id AND w.state IN ('sent','reviewed')",[id]);
   await c.query("UPDATE web_tasks t SET customer=$2,updated_at=now(),version=t.version+1 FROM crm_proposal_workflows w JOIN crm_proposals p ON p.id=w.proposal_id WHERE p.opportunity_id=$1 AND w.state='in_review' AND t.id=w.review_task_id",[id,client.name]);
  }

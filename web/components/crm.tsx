@@ -1018,7 +1018,7 @@ function OpportunityDialog({
             <label>
               Empresa *
               <select
-                disabled={!!data.proposals?.length}
+                disabled={!!data.customer_locked || Number(data.order_count) > 0}
                 value={form.company}
                 onChange={(e) => change("company", e.target.value)}
               >
@@ -1028,6 +1028,7 @@ function OpportunityDialog({
                   </option>
                 ))}
               </select>
+              {(!!data.customer_locked || Number(data.order_count) > 0) && <small>A empresa não pode ser alterada após a geração ou durante o envio da OS.</small>}
             </label>
             <div className="crm-account-kind"><span>Cadastro *</span><div className="crm-account-kind-switch" role="group" aria-label="Tipo de cadastro">{([['customer','Cliente'],['lead','Lead']] as const).map(([kind,label])=><button key={kind} type="button" aria-pressed={accountKind===kind} disabled={!!data.customer_locked || won} onClick={()=>{if(accountKind===kind)return;setAccountKind(kind);setForm(f=>({...f,customerId:'',customerName:'',leadId:''}));}}>{label}</button>)}</div></div>
             <label className="crm-wide">
