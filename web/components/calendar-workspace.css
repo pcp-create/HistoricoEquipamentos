@@ -191,10 +191,9 @@
 }
 .cw-filters {
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) minmax(130px, 0.7fr) minmax(
-      200px,
-      2fr
-    ) 160px;
+  grid-template-columns:
+    minmax(140px, 1fr) minmax(130px, 0.7fr) minmax(200px, 2fr)
+    160px;
   gap: 12px;
 }
 .cw-filters label {
@@ -815,4 +814,50 @@
 
 .cw-time-event {
   align-content: start;
+}
+/* All three weekly grids reserve the same native scrollbar width. */
+.cw-week-head {
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
+}
+.cw-all-day {
+  scrollbar-gutter: stable;
+}
+.cw-os-period {
+  display: flex;
+  width: 100%;
+  padding: 14px 20px;
+  border-bottom: 1px solid #e6edf4;
+  gap: 12px;
+}
+.cw-os-period strong {
+  flex: 1;
+  text-transform: capitalize;
+}
+.calendar-workspace .cw-os-period > button {
+  flex-shrink: 0;
+}
+.cw-filters {
+  grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) minmax(
+      200px,
+      2fr
+    );
+}
+@media (max-width: 700px) {
+  .cw-os-period {
+    padding: 12px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .cw-os-period strong {
+    flex-basis: 0;
+    font-size: 14px;
+    order: 0;
+  }
+  .cw-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.cw-time-event .cw-inline-time {
+  display: inline;
 }

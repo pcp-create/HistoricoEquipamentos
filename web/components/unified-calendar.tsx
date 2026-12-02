@@ -39,6 +39,7 @@ const operationStatuses: Record<string, string> = {
 };
 export default function UnifiedCalendar({
   general = false,
+  workspace = false,
   initialSource = "all",
   renderEvent,
   onOpen,
@@ -49,6 +50,7 @@ export default function UnifiedCalendar({
   taskEvents,
 }: {
   general?: boolean;
+  workspace?: boolean;
   initialSource?: CalendarSource | "all";
   renderEvent?: (event: CalendarEvent) => ReactNode;
   onOpen?: (event: CalendarEvent) => void;
@@ -79,7 +81,7 @@ export default function UnifiedCalendar({
     if (initialDay) setDay(/^\d{4}-\d{2}-\d{2}$/.test(initialDay) ? initialDay : calendarDay(initialDay));
   }, [initialDay]);
   useEffect(() => onDayChange?.(day), [day, onDayChange]);
-  const range = general && view === "month" ? monthGridRange(day) : calendarRange(day, view);
+  const range = (general || workspace) && view === "month" ? monthGridRange(day) : calendarRange(day, view);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -205,10 +207,10 @@ export default function UnifiedCalendar({
       </article>
     );
   }
-  if (general) return <>
+  if (general || workspace) return <>
     {message&&<ActionNotice type="success" onClose={()=>setMessage('')}>{message}</ActionNotice>}
     {appointment&&<CalendarAppointmentForm event={appointment==='new'?undefined:appointment} day={day} email={identity.email} employees={employees} canManage={identity.canManage} onClose={()=>setAppointment(null)} onSaved={()=>{setAppointment(null);setRetry(n=>n+1);setMessage('Compromisso atualizado.');}}/>}
-    <CalendarWorkspace day={day} view={view} source={source} state={state} search={search} employee={employee} employees={employees} events={visible} days={days} loading={loading} failed={failed} updated={updated} canCreate={!!identity.email&&!loading}
+    <CalendarWorkspace allowCreate={general} showEmployees={general} title={general ? undefined : "Calendário de tarefas"} subtitle={general ? undefined : "Acompanhe as tarefas e os compromissos relacionados à sua programação."} onOpen={onOpen} renderEvent={renderEvent} day={day} view={view} source={source} state={state} search={search} employee={employee} employees={employees} events={visible} days={days} loading={loading} failed={failed} updated={updated} canCreate={!!identity.email&&!loading}
       onDay={setDay} onView={setView} onSource={setSource} onState={setState} onSearch={setSearch} onEmployee={setEmployee} onMove={move} onRefresh={()=>setRetry(n=>n+1)} onCreate={date=>{setDay(date);setAppointment('new');}} onEdit={setAppointment}/>
     <ActionNotice onClose={()=>setError('')} actions={<button type="button" onClick={()=>setRetry(n=>n+1)}>Tentar novamente</button>}>{error}</ActionNotice>
   </>;

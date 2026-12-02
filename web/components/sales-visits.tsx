@@ -885,7 +885,7 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
             )}
             {tab === "calendar" && <>
               <button type="button" className="sales-primary" disabled={!online} onClick={() => openForm("schedule")}><Plus size={17}/>Agendar visita</button>
-              <VisitsCalendar visits={visits} onDayChange={setSelectedDay} initialDay={data.visits.find(v=>v.id===(typeof window!=="undefined"?new URLSearchParams(window.location.search).get("visit"):null))?.scheduled_at} renderVisit={renderVisit}/>
+              <VisitsCalendar customerName={visit=>customerMap.get(visit.customer_key)?.name || visit.customer_key} visits={visits} onDayChange={setSelectedDay} initialDay={data.visits.find(v=>v.id===(typeof window!=="undefined"?new URLSearchParams(window.location.search).get("visit"):null))?.scheduled_at} renderVisit={renderVisit}/>
             </>}
             {tab === "map" && (
               <SalesVisitsMap

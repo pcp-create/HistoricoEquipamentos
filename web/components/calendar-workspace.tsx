@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -23,6 +23,7 @@ import {
   type CalendarEvent,
 } from "@/lib/calendar/model";
 import {
+  calendarEventText,
   eventInterval,
   eventTone,
   timedEventLayout,
@@ -31,6 +32,13 @@ import "./calendar-workspace.css";
 
 type View = "month" | "week" | "day";
 type Props = {
+  title?: string;
+  subtitle?: string;
+  scoped?: boolean;
+  allowCreate?: boolean;
+  showEmployees?: boolean;
+  renderEvent?: (event: CalendarEvent) => ReactNode;
+  onOpen?: (event: CalendarEvent) => void;
   day: string;
   view: View;
   source: string;
@@ -51,7 +59,7 @@ type Props = {
   onSearch: (search: string) => void;
   onEmployee: (employee: string) => void;
   onMove: (delta: number) => void;
-  onRefresh: () => void;
+  onRefresh?: () => void;
   onCreate: (day: string) => void;
   onEdit: (event: CalendarEvent) => void;
 };
@@ -105,7 +113,9 @@ function EventDetails({
   event,
   onClose,
   onEdit,
+  renderEvent,
 }: {
+  renderEvent?: (event: CalendarEvent) => ReactNode;
   event: CalendarEvent;
   onClose: () => void;
   onEdit: (event: CalendarEvent) => void;
@@ -195,6 +205,7 @@ function EventDetails({
           </div>
         )}
       </dl>
+      {renderEvent?.(event)}
       <footer>
         {event.appointment ? (
           event.appointment.editable && (
@@ -232,7 +243,7 @@ export default function CalendarWorkspace(p: Props) {
     timeline = useRef<HTMLDivElement>(null);
   const today = calendarDay(),
     active =
-      Number(p.source !== "all") +
+      Number(!p.scoped && p.source !== "all") +
       Number(p.employee !== "me") +
       Number(p.state !== "all") +
       Number(!!p.search.trim());
@@ -255,6 +266,8 @@ export default function CalendarWorkspace(p: Props) {
       : p.view === "day"
         ? dateLabel(p.day)
         : monthTitle;
+  const openEvent = (event: CalendarEvent) =>
+    p.onOpen ? p.onOpen(event) : setDetail(event);
   function chip(event: CalendarEvent, compact = false) {
     const Icon = icons[eventTone(event)];
     return (
@@ -266,15 +279,15 @@ export default function CalendarWorkspace(p: Props) {
           eventTone(event) +
           (compact ? " cw-compact" : "")
         }
-        title={`${timeLabel(event)} · ${event.title}${event.customer ? " · " + event.customer : ""}`}
-        onClick={() => setDetail(event)}
+        title={`${timeLabel(event)} · ${calendarEventText(event)}`}
+        onClick={() => openEvent(event)}
       >
         <Icon size={13} aria-hidden="true" />
         <span>
           {event.time && !event.appointment?.allDay && (
             <b>{timeLabel(event)} </b>
           )}
-          {event.title}
+          {calendarEventText(event)}
         </span>
       </button>
     );
@@ -299,15 +312,17 @@ export default function CalendarWorkspace(p: Props) {
               {events.length === 1 ? "compromisso" : "compromissos"}
             </span>
           </div>
-          <button
-            type="button"
-            disabled={!p.canCreate}
-            onClick={() => p.onCreate(date)}
-            aria-label={"Adicionar à agenda de " + dateLabel(date)}
-          >
-            <Plus size={16} />
-            Adicionar
-          </button>
+          {p.allowCreate !== false && (
+            <button
+              type="button"
+              disabled={!p.canCreate}
+              onClick={() => p.onCreate(date)}
+              aria-label={"Adicionar à agenda de " + dateLabel(date)}
+            >
+              <Plus size={16} />
+              Adicionar
+            </button>
+          )}
         </header>
         {!events.length ? (
           <div className="cw-empty">
@@ -328,6 +343,8 @@ export default function CalendarWorkspace(p: Props) {
         ) : (
           events.map((event) => {
             const Icon = icons[eventTone(event)];
+            const custom = p.renderEvent?.(event);
+            if (custom) return <div key={event.id}>{custom}</div>;
             return (
               <article
                 className={"cw-agenda-event cw-tone-" + eventTone(event)}
@@ -340,7 +357,7 @@ export default function CalendarWorkspace(p: Props) {
                 <button
                   className="cw-event-summary"
                   type="button"
-                  onClick={() => setDetail(event)}
+                  onClick={() => openEvent(event)}
                 >
                   <span className="cw-event-category">
                     <Icon size={14} />
@@ -348,8 +365,7 @@ export default function CalendarWorkspace(p: Props) {
                       ? kinds[event.appointment.kind]
                       : calendarSources[event.source]}
                   </span>
-                  <strong>{event.title}</strong>
-                  {event.customer && <span>{event.customer}</span>}
+                  <strong>{calendarEventText(event)}</strong>
                   {event.employee && (
                     <span className="cw-event-owner">
                       <User size={13} />
@@ -370,65 +386,45 @@ export default function CalendarWorkspace(p: Props) {
   return (
     <section
       className="calendar-workspace"
-      aria-label="Calendário integrado"
+      aria-label={p.title || "Calendário integrado"}
       aria-busy={p.loading}
     >
       <header className="cw-heading">
         <div>
           <span className="cw-eyebrow">AGENDA DA EQUIPE</span>
-          <h1>Calendário Geral</h1>
+          <h1>{p.title || "Calendário Geral"}</h1>
           <p>
-            Visualize e gerencie os compromissos, atividades e programações da
-            equipe.
+            {p.subtitle ||
+              "Visualize e gerencie os compromissos, atividades e programações da equipe."}
           </p>
         </div>
         <div className="cw-heading-actions">
-          <button
-            className="cw-icon-button"
-            type="button"
-            title="Atualizar calendário"
-            aria-label="Atualizar calendário"
-            onClick={p.onRefresh}
-          >
-            <RefreshCw size={18} className={p.loading ? "cw-spinning" : ""} />
-          </button>
-          <button
-            type="button"
-            className="cw-primary"
-            disabled={!p.canCreate}
-            onClick={() => p.onCreate(p.day)}
-          >
-            <Plus size={18} />
-            Novo compromisso
-          </button>
+          {p.onRefresh && (
+            <button
+              className="cw-icon-button"
+              type="button"
+              title="Atualizar calendário"
+              aria-label="Atualizar calendário"
+              onClick={p.onRefresh}
+            >
+              <RefreshCw size={18} className={p.loading ? "cw-spinning" : ""} />
+            </button>
+          )}
+          {p.allowCreate !== false && (
+            <button
+              type="button"
+              className="cw-primary"
+              disabled={!p.canCreate}
+              onClick={() => p.onCreate(p.day)}
+            >
+              <Plus size={18} />
+              Novo compromisso
+            </button>
+          )}
         </div>
       </header>
       <div className="cw-panel">
         <div className="cw-toolbar">
-          <div className="cw-period">
-            <button type="button" onClick={() => p.onDay(today)}>
-              Hoje
-            </button>
-            <div className="cw-period-arrows">
-              <button
-                type="button"
-                className="cw-icon-button"
-                aria-label="Período anterior"
-                onClick={() => p.onMove(-1)}
-              >
-                <ChevronLeft size={18} />
-              </button>
-              <button
-                type="button"
-                className="cw-icon-button"
-                aria-label="Próximo período"
-                onClick={() => p.onMove(1)}
-              >
-                <ChevronRight size={18} />
-              </button>
-            </div>
-            <strong aria-live="polite">{title}</strong>
-          </div>
           <div
             className="cw-views"
             role="group"
@@ -446,41 +442,67 @@ export default function CalendarWorkspace(p: Props) {
             ))}
           </div>
         </div>
+        <div className="cw-period cw-os-period">
+          <button
+            type="button"
+            className="cw-icon-button"
+            aria-label="Período anterior"
+            onClick={() => p.onMove(-1)}
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <strong aria-live="polite">{title}</strong>
+          <button
+            type="button"
+            className="cw-icon-button"
+            aria-label="Próximo período"
+            onClick={() => p.onMove(1)}
+          >
+            <ChevronRight size={18} />
+          </button>
+          <button type="button" onClick={() => p.onDay(today)}>
+            Hoje
+          </button>
+        </div>
         <div className="cw-filter-area">
-          <nav className="cw-sources" aria-label="Origem dos eventos">
-            {[["all", "Todos"], ...Object.entries(calendarSources)].map(
-              ([id, label]) => (
-                <button
-                  type="button"
-                  key={id}
-                  aria-pressed={p.source === id}
-                  onClick={() => p.onSource(id)}
-                >
-                  {id !== "all" && (
-                    <span className={"cw-source-dot cw-tone-" + id} />
-                  )}
-                  {label}
-                </button>
-              ),
-            )}
-          </nav>
+          {!p.scoped && (
+            <nav className="cw-sources" aria-label="Origem dos eventos">
+              {[["all", "Todos"], ...Object.entries(calendarSources)].map(
+                ([id, label]) => (
+                  <button
+                    type="button"
+                    key={id}
+                    aria-pressed={p.source === id}
+                    onClick={() => p.onSource(id)}
+                  >
+                    {id !== "all" && (
+                      <span className={"cw-source-dot cw-tone-" + id} />
+                    )}
+                    {label}
+                  </button>
+                ),
+              )}
+            </nav>
+          )}
           <div className="cw-filters">
-            <label>
-              Funcionário
-              <select
-                aria-label="Funcionário"
-                value={p.employee}
-                onChange={(e) => p.onEmployee(e.target.value)}
-              >
-                <option value="me">Meus eventos</option>
-                <option value="all">Todos os funcionários</option>
-                {p.employees.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {p.showEmployees !== false && (
+              <label>
+                Funcionário
+                <select
+                  aria-label="Funcionário"
+                  value={p.employee}
+                  onChange={(e) => p.onEmployee(e.target.value)}
+                >
+                  <option value="me">Meus eventos</option>
+                  <option value="all">Todos os funcionários</option>
+                  {p.employees.map((person) => (
+                    <option key={person.id} value={person.id}>
+                      {person.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
               Situação
               <select
@@ -504,16 +526,6 @@ export default function CalendarWorkspace(p: Props) {
                   placeholder="Cliente, OS, tarefa ou descrição"
                 />
               </span>
-            </label>
-            <label className="cw-date">
-              Ir para a data
-              <input
-                type="date"
-                value={p.day}
-                onChange={(e) => {
-                  if (e.target.value) p.onDay(e.target.value);
-                }}
-              />
             </label>
           </div>
           {!!active && (
@@ -577,18 +589,20 @@ export default function CalendarWorkspace(p: Props) {
                       >
                         {Number(date.slice(-2))}
                       </button>
-                      <button
-                        className="cw-cell-add"
-                        type="button"
-                        title="Adicionar compromisso"
-                        aria-label={
-                          "Adicionar compromisso em " + dateLabel(date)
-                        }
-                        disabled={!p.canCreate}
-                        onClick={() => p.onCreate(date)}
-                      >
-                        <Plus size={13} />
-                      </button>
+                      {p.allowCreate !== false && (
+                        <button
+                          className="cw-cell-add"
+                          type="button"
+                          title="Adicionar compromisso"
+                          aria-label={
+                            "Adicionar compromisso em " + dateLabel(date)
+                          }
+                          disabled={!p.canCreate}
+                          onClick={() => p.onCreate(date)}
+                        >
+                          <Plus size={13} />
+                        </button>
+                      )}
                     </div>
                     <div className="cw-cell-events">
                       {events.slice(0, 3).map((event) => chip(event, true))}
@@ -681,11 +695,15 @@ export default function CalendarWorkspace(p: Props) {
                             width: `calc(${100 / item.columns}% - 4px)`,
                             left: `calc(${(100 * item.column) / item.columns}% + 2px)`,
                           }}
-                          title={`${timeLabel(item.event)} · ${item.event.title}`}
-                          onClick={() => setDetail(item.event)}
+                          title={`${timeLabel(item.event)} · ${calendarEventText(item.event)}`}
+                          onClick={() => openEvent(item.event)}
                         >
-                          <b>{timeLabel(item.event)}</b>
-                          <span>{item.event.title}</span>
+                          <span>
+                            <b className="cw-inline-time">
+                              {timeLabel(item.event)}{" "}
+                            </b>
+                            {calendarEventText(item.event)}
+                          </span>
                           <small>{item.event.employee}</small>
                         </button>
                       ))}
@@ -726,6 +744,7 @@ export default function CalendarWorkspace(p: Props) {
           event={currentDetail}
           onClose={() => setDetail(null)}
           onEdit={p.onEdit}
+          renderEvent={p.renderEvent}
         />
       )}
     </section>

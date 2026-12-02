@@ -78,3 +78,38 @@ test("overlap groups reuse lanes without hiding simultaneous events", () => {
   const adjacent = timedEventLayout([event("a", "09:00"), event("b", "09:30")]);
   assert.ok(adjacent.every((i) => i.columns === 1));
 });
+
+test("calendar labels identify the customer in the requested source-specific order", async () => {
+  const { calendarEventText } = await import("../lib/calendar/presentation");
+  const base = {
+    id: "task:42",
+    sourceId: "42",
+    day: "2026-12-02",
+    time: "09:00",
+    customer: "Cliente Alfa",
+    description: "Detalhes",
+    status: "pending",
+    state: "pending" as const,
+    href: "/tarefas",
+  };
+  assert.equal(
+    calendarEventText({
+      ...base,
+      source: "tasks",
+      title: "TAR-42 · Retornar orçamento",
+    }),
+    "TAR-42 · Cliente Alfa · Retornar orçamento",
+  );
+  assert.equal(
+    calendarEventText({
+      ...base,
+      source: "operations",
+      title: "OS 15000 · Operação 01",
+    }),
+    "OS 15000 · Operação 01 · Cliente Alfa",
+  );
+  assert.equal(
+    calendarEventText({ ...base, source: "visits", title: "Prospecção" }),
+    "Cliente Alfa · Prospecção",
+  );
+});

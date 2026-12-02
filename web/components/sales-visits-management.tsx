@@ -649,7 +649,7 @@ export default function SalesVisitsManagement() {
               </section>
             )}
             {tab === "calendar" && (
-              <VisitsCalendar visits={filteredVisits} renderVisit={renderVisit}/>
+              <VisitsCalendar sellerName={visit=>sellerMap.get(visit.seller||'')?.name||visit.seller||''} customerName={visit=>customerMap.get(visit.customer_key)?.name || visit.customer_key} visits={filteredVisits} renderVisit={renderVisit}/>
             )}
             {tab === "map" && (
               <>

@@ -124,7 +124,7 @@ test("general workspace month, timeline, filters, details, editing, refresh and 
     await expect(
       page.getByRole("heading", { name: "Calendário Geral", exact: true }),
     ).toBeVisible();
-    await expect(page.getByLabel("Ir para a data")).toHaveValue("2026-11-18");
+    await expect(page.locator(".cw-os-period strong")).toContainText("2026");
     await expect(page.locator(".cw-month-cell")).toHaveCount(35);
     await expect(page.locator(".cw-selected .cw-event-chip")).toHaveCount(3);
     await expect(
@@ -186,6 +186,22 @@ test("general workspace month, timeline, filters, details, editing, refresh and 
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Semana", exact: true }).click();
     await expect(page.locator(".cw-time-event")).toHaveCount(4);
+    const aligned = await page.evaluate(() => {
+      const heads = [
+        ...document.querySelectorAll(".cw-week-head > button"),
+      ].map((e) => e.getBoundingClientRect().x);
+      const all = [...document.querySelectorAll(".cw-all-day > div")].map(
+        (e) => e.getBoundingClientRect().x,
+      );
+      const times = [...document.querySelectorAll(".cw-time-column")].map(
+        (e) => e.getBoundingClientRect().x,
+      );
+      return heads.every(
+        (x, i) => Math.abs(x - all[i]) < 1 && Math.abs(x - times[i]) < 1,
+      );
+    });
+    assert.ok(aligned, "week header, all-day and hourly columns align");
+
     const simultaneous = page
       .locator(".cw-time-event")
       .filter({ hasText: "09:00" });
@@ -225,9 +241,11 @@ test("general workspace month, timeline, filters, details, editing, refresh and 
     await expect(page.getByLabel("Funcionário", { exact: true })).toHaveValue(
       "joao@test",
     );
-    await expect(page.getByLabel("Ir para a data")).toHaveValue("2026-11-25");
+    await expect
+      .poll(() => requests.some((r) => r.includes("start=2026-11-22")))
+      .toBe(true);
     await page.getByRole("button", { name: "Hoje", exact: true }).click();
-    await expect(page.getByLabel("Ir para a data")).toHaveValue("2026-11-18");
+    await expect(page.locator(".cw-os-period strong")).toContainText("2026");
     await page.getByRole("button", { name: "Limpar filtros" }).click();
     await page.getByRole("button", { name: "Mês", exact: true }).click();
     await expect(page.locator(".cw-selected .cw-event-chip")).toHaveCount(3);

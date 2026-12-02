@@ -1839,7 +1839,7 @@ export default function TasksDashboard() {
             ) : (
               <section className="task-card">
                 <p>A agenda mostra seus compromissos. Os filtros acima se aplicam às tarefas.</p>
-                <UnifiedCalendar initialSource="tasks" revision={data} taskEvents={rows.filter((task:any)=>task.due_date).map((task:any)=>({id:'task:'+task.id,source:'tasks' as const,sourceId:String(task.id),day:day(task.due_date),time:'',title:`TAR-${task.id} · ${task.title}`,customer:task.customer||'',description:task.equipment_name||'',status:task.status,state:task.status==='completed'?'completed' as const:'pending' as const,href:'/tarefas?task='+task.id}))} onOpen={event=>{if(event.source==='tasks')open(event.sourceId);else window.location.assign(event.href);}}/>
+                <UnifiedCalendar workspace initialSource="tasks" revision={data} taskEvents={rows.filter((task:any)=>task.due_date).map((task:any)=>({id:'task:'+task.id,source:'tasks' as const,sourceId:String(task.id),day:day(task.due_date),time:'',title:`TAR-${task.id} · ${task.title}`,customer:task.customer||'',description:task.equipment_name||'',status:task.status,state:task.status==='completed'?'completed' as const:'pending' as const,href:'/tarefas?task='+task.id}))} onOpen={event=>{if(event.source==='tasks')open(event.sourceId);else window.location.assign(event.href);}}/>
                 <h3>Sem data definida</h3>
                 {rows
                   .filter((t: any) => !t.due_date)

@@ -71,3 +71,18 @@ export function timedEventLayout(events: CalendarEvent[]) {
   finish();
   return slots;
 }
+
+/** Compact labels keep the source identifier and customer visible in every view. */
+export function calendarEventText(event: CalendarEvent) {
+  if (event.source === "operations")
+    return [event.title, event.customer].filter(Boolean).join(" · ");
+  if (event.source === "visits")
+    return [event.customer, event.title].filter(Boolean).join(" · ");
+  if (event.source === "tasks") {
+    const description = event.title.replace(/^TAR-\d+\s*[·–-]?\s*/, "");
+    return [`TAR-${event.sourceId}`, event.customer, description]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  return event.title;
+}
