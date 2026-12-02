@@ -1,3 +1,4 @@
+import {personName} from '../person-name';
 import "server-only";
 import { database } from "../db";
 import { CrmError } from "./model";
@@ -45,9 +46,10 @@ export async function crmAnalytics(
     stageLimitSettings(),
   ]);
   return aggregateCrmAnalytics(
-    opportunities.rows,
+    opportunities.rows.map(o=>({...o,seller_name:personName(o.seller_name)})),
     proposals.rows.map((p) => ({
       ...p,
+      seller_name: personName(p.seller_name),
       stage_since: new Date(p.stage_since).toISOString(),
     })),
     settings.limits,
