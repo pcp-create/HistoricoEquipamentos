@@ -95,7 +95,9 @@ export default function ModuleHome({ moduleId }: { moduleId?: string }) {
     ...(MODULE_SECTIONS[selected.id]?.map(section => [section.name, section.paths[0]]) || selected.links),
     ...(selected.id === 'assistencia-tecnica' ? [["Portal técnico", "/tecnico"], ["Apontamentos e produtividade", "/programacao/produtividade"]] : []),
     ...(relocatedModuleLinks[selected.id] || []),
-  ].filter(([, href]) => !allowed || (href === '/visitas' ? allowed.includes('visitas') : canOpenPath(allowed, href)))
+  ].sort((a, b) => selected.id === 'crm'
+    ? (a[1] === '/crm' ? 0 : a[1] === '/visitas' ? 1 : 2) - (b[1] === '/crm' ? 0 : b[1] === '/visitas' ? 1 : 2)
+    : 0).filter(([, href]) => !allowed || (href === '/visitas' ? allowed.includes('visitas') : canOpenPath(allowed, href)))
     .filter(([, href]) => href !== '/visitas/gestao' || visitManager) : [];
   return (
     <div className="module-home">
