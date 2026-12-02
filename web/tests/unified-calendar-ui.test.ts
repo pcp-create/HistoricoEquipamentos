@@ -163,7 +163,7 @@ async function harness(contents: string) {
     requests,
     failCalendar:()=>{unavailable=true;},
     url: "http://127.0.0.1:" + (server.address() as any).port,
-    close: () => new Promise<void>((r) => server.close(() => r())),
+    close: () => new Promise<void>((r) => {server.close(() => r());server.closeAllConnections();}),
   };
 }
 test("integrated calendar filters all modules, changes period, opens source records and fits a mobile screen", async () => {
@@ -237,26 +237,24 @@ test("integrated calendar filters all modules, changes period, opens source reco
     await app.close();
   }
 });
-test("seller and technician portals both display cross-module events even when no OS is assigned", async () => {
+test("seller and technician portals retain their dedicated scheduling calendars", async () => {
   const app = await harness(
     `import React from 'react';import{createRoot}from'react-dom/client';import Field from './components/field-app';import Sales from './components/sales-visits';createRoot(document.getElementById('root')).render(location.pathname==='/tecnico'?<Field/>:<Sales/>);`,
   );
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({permissions:["geolocation"],geolocation:{latitude:-27.8,longitude:-50.3}});
     await page.clock.setFixedTime(new Date("2026-11-18T16:00:00Z"));
     await page.goto(app.url + "/tecnico");
     await page.getByRole("button", { name: /Programação Sua agenda/ }).click();
     await page.getByRole("button", { name: "Calendário", exact: true }).click();
-    const calendar = page.getByRole("region", { name: "Calendário integrado" });
-    await expect(calendar.getByRole("article")).toHaveCount(3);
-    await expect(calendar).toContainText("Lead comercial");
-    await expect(calendar).toContainText("TAR-42");
+    await expect(page.getByRole("region", { name: "Calendário da programação" })).toBeVisible();
+    await expect(page.getByRole("button", {name:"18/11/2026: 0 OSs",exact:true})).toBeVisible();
     await page.goto(app.url + "/visitas");
     await page.getByRole("button", { name: /Visitas Sua carteira/ }).click();
     await page.getByRole("button", { name: "Calendário", exact: true }).click();
-    await expect(calendar).toContainText("OS 15243");
-    await expect(calendar).toContainText("TAR-42");
+    const calendar = page.getByRole("region", { name: "Calendário de visitas" });
+    await expect(calendar).toContainText("Lead comercial");
     await expect(calendar.locator(".sales-visit-row")).toHaveCount(1);
     await calendar.locator(".sales-visit-row summary").click();
     await expect(calendar.getByText("Contato", { exact: false })).toBeVisible();

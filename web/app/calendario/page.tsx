@@ -16,11 +16,10 @@ export default async function Page({
   return (
     <>
       <SiteHeader active="calendar" />
-      <main className="general-calendar-page">
-        <h1>Calendário geral</h1>
+      <main className="general-calendar-page calendar-workspace-page">
         <UnifiedCalendar general
           initialSource={
-            source === "operations" || source === "visits" || source === "tasks"
+            source === "operations" || source === "visits" || source === "tasks" || source === "appointments"
               ? source
               : "all"
           }

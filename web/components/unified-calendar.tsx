@@ -1,4 +1,6 @@
 "use client";
+import CalendarWorkspace from "./calendar-workspace";
+import {monthGridRange} from "@/lib/calendar/presentation";
 import ModuleHeaderActions from "./module-header-actions";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -74,10 +76,10 @@ export default function UnifiedCalendar({
     [updated, setUpdated] = useState(""),
     [loadedRange, setLoadedRange] = useState("");
   useEffect(() => {
-    if (initialDay) setDay(calendarDay(initialDay));
+    if (initialDay) setDay(/^\d{4}-\d{2}-\d{2}$/.test(initialDay) ? initialDay : calendarDay(initialDay));
   }, [initialDay]);
   useEffect(() => onDayChange?.(day), [day, onDayChange]);
-  const range = calendarRange(day, view);
+  const range = general && view === "month" ? monthGridRange(day) : calendarRange(day, view);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -203,6 +205,13 @@ export default function UnifiedCalendar({
       </article>
     );
   }
+  if (general) return <>
+    {message&&<ActionNotice type="success" onClose={()=>setMessage('')}>{message}</ActionNotice>}
+    {appointment&&<CalendarAppointmentForm event={appointment==='new'?undefined:appointment} day={day} email={identity.email} employees={employees} canManage={identity.canManage} onClose={()=>setAppointment(null)} onSaved={()=>{setAppointment(null);setRetry(n=>n+1);setMessage('Compromisso atualizado.');}}/>}
+    <CalendarWorkspace day={day} view={view} source={source} state={state} search={search} employee={employee} employees={employees} events={visible} days={days} loading={loading} failed={failed} updated={updated} canCreate={!!identity.email&&!loading}
+      onDay={setDay} onView={setView} onSource={setSource} onState={setState} onSearch={setSearch} onEmployee={setEmployee} onMove={move} onRefresh={()=>setRetry(n=>n+1)} onCreate={date=>{setDay(date);setAppointment('new');}} onEdit={setAppointment}/>
+    <ActionNotice onClose={()=>setError('')} actions={<button type="button" onClick={()=>setRetry(n=>n+1)}>Tentar novamente</button>}>{error}</ActionNotice>
+  </>;
   return (
     <section
       className="unified-calendar"

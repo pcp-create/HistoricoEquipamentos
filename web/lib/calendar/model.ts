@@ -1,8 +1,8 @@
 export const calendarSources = {
-  operations: "Operações de OSs",
+  operations: "Operações de OS",
   visits: "Visitas",
   tasks: "Tarefas",
-  appointments: "Compromissos e ausências",
+  appointments: "Outros e Ausências",
 } as const;
 export type CalendarSource = keyof typeof calendarSources;
 export type CalendarEvent = {
