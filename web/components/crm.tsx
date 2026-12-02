@@ -903,6 +903,7 @@ function OpportunityDialog({
     setBusy(true);
     setError("");
     try {
+      if(!form.commercial.sellerEmail?.trim())throw Error('Selecione o vendedor responsável.');
       if(accountKind==='lead'&&!form.leadId)throw Error('Selecione um lead cadastrado.');
       if(form.status==='cancelled'&&!form.commercial.cancellationReason.trim())throw Error('Informe o motivo do cancelamento.');
       const row = await crmApi("", {
@@ -1096,7 +1097,7 @@ function OpportunityDialog({
                 ))}
               </select>
             </label>
-            <label>Vendedor responsável<select value={form.commercial.sellerEmail} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,sellerEmail:e.target.value}}))}><option value="">Selecione o vendedor</option>{catalog.users?.map((u:any)=><option key={u.email} value={u.email}>{u.display_name||u.email}</option>)}</select></label>
+            <label>Vendedor responsável *<select required value={form.commercial.sellerEmail} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,sellerEmail:e.target.value}}))}><option value="">Selecione o vendedor</option>{catalog.users?.map((u:any)=><option key={u.email} value={u.email}>{u.display_name||u.email}</option>)}</select></label>
             <label>Dias de alerta antes do fechamento<input type="number" min="0" max="365" step="1" value={form.commercial.alertDays??''} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,alertDays:e.target.value}}))}/><small>Alerta ao vendedor às 9h de Brasília. Em branco: sem alerta antecipado.</small></label>
             <label>
               Data prevista de fechamento
