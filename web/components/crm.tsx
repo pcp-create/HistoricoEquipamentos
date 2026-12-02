@@ -480,7 +480,6 @@ export default function Crm() {
                               "Cliente / conta",
                               "Equipamento",
                               "Vendedor",
-                              "Orçamentista",
                               "Criado por",
                               "Oportunidade",
                               "Tipo de proposta",
@@ -605,7 +604,6 @@ export default function Crm() {
                             <td>{row.customer_name}</td>
                             <td>{row.equipment_name || "Não informado"}</td>
                             <td>{row.seller_name || "Não informado"}</td>
-                            <td>{row.estimator_name || "Não informado"}</td>
                             <td>{row.creator_name || "Não informado"}</td>
                             <td>
                               <button
@@ -839,7 +837,7 @@ function CrmKanban({kind, rows, open}: {kind: string; rows: any[]; open: (id: st
             <strong>{proposals ? crmMoney(row.total_cents) : (row.effective_amount != null || row.commercial?.amount) ? crmMoney(Math.round(Number(row.effective_amount ?? row.commercial.amount) * 100)) : "Valor não informado"}</strong>
             <small>{row.type_name}</small>
             <small>Vendedor: {row.seller_name || "Não informado"}</small>
-            {proposals && <><small>Orçamentista: {row.estimator_name || "Não informado"}</small><small>Criado por: {row.creator_name || "Não informado"}</small></>}
+            {proposals && <small>Criado por: {row.creator_name || "Não informado"}</small>}
             {!proposals && <small>{row.owner_name || row.created_by} · Previsão: {day(row.commercial?.closeDate)}</small>}
             {proposals && <small>Oportunidade OP-{row.opportunity_number}</small>}
             {proposals && row.order_id && <span className="crm-kanban-secondary-link"><OrderDetailLink id={String(row.order_id)} company={row.order_company_id}>OS-{row.order_id}</OrderDetailLink></span>}
