@@ -3,13 +3,13 @@ export type ModuleSection={id:string;name:string;paths:string[]};
 const section=(parent:string,id:string,name:string,...paths:string[]):ModuleSection=>({id:parent+':'+id,name,paths});
 export const MODULE_SECTIONS:Record<string,ModuleSection[]>={
  crm:[
+  section('crm','oportunidades','CRM','/crm','/api/crm'),
   section('crm','projecao','Projeção de Vendas','/comercial/projecao','/api/sales-projection'),
   section('crm','evolucao','Gráfico de Evolução','/comercial/evolucao','/api/billing-evolution'),
   section('crm','contratos','Contratos','/comercial/contratos'),
   section('crm','vendas','Vendas','/comercial/vendas','/comercial/resumo','/comercial/parciais','/comercial/acompanhamento','/api/commercial'),
   section('crm','orcamentos','Histórico Orçamentos M8','/orcamentos','/api/m8-quotes'),
   section('crm','propostas','Rascunhos de propostas','/orcamentos/novo','/api/quotes'),
-  section('crm','oportunidades','CRM','/crm','/api/crm'),
   section('crm','catalogo','Catálogo do fabricante','/fabricante','/api/manufacturer'),
  ],
  'assistencia-tecnica':[
