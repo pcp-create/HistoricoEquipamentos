@@ -38,6 +38,7 @@ export function modulesForPath(path:string):string[]{
   };
   if(/^\/api\/products\/[^/]+\/[^/]+\/images(?:\/|$)/.test(path))return [...shared.products,'equipamentos'];
   if(/^\/api\/visits\/photos\/[^/]+\/?$/.test(path))return ['visitas','gestao-visitas','tarefas'];
+  if(path==='/api/visits/location-search')return ['crm','visitas','gestao-visitas'];
   if(shared[api])return shared[api];
   // These read APIs supply shared selectors and images; their own write/admin checks remain in effect.
   if(api==='users')return [];

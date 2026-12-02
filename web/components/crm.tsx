@@ -52,7 +52,7 @@ const crmTabs = [
   ["proposals", "Propostas"],
   ["orders", "Pedidos (OSs)"],
 ];
-const LeadVisitForm = dynamic(() => import("./sales-visits"), { ssr: false });
+const LeadDialog = dynamic(() => import("./crm-lead-dialog"), { ssr: false });
 const stages: Record<string, string> = {
   prospecting: "Prospecção",
   qualification: "Qualificação",
@@ -746,7 +746,7 @@ export default function Crm() {
           </>}
         </section>
       </main>
-      {creatingLead && <LeadVisitForm scheduleOnly initialLead onClose={() => setCreatingLead(false)} onScheduled={() => {
+      {creatingLead && <LeadDialog users={catalog?.users} onClose={() => setCreatingLead(false)} onCreated={() => {
         setCreatingLead(false);
         setQ("");
         setSearch("");
@@ -874,10 +874,12 @@ function OpportunityDialog({
         amount: initial.commercial?.amount !== undefined && initial.commercial.amount !== "" ? Number(initial.commercial.amount).toFixed(2) : "",
         representation:{mode:"direct",supplierId:"",saleValue:"",discountValue:"0",deliveryDate:"",...initial.commercial?.representation},
         loss: {reason:"",actionPlan:"",...initial.commercial?.loss},
+        cancellationReason: initial.commercial?.cancellationReason || "",
         customerProfile: {partsType:"",currentBrands:"",partsBrands:"",offeredBrands:"",servicePartner:"",competitors:"",profileNotes:"",...initial.commercial?.customerProfile},
       },
     }),
     [accountKind, setAccountKind] = useState<'customer'|'lead'>(initial.lead_id?'lead':'customer'),
+    [creatingLead,setCreatingLead] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [proposalType, setProposalType] = useState(""),
@@ -887,16 +889,17 @@ function OpportunityDialog({
     ref.current?.showModal();
   }, []);
   const change = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
-  async function save(statusOverride?:string) {
+  async function save() {
     setBusy(true);
     setError("");
     try {
       if(accountKind==='lead'&&!form.leadId)throw Error('Selecione um lead cadastrado.');
+      if(form.status==='cancelled'&&!form.commercial.cancellationReason.trim())throw Error('Informe o motivo do cancelamento.');
       const row = await crmApi("", {
         action: "save-opportunity",
         sourceVisitId: data.id ? undefined : initial.sourceVisitId,
         ...form,
-        status:statusOverride||form.status,
+        status:form.status,
         id: request.current,
         version: data.version,
       });
@@ -1018,6 +1021,7 @@ function OpportunityDialog({
             <div className="crm-account-kind"><span>Cadastro *</span><div className="crm-account-kind-switch" role="group" aria-label="Tipo de cadastro">{([['customer','Cliente'],['lead','Lead']] as const).map(([kind,label])=><button key={kind} type="button" aria-pressed={accountKind===kind} disabled={!!data.customer_locked || won} onClick={()=>{if(accountKind===kind)return;setAccountKind(kind);setForm(f=>({...f,customerId:'',customerName:'',leadId:''}));}}>{label}</button>)}</div></div>
             <label className="crm-wide">
               {accountKind==='lead' ? 'Lead *' : 'Cliente *'}
+              <div style={{display:'flex',gap:8,alignItems:'center'}}><div style={{flex:1,minWidth:0}}>
               <OrderSearchSelect
                 label={accountKind==='lead' ? "Lead da oportunidade" : "Cliente da oportunidade"}
                 disabled={!!data.customer_locked || won}
@@ -1036,6 +1040,7 @@ function OpportunityDialog({
                   }))
                 }
               />
+              </div>{accountKind==='lead'&&<button type="button" className="button" aria-label="Adicionar Lead" title="Adicionar Lead" disabled={busy||!!data.customer_locked||won} onClick={()=>setCreatingLead(true)}><Plus size={20}/></button>}</div>
             </label>
             <label>
               Origem da oportunidade
@@ -1183,6 +1188,12 @@ function OpportunityDialog({
               </div>
             </section>
             {form.status==='lost'&&<fieldset className="crm-wide crm-opportunity-loss"><legend>Perda da oportunidade</legend><label>Justificativa da perda *<textarea required maxLength={4000} rows={3} readOnly={!!data.commercial?.loss?.taskId&&data.status==='lost'} value={form.commercial.loss.reason} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,loss:{...f.commercial.loss,reason:e.target.value}}}))}/></label><label>Plano de ação para evitar novas perdas *<textarea required maxLength={4000} rows={3} readOnly={!!data.commercial?.loss?.taskId&&data.status==='lost'} value={form.commercial.loss.actionPlan} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,loss:{...f.commercial.loss,actionPlan:e.target.value}}}))}/></label>{data.commercial?.loss?.taskId?<a href={'/tarefas?task='+data.commercial.loss.taskId}>Acompanhar aprovação · TAR-{data.commercial.loss.taskId}</a>:<small>Ao salvar, o gestor imediato receberá uma tarefa para aprovar e finalizar o plano de ação.</small>}</fieldset>}
+            {form.status === 'cancelled' && <label className="crm-wide crm-opportunity-cancellation">
+              Motivo do cancelamento *
+              <textarea required maxLength={4000} rows={3} value={form.commercial.cancellationReason}
+                onChange={e => setForm(f => ({...f, commercial: {...f.commercial, cancellationReason: e.target.value}}))}/>
+              <small>Informe o motivo e salve a oportunidade para confirmar o cancelamento.</small>
+            </label>}
             <label className="crm-wide crm-opportunity-notes">
               Observações
               <textarea
@@ -1195,7 +1206,7 @@ function OpportunityDialog({
           </div>
           <div className="crm-opportunity-save"><button className="button primary" type="submit">
             <Save size={16} aria-hidden="true" />{busy ? "Salvando…" : "Salvar oportunidade"}
-          </button>{data.id&&data.status==='open'&&form.status!=='lost'&&<button className="button" type="button" disabled={busy} onClick={()=>{change('status','lost');requestAnimationFrame(()=>ref.current?.querySelector<HTMLTextAreaElement>('.crm-opportunity-loss textarea')?.focus());}}><CircleX size={16} aria-hidden="true" />Marcar como perdida</button>}{data.id&&data.status==='open'&&<button className="button" type="button" disabled={busy||won} onClick={()=>{if(window.confirm('Cancelar esta oportunidade?'))void save('cancelled');}}><CircleX size={16} aria-hidden="true"/>Cancelar oportunidade</button>}</div>
+          </button>{data.id&&data.status==='open'&&form.status!=='lost'&&<button className="button" type="button" disabled={busy} onClick={()=>{change('status','lost');requestAnimationFrame(()=>ref.current?.querySelector<HTMLTextAreaElement>('.crm-opportunity-loss textarea')?.focus());}}><CircleX size={16} aria-hidden="true" />Marcar como perdida</button>}{data.id&&data.status==='open'&&<button className="button" type="button" disabled={busy||won} onClick={()=>{change('status','cancelled');requestAnimationFrame(()=>ref.current?.querySelector<HTMLTextAreaElement>('.crm-opportunity-cancellation textarea')?.focus());}}><CircleX size={16} aria-hidden="true"/>Cancelar oportunidade</button>}</div>
         </fieldset>
       </form>
       {error && (
@@ -1298,6 +1309,7 @@ function OpportunityDialog({
           </details>
         </>
       )}
+      {creatingLead&&<LeadDialog users={catalog.users} initialOwner={form.commercial.sellerEmail} onClose={()=>setCreatingLead(false)} onCreated={lead=>{setForm(f=>({...f,leadId:lead.id,customerId:'',customerName:lead.name,commercial:{...f.commercial,contact:lead.contact||f.commercial.contact}}));setCreatingLead(false);}}/>}
     </dialog>,
     document.body,
   );

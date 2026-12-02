@@ -1,3 +1,4 @@
+import {createLead} from "@/lib/crm/leads";
 import {visitOpportunityContext} from "@/lib/crm/visit-opportunity";
 import {stageLimitSettings,saveStageLimits} from '@/lib/crm/stage-limit-store';
 import {prepareExternalDelivery,confirmExternalDelivery} from '@/lib/crm/proposal-external-delivery';
@@ -30,6 +31,7 @@ export async function GET(req:Request){try{const user=await requireUser();const 
 export async function POST(req:Request){if(!sameOrigin(req))return json({error:'Origem inválida.'},403);try{
  const user=await requireUser(),body=await req.text();if(body.length>1400000)return json({error:'Solicitação muito grande.'},413);let b;try{b=JSON.parse(body);}catch{throw new CrmError('Dados inválidos.');}
  switch(b.action){
+ case 'create-lead':return json(await createLead(b,user.email));
  case 'save-stage-limits':if(!canOpenPath(userModules(await accessRecord(user.email)),'/configuracoes/cadastros/crm'))throw new Forbidden();return json(await saveStageLimits(b,user.email));
  case 'restore-minimum':return json(await restorePendingMinimum(Number(b.restorationId),user.email));
  case 'price-review':return json(await priceReview(b.id,b.orderType));

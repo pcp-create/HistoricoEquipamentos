@@ -1,0 +1,3 @@
+.crm-lead-form input:required:invalid { background: #ffe4e4; border-color: #e35b64; }
+.crm-lead-form { width: 100%; max-width: none; box-shadow: none; }
+.crm-lead-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
