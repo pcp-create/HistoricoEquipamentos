@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {navigationModule} from "@/lib/module-navigation";
 import { readActivityLocation } from "@/lib/activity-location";
 import { apiFetch } from "@/lib/client-api-cache";
 import { useEffect, useState } from "react";
@@ -27,11 +28,11 @@ const screens: Record<string, { label: string; modules: string[] }> = {
   commercialSales: {label:"Vendas",modules:["crm"]},
   billingEvolution: {label:"Gráfico de Evolução",modules:["crm"]},
   salesProjection: {label:"Projeção de Vendas",modules:["crm"]},
-  warehouse: {label:"Entrega de materiais",modules:["almoxarifado"]},
-  workshop: {label:"Painel da oficina",modules:["oficina"]},
+  warehouse: {label:"Entrega de materiais",modules:["suprimentos"]},
+  workshop: {label:"Painel da oficina",modules:["assistencia-tecnica"]},
   lists: {label:"Listas",modules:["configuracoes"]},
   registries: {label:"Cadastros",modules:["configuracoes"]},
-  visitsManagement: { label: "Gestão de Visitas", modules: ["visitas"] },
+  visitsManagement: { label: "Gestão de Visitas", modules: ["crm"] },
   leakage: { label: "Gerar Relatório Caça Vazamento", modules: ["assistencia-tecnica"] },
   vibration: { label: "Gerar Relatório Análise de Vibração", modules: ["assistencia-tecnica"] },
   scheduling: {label:"Programação de OSs",modules:["assistencia-tecnica"]},
@@ -65,7 +66,7 @@ const screens: Record<string, { label: string; modules: string[] }> = {
 export default function SiteHeader({
   active,
   email,
-  moduleId,
+  moduleId: requestedModuleId,
 }: {
   active:
     | "calendar"
@@ -99,8 +100,9 @@ export default function SiteHeader({
   email?: string;
   moduleId?: string;
 }) {
+  const moduleId = requestedModuleId ? navigationModule(requestedModuleId) : undefined;
   const screen = screens[active];
-  const queryModule = useSearchParams().get("module") || "";
+  const queryModule = navigationModule(useSearchParams().get("module") || "");
   const [contextModule, setContextModule] = useState("");
   const currentModule =
     moduleId && moduleNames[moduleId]
@@ -113,7 +115,7 @@ export default function SiteHeader({
   useEffect(() => {
     let stored = "";
     try {
-      stored = sessionStorage.getItem("navigation-module") || "";
+      stored = navigationModule(sessionStorage.getItem("navigation-module") || "");
     } catch {}
     const candidate = moduleId || queryModule || stored;
     const chosen =

@@ -1,5 +1,6 @@
 "use client";
-import {MODULE_SECTIONS,hasModuleAccess} from "@/lib/module-sections";
+import {MODULE_SECTIONS} from "@/lib/module-sections";
+import {relocatedModuleLinks} from "@/lib/module-navigation";
 import {canOpenPath} from "@/lib/user-modules";
 
 import {useSessionAccess} from "./session-access";
@@ -24,7 +25,7 @@ const modules = [
     id: "crm",
     title: "Comercial",
     icon: Users,
-    description: "Faturamento, projeção de vendas e preparação de propostas.",
+    description: "Vendas, propostas e relacionamento com clientes.",
     links: [
       ["Projeção de Vendas", "/comercial/projecao"],
       ["Gráfico de Evolução", "/comercial/evolucao"],
@@ -41,7 +42,7 @@ const modules = [
     id: "assistencia-tecnica",
     title: "Assistência Técnica",
     icon: Wrench,
-    description: "Consulta técnica e planejamento das manutenções.",
+    description: "Atendimentos, manutenções e gestão da oficina.",
     links: [
       ["Ordens de Serviço", "/historico"],
       ["Programação de OSs", "/programacao"],
@@ -59,7 +60,7 @@ const modules = [
     id: "suprimentos",
     title: "Suprimentos",
     icon: PackageSearch,
-    description: "Produtos, custos, estoques e alternativas de peças.",
+    description: "Materiais, estoques e movimentações do almoxarifado.",
     links: [
       ["Análise e consulta de materiais", "/analise-materiais"],
       ["Catálogo do fabricante", "/fabricante"],
@@ -82,17 +83,20 @@ const modules = [
     links: [["Últimas tarefas, minhas tarefas e calendário", "/tarefas"]],
     next: "Notas, anexos e histórico de cada ocorrência.",
   },
-  {id:"visitas",title:"Visitas",icon:Users,description:"Carteira de clientes, agenda e acompanhamento de visitas comerciais.",links:[["Portal Vendas RJ", "/visitas"],["Gestão de Visitas", "/visitas/gestao"]],next:"Planeje visitas e acompanhe o relacionamento com seus clientes."},
   {id:"calendario",title:"Calendário geral",icon:CalendarDays,description:"Operações, visitas e tarefas em uma agenda única.",links:[["Todos os meus eventos","/calendario"],["Operações de OSs","/calendario?source=operations"],["Visitas","/calendario?source=visits"],["Tarefas","/calendario?source=tasks"]],next:"Filtre os compromissos por módulo, situação e período."},
-  {id:"almoxarifado",title:"Almoxarifado",icon:PackageSearch,description:"Separação e entrega de materiais das ordens de serviço.",links:[["Entrega de materiais","/almoxarifado"]],next:"Confira materiais, registre entregas em lote e identifique o técnico que retirou."},
-  {id:"oficina",title:"Gestão de Oficina",icon:Wrench,description:"Entrada, manutenção e saída de máquinas. Controle de consertos externos.",links:[["Painel da oficina","/oficina"]],next:"Acompanhe máquinas, prazos e componentes em reparo."},
   {id:"configuracoes",title:"Configurações",icon:Settings,description:"Cadastros e parâmetros utilizados no sistema.",links:[["Cadastros","/configuracoes/cadastros"],["Listas","/configuracoes/listas"]],next:"Cadastros integrados ao M8 e listas manuais."},
 ];
 
 export default function ModuleHome({ moduleId }: { moduleId?: string }) {
   const {visitManager,modules:allowed} = useSessionAccess();
-  const visibleModules=modules.filter(module=>!allowed||hasModuleAccess(allowed,module.id));
+  const visibleModules=modules.filter(module=>!allowed||canOpenPath(allowed,"/modulos/"+module.id));
   const selected = visibleModules.find((module) => module.id === moduleId);
+  const selectedLinks = selected ? [
+    ...(MODULE_SECTIONS[selected.id]?.map(section => [section.name, section.paths[0]]) || selected.links),
+    ...(selected.id === 'assistencia-tecnica' ? [["Portal técnico", "/tecnico"], ["Apontamentos e produtividade", "/programacao/produtividade"]] : []),
+    ...(relocatedModuleLinks[selected.id] || []),
+  ].filter(([, href]) => !allowed || (href === '/visitas' ? allowed.includes('visitas') : canOpenPath(allowed, href)))
+    .filter(([, href]) => href !== '/visitas/gestao' || visitManager) : [];
   return (
     <div className="module-home">
       <SiteHeader active="home" moduleId={selected?.id} />
@@ -118,7 +122,7 @@ export default function ModuleHome({ moduleId }: { moduleId?: string }) {
             className="module-menu-grid"
             aria-label={"Menus de " + selected.title}
           >
-            {(MODULE_SECTIONS[selected.id]?[...MODULE_SECTIONS[selected.id].map(section=>[section.name,section.paths[0]]),...(selected.id==='assistencia-tecnica'?[["Portal técnico","/tecnico"],["Apontamentos e produtividade","/programacao/produtividade"]]:[])]:selected.links).filter(([,href])=>!allowed||(href==='/visitas'?allowed.includes('visitas'):canOpenPath(allowed,href))).filter(([, href]) => href !== "/visitas/gestao" || visitManager).map(([label, href]) => (
+            {selectedLinks.map(([label, href]) => (
               <SubmoduleCard key={href} label={label} href={href} moduleId={selected.id} />
             ))}
           </nav>

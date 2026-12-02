@@ -1,3 +1,4 @@
+import {relocatedModules} from './module-navigation';
 import {MODULE_SECTIONS,hasModuleAccess,sectionsForPath} from './module-sections';
 /** Stable identifiers shared by administration, navigation and server authorization. */
 export const USER_MODULES = [
@@ -67,7 +68,10 @@ export function canManageContactJobTypes(user:any){return user?.enabled===true&&
 export function canOpenPath(modules:string[],path:string){
  path=path.split('?')[0];
  if(path==='/api/contact-job-types')return true;
- if(path.startsWith('/modulos/'))return hasModuleAccess(modules,path.split('/')[2]);
+ if(path.startsWith('/modulos/')){
+  const parent=path.split('/')[2];
+  return hasModuleAccess(modules,parent)||Object.entries(relocatedModules).some(([child,target])=>target===parent&&hasModuleAccess(modules,child));
+ }
  const sections=sectionsForPath(path);
  if(sections.length){
   if(sections.some(id=>modules.includes(id)||modules.includes(id.split(':')[0])))return true;

@@ -16,7 +16,7 @@ test('modules and jobs are independent; empty configuration revokes, null preser
  assert.ok(userModules({role:'user',modules:null}).includes('portal-tecnico'));
  assert.equal(canOpenPath(dual.modules,'/api/field'),true);
  assert.equal(canOpenPath(dual.modules,'/api/visits/123'),true);
- for(const path of ['/programacao','/api/service-scheduling','/api/admin','/modulos/crm','/api/warehouse'])assert.equal(canOpenPath(dual.modules,path),false,path);
+ for(const path of ['/programacao','/api/service-scheduling','/api/admin','/api/warehouse'])assert.equal(canOpenPath(dual.modules,path),false,path);
  assert.equal(canOpenPath([], '/api/session-access'),true);
  assert.deepEqual(jobTitles({job_title:'Técnico'}),['Técnico']);
 });
@@ -161,4 +161,24 @@ test('contact job type selectors are available to all profiles while catalog man
  assert.equal(canManageContactJobTypes({enabled:true,role:'user',modules:['configuracoes:cargos']}),true);
  assert.equal(canManageContactJobTypes({enabled:true,role:'user',modules:['configuracoes']}),true);
  assert.equal(canManageContactJobTypes({enabled:false,role:'user',modules:['configuracoes']}),false);
+});
+
+
+test('relocated areas expose their new parent menus without expanding operational access',()=>{
+ for(const [permission,parent,page,api,sibling] of [
+  ['visitas','crm','/visitas','/api/visits','/crm'],
+  ['gestao-visitas','crm','/visitas/gestao','/api/visits/management','/crm'],
+  ['almoxarifado','suprimentos','/almoxarifado','/api/warehouse','/analise-materiais'],
+  ['oficina','assistencia-tecnica','/oficina','/api/workshop','/programacao'],
+ ]){
+  assert.equal(canOpenPath([permission],'/modulos/'+parent),true,permission);
+  assert.equal(canOpenPath([permission],page),true,page);
+  assert.equal(canOpenPath([permission],api),true,api);
+  assert.equal(canOpenPath([permission],sibling),false,sibling);
+  assert.equal(canOpenPath([parent],page),false,parent+' does not grant '+permission);
+  assert.equal(canOpenPath([], '/modulos/'+parent),false);
+ }
+ assert.equal(canOpenPath(['visitas'],'/api/crm'),false);
+ assert.equal(canOpenPath(['oficina'],'/api/service-scheduling'),false);
+ assert.equal(canOpenPath(['almoxarifado'],'/api/material-analysis'),false);
 });
