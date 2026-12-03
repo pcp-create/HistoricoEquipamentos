@@ -1,6 +1,6 @@
 # Lembrete de visita ao cliente
 
-A criação e a edição da visita permitem ativar “Enviar lembrete ao cliente?”, escolher de 1 a 365 dias corridos de antecedência e editar uma mensagem de até 4.000 caracteres. Por padrão a opção fica desativada. O destinatário é o telefone do contato da visita (DDD obrigatório). O envio é agendado às 06h de Brasília.
+A criação e a edição da visita permitem ativar “Enviar lembrete ao cliente?”, escolher de 1 a 365 dias corridos de antecedência e editar uma mensagem de até 4.000 caracteres. Por padrão a opção fica desativada. O destinatário é o telefone do contato da visita (DDD obrigatório). O envio mantém o horário da visita (Brasília), subtraindo a antecedência em dias corridos. A mesma regra vale para o lembrete da tarefa do vendedor.
 
 O texto padrão usa variáveis substituídas no momento do envio: `nome_cliente`, `nome_visitante`, `criador_visita`, `data_visita`, `hora_visita`, `quando`, `despedida`, entre chaves. A expressão temporal é calculada pela data efetiva de envio; mensagens personalizadas sem variáveis são preservadas.
 

@@ -48,7 +48,7 @@ test('recorded visit opens a fresh next appointment on mobile without losing cus
  await page.getByRole('switch',{name:'Agendar lembrete da tarefa para o vendedor'}).check();
  const sellerBlock=page.locator('section').filter({has:page.getByRole('switch',{name:'Agendar lembrete da tarefa para o vendedor'})});
  await sellerBlock.getByLabel('Quantos dias antes da visita?').fill('3');
- await expect(sellerBlock.getByText(/Envio às 06h/)).toBeVisible();
+ await expect(sellerBlock.getByText(/Envio no mesmo horário da visita/)).toBeVisible();
  await page.getByRole('button',{name:'Salvar agendamento',exact:true}).click();
  await expect.poll(()=>writes.length).toBe(2);
  assert.equal(writes[0].action,'history');assert.equal(writes[1].action,'schedule');

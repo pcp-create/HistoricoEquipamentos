@@ -5,7 +5,7 @@ import {saveCustomerReminder} from '../lib/visits/customer-reminder';
 import {claimVisitAlerts} from '../lib/visits/alerts';
 import {defaultCustomerReminder,reminderDate,renderCustomerReminder,reminderPhone} from '../lib/visits/customer-reminder-model';
 test('dates and wording use calendar days in Brasília',()=>{
- assert.equal(reminderDate('2026-12-10T14:00:00Z',2).toISOString(),'2026-12-08T09:00:00.000Z');
+ assert.equal(reminderDate('2026-12-10T14:00:00Z',2).toISOString(),'2026-12-08T14:00:00.000Z');
  assert.equal(reminderPhone('(47) 99999-1234'),'5547999991234');assert.equal(reminderPhone('123'),null);
  const values={customer:'Cliente ABC',visitor:'João',creator:'Maria',visit:'2026-12-10T14:00:00Z'};
  const text=renderCustomerReminder(defaultCustomerReminder,values,new Date('2026-12-09T09:00:00Z'));
