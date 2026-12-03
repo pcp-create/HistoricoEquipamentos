@@ -122,6 +122,16 @@ test("equipment import is canonical in company 1; per-person snapshots reconcile
       { company: 1, get: async () => ({ data: [eq] }) },
       db,
     );
+    await db.exec(`UPDATE m8_equipment_catalog SET model='Modelo confirmado',payload=payload||'{"modeloGerador":"Modelo confirmado","tensao":"380","informacoesComplementares":"Dados confirmados pelo PATCH"}'::jsonb WHERE equipment_id=10`);
+    await collectEquipmentCatalog({company:1,get:async()=>({data:[eq]})},db);
+    const edited=(await db.query<any>('SELECT model,payload FROM m8_equipment_catalog WHERE equipment_id=10')).rows[0];
+    assert.equal(edited.model,'Modelo confirmado');assert.equal(edited.payload.tensao,'380');
+    await collectEquipmentCatalog({company:1,get:async()=>({data:[{...eq,nome:'GA20 - SÉRIE BRP123456'}]})},db);
+    assert.equal((await db.query<any>('SELECT model FROM m8_equipment_catalog WHERE equipment_id=10')).rows[0].model,'GA20');
+    await collectEquipmentCatalog({company:1,get:async()=>({data:[eq]})},db);
+    await collectEquipmentCatalog({company:1,get:async()=>{await db.query("UPDATE m8_equipment_catalog SET name='Editado durante coleta',collected_at=clock_timestamp() WHERE equipment_id=10");return {data:[eq]};}},db);
+    assert.equal((await db.query<any>('SELECT name FROM m8_equipment_catalog WHERE equipment_id=10')).rows[0].name,'Editado durante coleta');
+    await collectEquipmentCatalog({company:1,get:async()=>({data:[eq]})},db);
     await db.exec("INSERT INTO m8_equipment_catalog(company_id,equipment_id,name,serial_source,payload,collected_at) VALUES(1,999,'Criado pelo portal','portal','{}',now())");
     await collectEquipmentCatalog({company:1,get:async()=>({data:[eq]})},db);
     assert.equal((await db.query<any>('SELECT present FROM m8_equipment_catalog WHERE equipment_id=999')).rows[0].present,true);

@@ -1,4 +1,5 @@
 "use client";
+import EquipmentEditButton from "./equipment-edit-button";
 import ActionNotice from "./action-notice";
 import {rentalExportRows} from "@/lib/equipment-management/rental-export";
 import "./equipment-activity.css";
@@ -1203,7 +1204,7 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
             {detail && (
               <>
                 <section className="manual-card">
-                  <h2>{detail.equipment.name}</h2>{detail.equipment.workshop&&<a href="/oficina" style={{color:"#16756b",fontWeight:600}}>{detail.equipment.rental ? "Em Revisão" : "Em Oficina"} · {detail.equipment.workshop.workshop}</a>}{!detail.equipment.workshop && detail.equipment.rentalStatus?.key === "available" && <small style={{display:"block",fontSize:11,color:"#16756b",fontWeight:600}}>Disponível · {detail.equipment.location || (detail.equipment.rental ? "RJ Compressores" : "Localização não informada")}</small>}
+                  <h2>{detail.equipment.name}</h2><EquipmentEditButton id={String(detail.equipment.id)} disabled={saving} onSaved={()=>setRefresh(value=>value+1)}/>{detail.equipment.workshop&&<a href="/oficina" style={{color:"#16756b",fontWeight:600}}>{detail.equipment.rental ? "Em Revisão" : "Em Oficina"} · {detail.equipment.workshop.workshop}</a>}{!detail.equipment.workshop && detail.equipment.rentalStatus?.key === "available" && <small style={{display:"block",fontSize:11,color:"#16756b",fontWeight:600}}>Disponível · {detail.equipment.location || (detail.equipment.rental ? "RJ Compressores" : "Localização não informada")}</small>}
                   {detail.equipment.rental && (
                     <span className="equipment-rental-badge">
                       Máquina de locação · Família 3 no M8

@@ -1,4 +1,5 @@
 "use client";
+import EquipmentEditButton from "./equipment-edit-button";
 import ActionNotice from "./action-notice";
 import {useState,useEffect,useRef} from 'react';
 import {createPortal} from 'react-dom';
@@ -21,7 +22,7 @@ export default function OperationEquipmentSelect({value,label,displayLabel,order
   return()=>{clearTimeout(timer);controller.abort();};
  },[open,all,query,offset,scheduleId]);
  const choose=(id:string,withoutEquipment=false)=>{onChange(id,rows.find(e=>e.equipment_id===id),withoutEquipment);setOpen(false);};
- return <><button type="button" disabled={disabled} onClick={()=>{setAll(globalOnly);setQuery('');setOffset(0);setOpen(true)}}>{unassigned?unassignedLabel:displayLabel||(value?(label ? value+' · '+label : value):(orderLabel||'Selecionar equipamento'))}</button>{open&&createPortal(<dialog className="operation-equipment-dialog" ref={dialog} onCancel={()=>setOpen(false)} aria-label="Selecionar equipamento da operação" onKeyDown={e=>{if(e.key==='Escape')setOpen(false)}}>
+ return <><button type="button" disabled={disabled} onClick={()=>{setAll(globalOnly);setQuery('');setOffset(0);setOpen(true)}}>{unassigned?unassignedLabel:displayLabel||(value?(label ? value+' · '+label : value):(orderLabel||'Selecionar equipamento'))}</button>{value&&!unassigned&&<EquipmentEditButton id={value} disabled={disabled} compact onSaved={equipment=>onChange(equipment.id,{equipment_id:equipment.id,name:equipment.name,serial:equipment.serial},false)}/>} {open&&createPortal(<dialog className="operation-equipment-dialog" ref={dialog} onCancel={()=>setOpen(false)} aria-label="Selecionar equipamento da operação" onKeyDown={e=>{if(e.key==='Escape')setOpen(false)}}>
  <header className="equipment-picker-header"><div><span className="equipment-picker-eyebrow">EQUIPAMENTO DA OPERAÇÃO</span><h3>{all?'Todos os equipamentos':'Equipamentos do cliente e locados'}</h3></div><button className="equipment-picker-close" type="button" aria-label="Fechar" onClick={()=>setOpen(false)}><X size={20}/></button></header>
  <div className="equipment-picker-tools"><label>Pesquisar equipamento<span className="equipment-picker-search"><Search size={18}/><input autoFocus aria-label="Pesquisar equipamento" placeholder="Código, nome ou série" value={query} onChange={e=>{setQuery(e.target.value);setOffset(0)}}/></span></label></div>
  <div className="equipment-picker-results" aria-busy={busy}>

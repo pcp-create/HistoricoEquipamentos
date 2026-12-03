@@ -1,4 +1,5 @@
 "use client";
+import EquipmentEditButton from "./equipment-edit-button";
 import ModuleHeaderActions from "./module-header-actions";
 import ActionNotice from "./action-notice";
 import ReportBrandFooter from "./report-brand-footer";
@@ -287,7 +288,7 @@ export default function CustomerFleet() {
                         </span>
                         <small>Equipamento {m.id}</small>
                       </div>
-                      <h3>{m.name}</h3>
+                      <h3>{m.name}</h3><EquipmentEditButton id={String(m.id)} onSaved={()=>setRefresh(value=>value+1)}/>
                       <p className="fleet-identity">
                         {m.brand || "Marca não informada"} ·{" "}
                         {m.model || "Modelo não informado"}

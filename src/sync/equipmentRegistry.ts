@@ -51,6 +51,7 @@ export async function collectEquipmentCatalog(
     throw new SafeError(
       "O cadastro compartilhado deve ser consultado pela empresa 1",
     );
+  const collectionStartedAt = (await db.query<{at:string}>('SELECT clock_timestamp()::text at')).rows[0]!.at;
   const rows = equipmentRows(
     await client.get("/v1/estoque/equipamento", { Page: 0, PageSize: 0 }),
   );
@@ -65,8 +66,8 @@ export async function collectEquipmentCatalog(
         `INSERT INTO m8_equipment_catalog(company_id,equipment_id,name,alias,brand,blocked,model,models,serial,serial_source,issues,payload,collected_at,present)
    SELECT 1,r.equipment_id,r.name,r.alias,r.brand,r.blocked,r.model,r.models,r.serial,r.serial_source,r.issues,r.payload,now(),true
    FROM jsonb_to_recordset($1::jsonb) AS r(equipment_id bigint,name text,alias text,brand text,blocked text,model text,models text[],serial text,serial_source text,issues jsonb,payload jsonb)
-   ON CONFLICT(equipment_id) DO UPDATE SET name=EXCLUDED.name,alias=EXCLUDED.alias,brand=EXCLUDED.brand,blocked=EXCLUDED.blocked,model=EXCLUDED.model,models=EXCLUDED.models,serial=EXCLUDED.serial,serial_source=EXCLUDED.serial_source,issues=EXCLUDED.issues,payload=EXCLUDED.payload,collected_at=now(),present=true`,
-        [JSON.stringify(rows.slice(n, n + 500))],
+   ON CONFLICT(equipment_id) DO UPDATE SET name=EXCLUDED.name,alias=EXCLUDED.alias,brand=EXCLUDED.brand,blocked=EXCLUDED.blocked,model=COALESCE(EXCLUDED.payload->>'modeloGerador',CASE WHEN m8_equipment_catalog.name=EXCLUDED.name THEN m8_equipment_catalog.payload->>'modeloGerador' END,EXCLUDED.model),models=CASE WHEN m8_equipment_catalog.name=EXCLUDED.name AND NULLIF(m8_equipment_catalog.payload->>'modeloGerador','') IS NOT NULL THEN ARRAY[m8_equipment_catalog.payload->>'modeloGerador'] ELSE EXCLUDED.models END,serial=EXCLUDED.serial,serial_source=EXCLUDED.serial_source,issues=EXCLUDED.issues,payload=(CASE WHEN m8_equipment_catalog.name=EXCLUDED.name THEN m8_equipment_catalog.payload ELSE m8_equipment_catalog.payload - 'modeloGerador' END)||EXCLUDED.payload,collected_at=now(),present=true WHERE m8_equipment_catalog.collected_at <= $2::timestamptz`,
+        [JSON.stringify(rows.slice(n, n + 500)), collectionStartedAt],
       );
     await db.query(
       "UPDATE m8_equipment_catalog SET present=false WHERE serial_source IS DISTINCT FROM 'portal' AND NOT(equipment_id=ANY($1::bigint[]))",

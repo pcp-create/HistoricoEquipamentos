@@ -1,0 +1,20 @@
+.equipment-edit-trigger { display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #c9dbed;border-radius:8px;padding:9px 12px;background:#fff;color:#245f96;cursor:pointer;white-space:nowrap;font:inherit;font-size:13px; }
+.equipment-edit-trigger:disabled { opacity:.5;cursor:default; }
+.equipment-edit-dialog { width:min(760px,calc(100vw - 32px));max-height:90dvh;padding:24px;border:1px solid #d4e2ee;border-radius:14px;color:#244563;background:#fff;overflow:auto;overscroll-behavior:contain;box-sizing:border-box; }
+.equipment-edit-dialog::backdrop { background:#18365266; }
+.equipment-edit-dialog header { display:flex;justify-content:space-between;gap:16px;margin-bottom:22px; }
+.equipment-edit-dialog h2 { margin:5px 0;font-size:23px; }
+.equipment-edit-dialog p,.equipment-edit-dialog small { color:#71869e; }
+.equipment-edit-dialog fieldset { display:grid;grid-template-columns:1fr 1fr;gap:16px;border:0;padding:0;margin:0; }
+.equipment-edit-dialog label { display:flex;flex-direction:column;gap:7px;font-size:14px; }
+.equipment-edit-dialog input,.equipment-edit-dialog textarea { width:100%;box-sizing:border-box;padding:11px;border:1px solid #c9dbed;border-radius:8px;font:inherit;color:inherit;background:#fff; }
+.equipment-edit-wide { grid-column:1/-1; }
+.equipment-edit-dialog button { display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 14px;border:1px solid #c9dbed;border-radius:8px;font:inherit;color:#245f96;background:#fff;cursor:pointer; }
+.equipment-edit-dialog button:disabled { opacity:.5;cursor:default; }
+.equipment-edit-dialog footer { display:flex;justify-content:flex-end;gap:10px;margin-top:24px; }
+.equipment-edit-dialog .equipment-edit-save { background:#245f96;color:white; }
+@media(max-width:560px){.equipment-edit-dialog{padding:16px;}.equipment-edit-dialog fieldset{grid-template-columns:1fr;}}
+
+.equipment-edit-dialog header { align-items:flex-start; }
+.equipment-edit-dialog header>button { width:44px;height:44px;flex:0 0 44px;padding:10px; }
+.equipment-edit-dialog .equipment-edit-hint { font-size:12px;line-height:1.5;background:#f4f8fc;padding:10px 12px;border-radius:8px;margin:0 0 18px; }

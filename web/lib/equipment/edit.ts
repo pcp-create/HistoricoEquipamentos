@@ -1,0 +1,46 @@
+import 'server-only';
+import {createHash} from 'node:crypto';
+import {database} from '../db';
+import {m8Session,M8RequestError} from '../service-orders/m8';
+import {equipmentEditChanges,equipmentEditFields,equipmentEditId,EquipmentEditError} from './edit-model';
+import {normalizedEquipmentSerial} from './serial';
+
+async function snapshot(db:any,api:Awaited<ReturnType<typeof m8Session>>,id:string){
+ const local=(await db.query('SELECT * FROM m8_equipment_catalog WHERE equipment_id=$1 AND present',[id])).rows[0];
+ if(!local)throw new EquipmentEditError('Equipamento não encontrado.',404);
+ const rows=await api('/v1/estoque/equipamento?'+new URLSearchParams({Id:id,Page:'1',PageSize:'1'}));
+ const remote=Array.isArray(rows)?rows.find(r=>String(r.id)===id):null;
+ if(!remote)throw new EquipmentEditError('O M8 não confirmou o equipamento. Atualize o cadastro antes de editar.',409);
+ const values:Record<string,string>={};
+ for(const field of equipmentEditFields)values[field.key]=String(remote[field.key]??local.payload?.[field.key]??'');
+ values.modeloGerador ||= local.model||'';
+ values.numeroSerieGerador=String(remote.numeroSerie??remote.numeroSerieGerador??local.serial??'');
+ const version=createHash('sha256').update(JSON.stringify({remote,values})).digest('hex');
+ const unavailableFields=equipmentEditFields.filter(f=>remote[f.key]===undefined&&local.payload?.[f.key]===undefined&&!values[f.key]).map(f=>f.key);
+ return {local,values,version,unavailableFields};
+}
+export async function readEquipmentEdit(id:unknown,db=database(),session=m8Session){const key=equipmentEditId(id),api=await session(1);const data=await snapshot(db,api,key);return {id:key,values:data.values,version:data.version,unavailableFields:data.unavailableFields};}
+export async function saveEquipmentEdit(raw:any,actor:string,db=database(),session=m8Session){
+ const id=equipmentEditId(raw?.id),changes=equipmentEditChanges(raw?.changes);
+ if(typeof raw?.version!=='string'||!/^[a-f0-9]{64}$/.test(raw.version))throw new EquipmentEditError('Reabra a edição para carregar os dados atuais.');
+ const api=await session(1),c=await db.connect();let confirmed=false;
+ try{
+  await c.query('BEGIN READ WRITE');await c.query('SELECT pg_advisory_xact_lock(81014,0)');
+  const before=await snapshot(c,api,id);
+  if(before.version!==raw.version)throw new EquipmentEditError('O equipamento foi alterado. Feche e reabra a edição para conferir os dados atuais.',409);
+  const serial=changes.numeroSerieGerador;
+  if(serial&&normalizedEquipmentSerial(serial)){
+   const duplicate=(await c.query('SELECT equipment_id FROM m8_equipment_catalog WHERE present AND equipment_id<>$1 AND web_equipment_serial_key(serial)=$2 LIMIT 1',[id,normalizedEquipmentSerial(serial)])).rows[0];
+   if(duplicate)throw new EquipmentEditError(`Esta série já pertence ao equipamento ${duplicate.equipment_id}.`);
+  }
+  const result=await api('/v1/estoque/equipamento/'+id,changes,'PATCH');
+  if(String(result?.id)!==id)throw new M8RequestError('O M8 não confirmou a alteração. Reabra o cadastro e confira os dados antes de tentar novamente.',true);
+  confirmed=true;
+  const values={...before.values,...changes};
+  const equipment={id,name:values.nome,model:values.modeloGerador,serial:values.numeroSerieGerador};
+  await c.query(`UPDATE m8_equipment_catalog SET name=$2,alias=$3,model=$4,models=$5,serial=$6,payload=payload||$7::jsonb,collected_at=clock_timestamp() WHERE equipment_id=$1`,[id,equipment.name,values.apelido,equipment.model,equipment.model?[equipment.model]:[],equipment.serial,JSON.stringify({...changes,...('numeroSerieGerador' in changes?{numeroSerie:equipment.serial}: {})})]);
+  if('nome' in changes)await c.query("UPDATE m8_product_catalog SET name=$2,payload=jsonb_set(payload,'{nome}',to_jsonb($2::text)) WHERE product_id=$1",[id,equipment.name]);
+  await c.query("INSERT INTO web_equipment_events(equipment_id,kind,document,created_by,display_name) VALUES($1,'settings',$2,$3,$3)",[id,JSON.stringify({action:'m8_equipment_edit',before:Object.fromEntries(Object.keys(changes).map(k=>[k,before.values[k]])),after:changes}),actor]);
+  await c.query('COMMIT');return {equipment};
+ }catch(e){await c.query('ROLLBACK');if(confirmed)throw new EquipmentEditError('Alteração confirmada no M8, mas a atualização local não foi concluída. Atualize a tela e confira o cadastro antes de repetir.',503);throw e;}finally{c.release();}
+}

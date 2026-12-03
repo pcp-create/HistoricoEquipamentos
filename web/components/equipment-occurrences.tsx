@@ -1,4 +1,5 @@
 "use client";
+import EquipmentEditButton from "./equipment-edit-button";
 import ActionNotice from "./action-notice";
 import { useEffect, useState } from "react";
 import { Plus, Search, ArrowLeft, ListFilter } from "lucide-react";
@@ -261,6 +262,7 @@ export default function EquipmentOccurrences() {
                 <strong>{equipment.name}</strong>
                 <small>Série: {equipment.serial || "não informada"}</small>
               </div>
+              <EquipmentEditButton id={String(equipment.id)} disabled={busy} onSaved={updated=>setEquipment({...equipment,...updated})}/>
               <button
                 className="bo-show-all"
                 type="button"

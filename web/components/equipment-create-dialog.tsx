@@ -155,6 +155,7 @@ export default function EquipmentCreateDialog({
             Equipamento *
             <OrderSearchSelect
               label="Equipamento existente"
+              editEquipment
               value={selectedEquipment?.id || ""}
               selectedLabel={selectedEquipment?.name || ""}
               options={equipmentOptions}

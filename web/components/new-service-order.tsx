@@ -709,6 +709,7 @@ export default function NewServiceOrder({
                     <div className="os-equipment-select">
                     <OrderSearchSelect
                       label="Equipamento"
+                      editEquipment
                       value={form.equipment}
                       selectedLabel={equipmentDisplayName(names.equipment)}
                       disabled={(!form.customer&&!proposal?.leadId) || (!proposal && !form.type)}

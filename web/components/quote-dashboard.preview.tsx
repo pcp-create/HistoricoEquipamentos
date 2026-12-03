@@ -1,4 +1,5 @@
 "use client";
+import EquipmentEditButton from "./equipment-edit-button";
 import ActionNotice from "./action-notice";
 import { matchesSearch } from "@/lib/filters";
 
@@ -852,6 +853,7 @@ export default function QuoteDashboard() {
                       context({ equipment, model: "", serial: "" })
                     }
                   />
+                  <EquipmentEditButton id={quote.equipmentId} onSaved={equipment=>context({equipment:equipment.name,equipmentId:equipment.id,model:equipment.model,serial:equipment.serial})}/>
                   <label>
                     Modelo
                     <input

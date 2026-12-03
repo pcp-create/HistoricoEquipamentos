@@ -1,4 +1,5 @@
 "use client";
+import EquipmentEditButton from "./equipment-edit-button";
 import ActionNotice from "./action-notice";
 import { matchesSearch } from "@/lib/filters";
 
@@ -28,6 +29,7 @@ export default function OrderSearchSelect({
   searchPlaceholder = "Pesquisar por ID ou descrição",
   menuHeader,
   customerIdentity = false,
+  editEquipment = false,
   hideId = false,
   renderOptionActions,
   value,
@@ -43,6 +45,7 @@ export default function OrderSearchSelect({
   searchPlaceholder?: string;
   menuHeader?: ReactNode;
   customerIdentity?: boolean;
+  editEquipment?: boolean;
   hideId?: boolean;
   renderOptionActions?: (row: OrderChoice) => ReactNode;
   value: string;
@@ -158,7 +161,7 @@ export default function OrderSearchSelect({
         }
       }}
     >
-      <input
+      <div style={editEquipment?{display:"flex",alignItems:"center",gap:8}:undefined}><input
         ref={trigger}
         type="text"
         required={required}
@@ -188,6 +191,7 @@ export default function OrderSearchSelect({
           if(e.key==='Enter'&&open){e.preventDefault();if(!busy){if(active>=0&&rows[active])pick(rows[active]);else if(rows.length===1)pick(rows[0])}}
         }}
       />
+      {editEquipment&&<EquipmentEditButton id={value} compact disabled={disabled} onSaved={equipment=>{setRemote(rows=>rows.map(row=>row.id===equipment.id?{...row,...equipment}:row));onChange({...selected,...equipment});setOpen(false);}}/>}</div>
       {open && (
         <div className="order-search-menu">
           {menuHeader && <div className="order-search-menu-header">{menuHeader}</div>}
