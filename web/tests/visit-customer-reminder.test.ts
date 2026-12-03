@@ -7,8 +7,9 @@ import {defaultCustomerReminder,reminderDate,renderCustomerReminder,reminderPhon
 test('dates and wording use calendar days in Brasília',()=>{
  assert.equal(reminderDate('2026-12-10T14:00:00Z',2).toISOString(),'2026-12-08T14:00:00.000Z');
  assert.equal(reminderPhone('(47) 99999-1234'),'5547999991234');assert.equal(reminderPhone('123'),null);
- const values={customer:'Cliente ABC',visitor:'João',creator:'Maria',visit:'2026-12-10T14:00:00Z'};
+ const values={customer:'Cliente ABC',visitor:'João',creator:'Maria',contact:'Ana',visit:'2026-12-10T14:00:00Z'};
  const text=renderCustomerReminder(defaultCustomerReminder,values,new Date('2026-12-09T09:00:00Z'));
+ assert.equal(renderCustomerReminder('Olá, {pessoa_contato}! Agendado com {pessoa de contato}.',values),'Olá, Ana! Agendado com Ana.');
  assert.match(text,/amanhã/);assert.match(text,/Maria/);assert.match(text,/11:00/);assert.doesNotMatch(text,/\{/);
  assert.match(renderCustomerReminder(defaultCustomerReminder,values,new Date('2026-12-08T09:00:00Z')),/em 2 dias/);
  assert.match(renderCustomerReminder(defaultCustomerReminder,values,new Date('2026-12-10T09:00:00Z')),/hoje/);
