@@ -1,3 +1,4 @@
+import {renderCustomerReminder,reminderPhone} from "./customer-reminder-model";
 import {reminderDueSql} from "../tasks/notification-hours";
 import "server-only";
 import { randomUUID } from "node:crypto";
@@ -36,19 +37,19 @@ export async function queueVisitAlert(
     [randomUUID(), visitId, email, at],
   );
 }
-export async function claimVisitAlerts(origin: string, limit: 1 | 20 = 20) {
-  const c = await database().connect();
+export async function claimVisitAlerts(origin: string, limit: 1 | 20 = 20, db=database()) {
+  const c = await db.connect();
   try {
     await c.query("BEGIN READ WRITE");
     const rows = (
       await c.query(
-        `SELECT a.*,u.phone,u.enabled,v.status,v.scheduled_at visit_at,v.description,v.outcome,v.contact,v.customer_key,COALESCE(l.name,(SELECT d.name FROM m8_customer_directory d WHERE 'm8:'||d.person_id::text=v.customer_key LIMIT 1)) customer FROM web_sales_visit_alerts a JOIN web_sales_visits v ON v.id=a.visit_id JOIN web_user_access u ON u.email=a.recipient LEFT JOIN web_sales_leads l ON 'lead:'||l.id::text=v.customer_key WHERE a.state='pending' AND a.attempts=0 AND ${reminderDueSql("a.scheduled_at")} ORDER BY a.scheduled_at LIMIT $1 FOR UPDATE OF a SKIP LOCKED`,
+        `SELECT a.*,u.phone,u.enabled,v.status,v.phone customer_phone,v.customer_reminder,visitor.display_name visitor_name,creator.display_name creator_name,v.seller,v.scheduled_at visit_at,v.description,v.outcome,v.contact,v.customer_key,COALESCE(l.name,(SELECT d.name FROM m8_customer_directory d WHERE 'm8:'||d.person_id::text=v.customer_key LIMIT 1)) customer FROM web_sales_visit_alerts a JOIN web_sales_visits v ON v.id=a.visit_id LEFT JOIN web_user_access u ON u.email=a.recipient LEFT JOIN web_user_access visitor ON visitor.email=v.seller LEFT JOIN web_user_access creator ON creator.email=v.customer_reminder->>'creator' LEFT JOIN web_sales_leads l ON 'lead:'||l.id::text=v.customer_key WHERE a.state='pending' AND a.attempts=0 AND ${reminderDueSql("a.scheduled_at")} ORDER BY a.scheduled_at LIMIT $1 FOR UPDATE OF a SKIP LOCKED`,
         [limit],
       )
     ).rows;
     const result = [];
     for (const r of rows) {
-      if (!r.enabled || !r.phone || r.status !== "scheduled") {
+      if (r.status !== "scheduled" || (r.customer_message ? (!r.customer_reminder?.enabled || !reminderPhone(r.customer_phone) || new Date(r.visit_at).getTime()<=Date.now()) : (!r.enabled || !r.phone))) {
         await c.query(
           "UPDATE web_sales_visit_alerts SET state='skipped' WHERE id=$1",
           [r.id],
@@ -63,8 +64,8 @@ export async function claimVisitAlerts(origin: string, limit: 1 | 20 = 20) {
       result.push({
         id: "visit:" + r.id,
         token,
-        number: r.phone,
-        text: `🔔 *Alerta de visita*\n${r.customer || r.customer_key}\n${new Date(r.visit_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}\nContato: ${r.contact}\n${r.outcome || r.description}\n${origin}/visitas`,
+        number: r.customer_message ? reminderPhone(r.customer_phone)! : r.phone,
+        text: r.customer_message ? renderCustomerReminder(r.customer_message,{customer:r.customer||"cliente",visitor:r.visitor_name||r.seller,creator:r.creator_name||r.visitor_name||"nossa equipe",visit:r.visit_at}) : `🔔 *Alerta de visita*\n${r.customer || r.customer_key}\n${new Date(r.visit_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}\nContato: ${r.contact}\n${r.outcome || r.description}\n${origin}/visitas`,
       });
     }
     await c.query("COMMIT");

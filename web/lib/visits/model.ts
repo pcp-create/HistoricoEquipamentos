@@ -55,6 +55,7 @@ export type VisitCustomer = {
   health: VisitHealth;
 };
 export type SalesVisit = {
+  customer_reminder?: import("./customer-reminder-model").CustomerReminder;
   task_id?:string;
   task_status?:string|null;
   task_directed_to?:string|null;

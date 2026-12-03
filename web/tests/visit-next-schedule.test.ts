@@ -42,10 +42,14 @@ test('recorded visit opens a fresh next appointment on mobile without losing cus
  await expect(page.getByRole('combobox',{name:'Contato que receberá a visita'})).toHaveValue('João');
  await page.getByLabel('Data e hora agendada',{exact:true}).fill('2027-01-15T10:00');
  await page.getByRole('combobox',{name:'Finalidade da Visita',exact:true}).click();await page.getByRole('option',{name:/Prospecção/}).click();
+ await page.getByRole('switch',{name:'Enviar lembrete ao cliente?'}).check();
+ await page.getByLabel('Quantos dias antes da visita?').fill('2');
+ await page.getByLabel('Mensagem ao cliente').fill('Olá, {nome_cliente}! Visita em {data_visita}, às {hora_visita}.');
  await page.getByRole('button',{name:'Salvar agendamento',exact:true}).click();
  await expect.poll(()=>writes.length).toBe(2);
  assert.equal(writes[0].action,'history');assert.equal(writes[1].action,'schedule');
  assert.notEqual(writes[0].id,writes[1].id);assert.equal(writes[1].customer_key,customer.key);
+ assert.equal(writes[1].customerReminder.enabled,true);assert.equal(writes[1].customerReminder.days,2);assert.match(writes[1].customerReminder.message,/nome_cliente/);
  assert.equal(writes[1].contact_id,'contact');assert.equal(writes[1].outcome,'');
  assert.deepEqual(errors,[]);
  }catch(e){console.error('Browser errors:',errors);throw e;}finally{await browser.close();await new Promise<void>(r=>server.close(()=>r()));}

@@ -1,4 +1,6 @@
 "use client";
+import VisitCustomerReminder from "./visit-customer-reminder";
+import {defaultCustomerReminder} from "@/lib/visits/customer-reminder-model";
 import ActionNotice from "./action-notice";
 import DateTimePicker from "./date-time-picker";
 import {useState} from 'react';
@@ -7,8 +9,8 @@ import {brazilDay,type SalesVisit,type VisitPurpose} from '@/lib/visits/model';
 const local=(v:string)=>brazilDay(v)+'T'+new Date(v).toLocaleTimeString('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export default function VisitAdminActions({visit,customer,purposes,onSaved,allowDelete=true,inline=false}:{visit:SalesVisit;customer:string;purposes:VisitPurpose[];onSaved:(message:string)=>Promise<void>;allowDelete?:boolean;inline?:boolean}){
  const [editing,setEditing]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [form,setForm]=useState({scheduled_at:'',completed_at:'',contact:'',phone:'',description:'',outcome:'',purpose_id:''});
- function open(){setForm({scheduled_at:local(visit.scheduled_at),completed_at:visit.completed_at?local(visit.completed_at):'',contact:visit.contact,phone:visit.phone,description:visit.description,outcome:visit.outcome,purpose_id:String(visit.purpose_id||'')});setError('');setEditing(true)}
+ const [form,setForm]=useState({customerReminder:{enabled:false,days:1,message:defaultCustomerReminder},scheduled_at:'',completed_at:'',contact:'',phone:'',description:'',outcome:'',purpose_id:''});
+ function open(){setForm({customerReminder:visit.customer_reminder?.enabled?visit.customer_reminder:{enabled:false,days:1,message:defaultCustomerReminder},scheduled_at:local(visit.scheduled_at),completed_at:visit.completed_at?local(visit.completed_at):'',contact:visit.contact,phone:visit.phone,description:visit.description,outcome:visit.outcome,purpose_id:String(visit.purpose_id||'')});setError('');setEditing(true)}
  async function submit(remove=false){
    if(busy)return;
    if(remove && !confirm(`Excluir a visita de ${customer}? Esta ação remove o registro e recalcula os indicadores de visitas.`))return;
@@ -32,6 +34,7 @@ export default function VisitAdminActions({visit,customer,purposes,onSaved,allow
  <label>Telefone de contato<input required maxLength={40} value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label>
  </div>
  <label>Descrição / objetivo da visita<textarea rows={4} maxLength={10000} value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label>
+ <VisitCustomerReminder value={form.customerReminder} phone={form.phone} onChange={customerReminder=>setForm({...form,customerReminder})}/>
  <div className="sales-actions"><button type="button" disabled={busy} onClick={()=>setEditing(false)}>Cancelar</button><button className="sales-primary" disabled={busy}><Save size={16}/>{busy?'Salvando…':'Salvar alterações'}</button></div>
  </form></div>}
  </>;

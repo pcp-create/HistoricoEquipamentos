@@ -1,3 +1,4 @@
+import {saveCustomerReminder} from "./customer-reminder";
 import {participantSql} from "../user-module-sql";
 import {equipmentInactivations} from "./equipment-inactivation";
 import { canManageVisits } from "../access-roles";
@@ -282,6 +283,7 @@ export async function saveVisit(b: any, email: string,registerEquipment=register
         ],
       );
       created=inserted.rows.length>0;
+      if(created&& !completed)await saveCustomerReminder(c,b.id,b.customerReminder,email);
       const owner = (
         await c.query("SELECT seller FROM web_sales_visits WHERE id=$1", [b.id])
       ).rows[0];
@@ -382,7 +384,7 @@ export async function administerVisit(b:any,email:string) {
       const outcome=old.status==='completed'?text(b,'outcome',10000,true):old.outcome;
       after=(await c.query(`UPDATE web_sales_visits SET scheduled_at=$2,contact=$3,phone=$4,description=$5,purpose_id=$6,completed_at=$7,outcome=$8,version=version+1,updated_at=now() WHERE id=$1 RETURNING *`,[b.id,at,contact,phone,description,purpose,completed,outcome])).rows[0];
     }
-    if(after)await syncVisitTask(c,b.id,email);
+    if(after){await saveCustomerReminder(c,b.id,b.customerReminder,email);await syncVisitTask(c,b.id,email);}
     await c.query("INSERT INTO web_access_events(event,email,actor,details) VALUES('sales_visit_admin',$1,$1,$2)",[email,JSON.stringify({action:b.action,before:old,after})]);
     await c.query('COMMIT');
   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}

@@ -1,4 +1,6 @@
 "use client";
+import VisitCustomerReminder from "./visit-customer-reminder";
+import type {CustomerReminder} from "@/lib/visits/customer-reminder-model";
 import VisitsCalendar from "./visits-calendar";
 import VisitLeadSeller from "./visit-lead-seller";
 import ActionNotice from "./action-notice";
@@ -80,6 +82,7 @@ const fold = (v: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 type Form = {
+  customerReminder?:CustomerReminder;
   seller?: string;
   contact_id?:string;
   whatsappAt?:string;
@@ -361,6 +364,7 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
         completed_at: date,
         contact_id:form.contact_id,
         whatsappAt:whatsapp?form.whatsappAt:undefined,
+        customerReminder:form.mode==="schedule"?form.customerReminder:undefined,
         contact: form.contact,
         phone: form.phone,
         description: form.description,
@@ -1192,6 +1196,7 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
             {form.mode !== "schedule" && <VisitRecordFields key={`${form.id}:${form.customer_key||form.leadId}`} draftMachines={form.lead?draftMachines:undefined} onDraftMachines={form.lead?updateDraftMachines:undefined} customer={form.lead?undefined:form.customer_key} customerName={form.lead?form.leadName:formCustomer?.name} online={online} equipment={selectedEquipment} records={machineRecords} photos={visitPhotos} onRecords={setMachineRecords} onPhotos={setVisitPhotos} onBusy={setPreparingPhotos} disabled={busy}/>}
             <p className="sales-muted">A visita gera uma tarefa automática para o vendedor responsável. Quem cria a visita fica em Acompanhamento. Ao concluir a visita, informe se há pendências: a mesma tarefa poderá continuar aberta e ser direcionada a outro responsável.</p>
             {form.mode!=="schedule"&&<button type="button" className="visit-opportunity-switch" role="switch" aria-checked={!!form.generateOpportunity} disabled={busy} onClick={()=>setForm({...form,generateOpportunity:!form.generateOpportunity})}><span className="visit-opportunity-switch-track" aria-hidden="true"><span/></span>Gerar Oportunidade de Venda</button>}
+            {form.mode==="schedule"&&<VisitCustomerReminder value={form.customerReminder} phone={form.phone} onChange={customerReminder=>setForm({...form,customerReminder})}/>}
             {form.mode==="schedule"&&<><label className="sales-check visit-alert-toggle"><input type="checkbox" checked={whatsapp} onChange={e=>setWhatsapp(e.target.checked)}/>Agendar lembrete da tarefa para o vendedor</label>
             {whatsapp&&<label>Data e hora do alerta (Brasília)<DateTimePicker label="Data e hora do alerta (Brasília)" required value={form.whatsappAt||''} onChange={value=>setForm({...form,whatsappAt:value})}/><small>O lembrete será enviado ao WhatsApp do vendedor responsável pela visita.</small></label>}</>}
             <p className="sales-muted">
