@@ -3275,6 +3275,24 @@ footer > span {
   .quote-catalog-dialog .quote-catalog-tabs > button { flex-direction: column; gap: 7px; padding: 12px 4px; font-size: 11px; line-height: 1.4; }
   .quote-catalog-tabs > button[aria-selected="true"]::after { left: 0; right: 0; }
 }
+.quote-catalog-panel {
+  margin-top: 20px;
+  border: 1px solid #d8e3ef;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+.quote-catalog-dialog .quote-catalog-panel .quote-catalog-tabs { margin: 0; }
+.quote-catalog-panel .quote-catalog-hint { padding: 18px 20px 14px; background: #f8fbfe; border-bottom: 1px solid #e1e9f1; }
+.quote-catalog-panel .quote-catalog-options { margin: 0; padding: 0 20px; scrollbar-gutter: stable; overscroll-behavior: contain; }
+.quote-catalog-panel .quote-catalog-options article { padding: 18px 0; }
+.quote-catalog-panel .quote-catalog-options article:last-child { border-bottom: 0; }
+.quote-catalog-dialog .quote-catalog-panel footer { margin: 0; padding: 14px 20px; border-top: 1px solid #e1e9f1; background: #f8fbfe; }
+@media (max-width: 520px) {
+  .quote-catalog-panel .quote-catalog-hint { padding: 14px 12px; }
+  .quote-catalog-panel .quote-catalog-options { padding: 0 12px; }
+  .quote-catalog-dialog .quote-catalog-panel footer { padding: 12px; }
+}
 .quote-catalog-options {
   margin-top: 16px;
   max-height: 52vh;

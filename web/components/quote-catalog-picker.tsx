@@ -112,6 +112,7 @@ export default function QuoteCatalogPicker({
           }}
         />
       </label>
+      <section className="quote-catalog-panel" aria-label="Catálogo de itens">
       {historyContext && kind === "material" && <div className="quote-catalog-tabs" role="tablist" aria-label="Origem dos produtos">
         {[["all","Todos"],["equipment","Cliente/Equipamento"],["customer","Cliente"],["general","Base Geral"]].map(([value,label])=><button key={value} type="button" role="tab" aria-selected={scope===value} tabIndex={scope===value?0:-1} onKeyDown={e=>{const keys=["ArrowLeft","ArrowRight","Home","End"];if(!keys.includes(e.key))return;e.preventDefault();const tabs=Array.from(e.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>('[role="tab"]'));const index=tabs.indexOf(e.currentTarget);const next=e.key==="Home"?0:e.key==="End"?tabs.length-1:(index+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length;tabs[next].focus();tabs[next].click();}} className={scope===value?"active":""} onClick={()=>{setScope(value);setPage(1);setItems([]);setLoading(true);}}>{value==="all"?<Layers aria-hidden="true"/>:value==="equipment"?<Settings2 aria-hidden="true"/>:value==="customer"?<Building2 aria-hidden="true"/>:<PackageSearch aria-hidden="true"/>}<span>{label}</span></button>)}
       </div>}
@@ -194,6 +195,7 @@ export default function QuoteCatalogPicker({
           Próxima
         </button>
       </footer>
+      </section>
     </dialog>
   );
 }
