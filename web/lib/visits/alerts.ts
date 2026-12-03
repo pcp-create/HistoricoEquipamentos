@@ -43,7 +43,7 @@ export async function claimVisitAlerts(origin: string, limit: 1 | 20 = 20, db=da
     await c.query("BEGIN READ WRITE");
     const rows = (
       await c.query(
-        `SELECT a.*,u.phone,u.enabled,v.status,v.phone customer_phone,v.customer_reminder,visitor.display_name visitor_name,creator.display_name creator_name,v.seller,v.scheduled_at visit_at,v.description,v.outcome,v.contact,v.customer_key,COALESCE(l.name,(SELECT d.name FROM m8_customer_directory d WHERE 'm8:'||d.person_id::text=v.customer_key LIMIT 1)) customer FROM web_sales_visit_alerts a JOIN web_sales_visits v ON v.id=a.visit_id LEFT JOIN web_user_access u ON u.email=a.recipient LEFT JOIN web_user_access visitor ON visitor.email=v.seller LEFT JOIN web_user_access creator ON creator.email=v.customer_reminder->>'creator' LEFT JOIN web_sales_leads l ON 'lead:'||l.id::text=v.customer_key WHERE a.state='pending' AND a.attempts=0 AND (CASE WHEN a.customer_message IS NOT NULL THEN a.scheduled_at<=now() ELSE ${reminderDueSql("a.scheduled_at")} END) ORDER BY a.scheduled_at LIMIT $1 FOR UPDATE OF a SKIP LOCKED`,
+        `SELECT a.*,u.phone,u.enabled,v.status,v.phone customer_phone,v.customer_reminder,visitor.display_name visitor_name,creator.display_name creator_name,creator.phone creator_phone,v.seller,v.scheduled_at visit_at,v.description,v.outcome,v.contact,v.customer_key,COALESCE(l.name,(SELECT d.name FROM m8_customer_directory d WHERE 'm8:'||d.person_id::text=v.customer_key LIMIT 1)) customer FROM web_sales_visit_alerts a JOIN web_sales_visits v ON v.id=a.visit_id LEFT JOIN web_user_access u ON u.email=a.recipient LEFT JOIN web_user_access visitor ON visitor.email=v.seller LEFT JOIN web_user_access creator ON creator.email=v.customer_reminder->>'creator' LEFT JOIN web_sales_leads l ON 'lead:'||l.id::text=v.customer_key WHERE a.state='pending' AND a.attempts=0 AND (CASE WHEN a.customer_message IS NOT NULL THEN a.scheduled_at<=now() ELSE ${reminderDueSql("a.scheduled_at")} END) ORDER BY a.scheduled_at LIMIT $1 FOR UPDATE OF a SKIP LOCKED`,
         [limit],
       )
     ).rows;
@@ -65,7 +65,7 @@ export async function claimVisitAlerts(origin: string, limit: 1 | 20 = 20, db=da
         id: "visit:" + r.id,
         token,
         number: r.customer_message ? reminderPhone(r.customer_phone)! : r.phone,
-        text: r.customer_message ? renderCustomerReminder(r.customer_message,{customer:r.customer||"cliente",visitor:r.visitor_name||r.seller,creator:r.creator_name||r.visitor_name||"nossa equipe",contact:r.contact,visit:r.visit_at}) : `🔔 *Alerta de visita*\n${r.customer || r.customer_key}\n${new Date(r.visit_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}\nContato: ${r.contact}\n${r.outcome || r.description}\n${origin}/visitas`,
+        text: r.customer_message ? renderCustomerReminder(r.customer_message,{customer:r.customer||"cliente",visitor:r.visitor_name||r.seller,creator:r.creator_name||r.visitor_name||"nossa equipe",creatorPhone:r.creator_phone,contact:r.contact,visit:r.visit_at}) : `🔔 *Alerta de visita*\n${r.customer || r.customer_key}\n${new Date(r.visit_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}\nContato: ${r.contact}\n${r.outcome || r.description}\n${origin}/visitas`,
       });
     }
     await c.query("COMMIT");

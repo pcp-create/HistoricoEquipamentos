@@ -7,10 +7,10 @@ import {defaultCustomerReminder,reminderDate,renderCustomerReminder,reminderPhon
 test('dates and wording use calendar days in Brasília',()=>{
  assert.equal(reminderDate('2026-12-10T14:00:00Z',2).toISOString(),'2026-12-08T14:00:00.000Z');
  assert.equal(reminderPhone('(47) 99999-1234'),'5547999991234');assert.equal(reminderPhone('123'),null);
- const values={customer:'Cliente ABC',visitor:'João',creator:'Maria',contact:'Ana',visit:'2026-12-10T14:00:00Z'};
+ const values={customer:'Cliente ABC',visitor:'João',creator:'Maria',creatorPhone:'(47) 99999-1234',contact:'Ana',visit:'2026-12-10T14:00:00Z'};
  const text=renderCustomerReminder(defaultCustomerReminder,values,new Date('2026-12-09T09:00:00Z'));
  assert.equal(renderCustomerReminder('Olá, {pessoa_contato}! Agendado com {pessoa de contato}.',values),'Olá, Ana! Agendado com Ana.');
- assert.match(text,/amanhã/);assert.match(text,/Maria/);assert.match(text,/11:00/);assert.doesNotMatch(text,/\{/);
+ assert.match(text,/amanhã/);assert.match(text,/Maria/);assert.ok(text.includes('*(47) 99999-1234*'));assert.ok(text.includes('*amanhã*'));assert.match(text,/11:00/);assert.doesNotMatch(text,/\{/);
  assert.match(renderCustomerReminder(defaultCustomerReminder,values,new Date('2026-12-08T09:00:00Z')),/em 2 dias/);
  assert.match(renderCustomerReminder(defaultCustomerReminder,values,new Date('2026-12-10T09:00:00Z')),/hoje/);
 });
@@ -22,7 +22,7 @@ test('queue reschedules, disables, skips cancelled visits and claims once withou
  CREATE TABLE web_sales_visit_alerts(id uuid PRIMARY KEY,visit_id uuid,recipient text,scheduled_at timestamptz,customer_message text,state text DEFAULT 'pending',attempts integer DEFAULT 0,lease_token uuid,sent_at timestamptz,UNIQUE(visit_id,recipient,scheduled_at));
  CREATE TABLE web_user_access(email text,phone text,enabled boolean,display_name text);
  CREATE TABLE web_sales_leads(id uuid,name text);CREATE TABLE m8_customer_directory(person_id bigint,name text);
- INSERT INTO web_user_access VALUES('seller',NULL,true,'João'),('creator',NULL,true,'Maria');INSERT INTO m8_customer_directory VALUES(1,'Cliente ABC');`);
+ INSERT INTO web_user_access VALUES('seller',NULL,true,'João'),('creator','47988881234',true,'Maria');INSERT INTO m8_customer_directory VALUES(1,'Cliente ABC');`);
  await pg.query("INSERT INTO web_sales_visits VALUES($1,now()+interval '10 days','scheduled','47999991234',NULL,'seller','','','Ana','m8:1')",[id]);
  await saveCustomerReminder(pg,id,undefined,'creator');assert.equal((await pg.query('SELECT * FROM web_sales_visit_alerts')).rows.length,0);
  const config={enabled:true,days:2,message:defaultCustomerReminder};
@@ -38,7 +38,7 @@ test('queue reschedules, disables, skips cancelled visits and claims once withou
  await saveCustomerReminder(pg,id,{enabled:false},'creator');assert.equal((await pg.query("SELECT * FROM web_sales_visit_alerts WHERE state='pending'")).rows.length,0);
  await saveCustomerReminder(pg,id,config,'creator');
  await pg.exec("UPDATE web_sales_visit_alerts SET scheduled_at=now()-interval '1 hour' WHERE state='pending'");
- const messages=await claimVisitAlerts('https://example.test',20,db);assert.equal(messages.length,1);assert.equal(messages[0].number,'5547999991234');assert.match(messages[0].text,/João/);assert.match(messages[0].text,/Maria/);assert.match(messages[0].text,/Cliente ABC/);
+ const messages=await claimVisitAlerts('https://example.test',20,db);assert.equal(messages.length,1);assert.equal(messages[0].number,'5547999991234');assert.match(messages[0].text,/João/);assert.match(messages[0].text,/Maria/);assert.match(messages[0].text,/Ana/);assert.match(messages[0].text,/47988881234/);
  assert.equal((await claimVisitAlerts('https://example.test',20,db)).length,0);
  await pg.exec("UPDATE web_sales_visit_alerts SET attempts=0;UPDATE web_sales_visits SET status='cancelled'");
  assert.equal((await claimVisitAlerts('https://example.test',20,db)).length,0);
