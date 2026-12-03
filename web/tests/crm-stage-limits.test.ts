@@ -52,6 +52,7 @@ test('daily delay queue uses current stage and owner, deduplicates and stops aft
   const config=await saveStageLimits({version:1,limits:{'proposal:in_review':60,'opportunity:prospecting':60}},'admin');
   assert.equal(config.version,2);
   await assert.rejects(saveStageLimits({version:1,limits:{}},'admin'),/Outra pessoa/);
+  await db.exec("UPDATE crm_opportunities SET created_at=date_trunc('milliseconds',created_at)+interval '456 microseconds'; UPDATE crm_proposal_workflows SET updated_at=date_trunc('milliseconds',updated_at)+interval '789 microseconds'");
   const first=await claimStageDelays('https://example.test');
   assert.equal(first.length,2);
   assert.equal(first.find(n=>n.text.includes('MAN0001'))?.number,'5522999999999');
@@ -59,6 +60,9 @@ test('daily delay queue uses current stage and owner, deduplicates and stops aft
   await acknowledgeStageDelay(first[0].id.slice(10),first[0].token);
   await acknowledgeStageDelay(first[0].id.slice(10),first[0].token);
   await assert.rejects(acknowledgeStageDelay(first[0].id.slice(10),randomUUID()));
+  assert.deepEqual(await claimStageDelays('https://example.test'),[]);
+  // Older deliveries stored JS timestamps, losing PostgreSQL microseconds.
+  await db.exec("UPDATE crm_stage_delay_notifications SET stage_since=date_trunc('milliseconds',stage_since)");
   assert.deepEqual(await claimStageDelays('https://example.test'),[]);
   await db.exec("UPDATE web_tasks SET assigned_to='other'");
   assert.deepEqual(await claimStageDelays('https://example.test'),[]);

@@ -34,7 +34,7 @@ export async function claimStageDelays(origin:string,limit:1|20=20) {
     LEFT JOIN crm_proposal_workflows w ON w.proposal_id=p.id LEFT JOIN web_tasks t ON t.id=w.review_task_id
     WHERE p.status IN ('pending','converting') AND o.status='open'
    )
-   SELECT r.*,u.phone, (CASE WHEN r.kind='proposal' AND r.stage='creating' THEN r.creation_limit_minutes ELSE (s.limits->>(r.kind||':'||r.stage))::integer END) limit_minutes,
+   SELECT r.*,r.stage_since::text AS stage_since,u.phone, (CASE WHEN r.kind='proposal' AND r.stage='creating' THEN r.creation_limit_minutes ELSE (s.limits->>(r.kind||':'||r.stage))::integer END) limit_minutes,
     (now() AT TIME ZONE 'America/Sao_Paulo')::date notice_day
    FROM records r CROSS JOIN crm_stage_limit_settings s JOIN web_user_access u ON lower(u.email)=lower(r.recipient)
    WHERE s.id=1 AND u.enabled AND NULLIF(trim(u.phone),'') IS NOT NULL
@@ -42,14 +42,15 @@ export async function claimStageDelays(origin:string,limit:1|20=20) {
     AND (CASE WHEN r.kind='proposal' AND r.stage='creating' THEN r.creation_limit_minutes ELSE (s.limits->>(r.kind||':'||r.stage))::integer END)>0
     AND (CASE WHEN r.kind='proposal' AND r.stage='negotiation' THEN extract(epoch from (now()-r.stage_since))/60 ELSE crm_business_minutes(r.stage_since,now()) END) > (CASE WHEN r.kind='proposal' AND r.stage='creating' THEN r.creation_limit_minutes ELSE (s.limits->>(r.kind||':'||r.stage))::integer END)
     AND NOT EXISTS(SELECT 1 FROM crm_stage_delay_notifications n
-     WHERE n.kind=r.kind AND n.record_id=r.id AND n.stage=r.stage AND n.stage_since=r.stage_since
+     WHERE n.kind=r.kind AND n.record_id=r.id AND n.stage=r.stage AND date_trunc('milliseconds',n.stage_since)=date_trunc('milliseconds',r.stage_since)
       AND n.notice_day=(now() AT TIME ZONE 'America/Sao_Paulo')::date)
    ORDER BY r.stage_since,r.kind,r.id LIMIT $1`,[limit])).rows;
   const messages=[];
   for(const r of candidates) {
    const id=randomUUID(),token=randomUUID();
-   await c.query(`INSERT INTO crm_stage_delay_notifications(id,kind,record_id,stage,stage_since,notice_day,recipient,lease_token)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,[id,r.kind,r.id,r.stage,r.stage_since,r.notice_day,r.recipient,token]);
+   const inserted=await c.query(`INSERT INTO crm_stage_delay_notifications(id,kind,record_id,stage,stage_since,notice_day,recipient,lease_token)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING id`,[id,r.kind,r.id,r.stage,r.stage_since,r.notice_day,r.recipient,token]);
+   if(!inserted.rows.length)continue;
    const stage=crmStageDefinitions[r.kind as StageKind].find(([key])=>key===r.stage)?.[1]||r.stage;
    const name=r.kind==='proposal'?'Proposta':'Oportunidade',prefix=r.kind==='proposal'?'PROP':'OP';
    const path=r.kind==='proposal'?'/crm/propostas/'+r.id:'/crm?tab=opportunities&opportunity='+r.id;
