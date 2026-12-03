@@ -33,3 +33,9 @@ A primeira coleta dos novos estabelecimentos começa sem checkpoints anteriores.
 Não apague checkpoints da base antiga. Nenhuma OS será criada pelo integrador.
 
 Sem acesso SSH ao Ubuntu, gerar este pacote não significa que ele está instalado.
+
+## Complemento 0.2.9
+
+A versão 0.2.9 mantém esta configuração e aceita inventário vazio quando o
+estabelecimento ainda não possui nenhuma OS local. Havendo histórico local, a
+proteção contra reconciliação de exclusões com inventário vazio permanece ativa.

@@ -8,7 +8,12 @@ import {SafeError,log,safeError} from '../utils/logger.js';
 // Only an explicit not-found response is evidence. Network, permission and server
 // errors must never turn a local order into a deleted one.
 export async function reconcileDeletedOrders(db:Database,client:Pick<M8Client,'company'|'get'>,headers:HeaderSnapshot[],startedAt:Date){
- if(!headers.length)throw new SafeError('Inventário vazio: reconciliação de exclusões suspensa');
+ if(!headers.length){
+  const existing=await db.query('SELECT 1 FROM m8_ordens_servico WHERE company_id=$1 LIMIT 1',[client.company]);
+  if(existing.rows.length)throw new SafeError('Inventário vazio: reconciliação de exclusões suspensa');
+  log('EXCLUSAO_OS','Estabelecimento sem OS: nenhuma exclusão a reconciliar',{company:client.company});
+  return {deleted:0,unconfirmed:0};
+ }
  const present=headers.map(s=>String(s.header.id));
  const candidates=await db.query<{id_m8:string}>(`SELECT id_m8::text FROM m8_ordens_servico WHERE company_id=$1
   AND NOT(id_m8=ANY($2::bigint[])) AND status IS DISTINCT FROM 'Excluida' AND updated_at<=$3`,[client.company,present,startedAt]);

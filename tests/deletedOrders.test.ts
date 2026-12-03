@@ -34,6 +34,7 @@ test('missing orders require individual confirmation; outages preserve status; r
   assert.equal(local[1]!.payload._m8Deletion.previousStatus,'Pendente');
   assert.equal((await db.query<{status:string}>('SELECT status FROM m8_ordens_servico WHERE company_id=2')).rows[0]!.status,'Pendente');
   await assert.rejects(()=>reconcileDeletedOrders(adapter,{company:1,get:async()=>{throw Error('must not call');}},[],new Date()));
+  assert.deepEqual(await reconcileDeletedOrders(adapter,{company:29165,get:async()=>{throw Error('must not call');}},[],new Date()),{deleted:0,unconfirmed:0});
   // A slow detail request and an older inventory must not resurrect a deleted OS.
   const empty:Children={produtos:[],servicos:[],apontamentos:[],equipamentos:[],checklistRespostas:[],anexos:[],manutencoes:[]};
   await repo.persist(summaryHeaders({data:[rows[1]]})[0]!,empty,false,false,'00000000-0000-4000-8000-000000000000');
