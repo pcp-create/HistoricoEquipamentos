@@ -65,7 +65,7 @@ export async function claimVisitAlerts(origin: string, limit: 1 | 20 = 20, db=da
         id: "visit:" + r.id,
         token,
         number: r.customer_message ? reminderPhone(r.customer_phone)! : r.phone,
-        text: r.customer_message ? renderCustomerReminder(r.customer_message,{customer:r.customer||"cliente",visitor:r.visitor_name||r.seller,creator:r.creator_name||r.visitor_name||"nossa equipe",creatorPhone:r.creator_phone,contact:r.contact,visit:r.visit_at}) : `🔔 *Alerta de visita*\n${r.customer || r.customer_key}\n${new Date(r.visit_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}\nContato: ${r.contact}\n${r.outcome || r.description}\n${origin}/visitas`,
+        text: r.customer_message ? renderCustomerReminder(r.customer_message,{customer:r.customer||"cliente",visitor:r.visitor_name||r.seller,creator:r.creator_name||r.visitor_name||"nossa equipe",creatorId:r.customer_reminder?.creator,visitorId:r.seller,creatorPhone:r.creator_phone,contact:r.contact,visit:r.visit_at}) : `🔔 *Alerta de visita*\n${r.customer || r.customer_key}\n${new Date(r.visit_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}\nContato: ${r.contact}\n${r.outcome || r.description}\n${origin}/visitas`,
       });
     }
     await c.query("COMMIT");

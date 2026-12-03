@@ -44,3 +44,14 @@ test('queue reschedules, disables, skips cancelled visits and claims once withou
  assert.equal((await claimVisitAlerts('https://example.test',20,db)).length,0);
  }finally{await pg.close()}
 });
+
+test('scheduling wording compares user identities, preserves different people and supports saved defaults',()=>{
+ const values={customer:'Empresa',visitor:'João',creator:'João',creatorId:' joao@example.com ',visitorId:'JOAO@example.com',creatorPhone:'47999991234',visit:'2026-12-10T14:00:00Z'};
+ const same=renderCustomerReminder(defaultCustomerReminder,values);
+ assert.match(same,/conforme combinado/);assert.doesNotMatch(same,/conforme agendado com/);assert.match(same,/47999991234/);
+ const different=renderCustomerReminder(defaultCustomerReminder,{...values,creatorId:'other@example.com'});
+ assert.ok(different.includes('conforme agendado com *João*'));
+ assert.equal(renderCustomerReminder('Visita conforme agendado com *{criador_visita}*.',values),'Visita conforme combinado.');
+ assert.equal(renderCustomerReminder('Contato: *{criador_visita}*.',values),'Contato: *João*.');
+ assert.ok(renderCustomerReminder(defaultCustomerReminder,{...values,creatorId:undefined}).includes('conforme agendado com *João*'));
+});
