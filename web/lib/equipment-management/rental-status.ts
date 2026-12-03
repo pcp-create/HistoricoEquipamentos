@@ -94,7 +94,7 @@ export async function rentalStatuses(ids: string[]) {
  (o.data_abertura AT TIME ZONE 'America/Sao_Paulo')::date::text AS contract_start,
  (o.data_entrega AT TIME ZONE 'America/Sao_Paulo')::date::text AS contract_end,COALESCE(o.emissao,o.data_abertura) AS order_date
  FROM links l JOIN m8_ordens_servico o ON o.company_id=l.company_id AND o.id_m8=l.order_id
- WHERE o.company_id IN(1,2,27404) AND o.status IN('Pendente','Processado')
+ WHERE o.company_id IN(1,2,27404,29164,29165) AND o.status IN('Pendente','Processado')
  ORDER BY order_date DESC NULLS LAST,o.id_m8::text DESC,o.company_id DESC`,
       [ids],
     )
@@ -104,7 +104,7 @@ export async function rentalStatuses(ids: string[]) {
       `SELECT product_id::text AS id,
       CASE WHEN count(*)=count(stock) THEN sum(stock)::text END AS total
      FROM m8_product_stock WHERE product_id=ANY($1::bigint[])
-     AND company_id IN(1,2,27404) GROUP BY product_id`,
+     AND company_id IN(1,2,27404,29164,29165) GROUP BY product_id`,
       [ids],
     )
   ).rows;

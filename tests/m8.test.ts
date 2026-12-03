@@ -12,8 +12,8 @@ const config = m8Config(env);
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 const noWait = async () => {};
 
-test('three companies by default, legacy alias and explicit list precedence', () => {
-  assert.deepEqual(config.companies, [1, 2, 27404]);
+test('five establishments by default, legacy alias and explicit list precedence', () => {
+  assert.deepEqual(config.companies, [1, 2, 27404, 29164, 29165]);
   assert.deepEqual(m8Config({ ...env, M8_COMPANY: '2' }).companies, [2]);
   assert.deepEqual(m8Config({ ...env, M8_COMPANY: '1', M8_COMPANIES: '1,2,27404,1' }).companies, [1, 2, 27404]);
   assert.throws(() => m8Config({ ...env, M8_COMPANIES: '1,,2' }));

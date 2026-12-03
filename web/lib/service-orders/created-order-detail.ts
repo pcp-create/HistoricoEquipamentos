@@ -10,7 +10,7 @@ export async function createdOrderDetail(
   id: string,
   importedAt?: string | null,
 ) {
-  if (!["1", "2", "27404"].includes(company) || !/^[1-9]\d{0,9}$/.test(id))
+  if (!["1", "2", "27404", "29164", "29165"].includes(company) || !/^[1-9]\d{0,9}$/.test(id))
     return null;
   const found = await database().query(
     importedAt

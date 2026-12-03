@@ -1,5 +1,9 @@
 import {alertKey,checklistAlertSignature,checklistAlerts,pendingChecklistAlerts,type ChecklistAlert} from './checklist-alerts';
 
+export function reviewedOrderOperations(operations:any[]):any[] {
+ return operations.filter(o=>['reviewed','completed'].includes(o.status));
+}
+
 /** Snapshot identity changes whenever an operation is added, removed, edited or reopened. */
 export function orderReviewSignature(operations:any[]):string {
  return JSON.stringify(operations.map(o=>[String(o.id),Number(o.version),o.status]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));

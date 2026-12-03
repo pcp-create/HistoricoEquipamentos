@@ -1028,7 +1028,7 @@ function OpportunityDialog({
                 value={form.company}
                 onChange={(e) => change("company", e.target.value)}
               >
-                {["1", "2", "27404"].map((id) => (
+                {(form.company === "27404" ? ["1", "2", "27404", "29164", "29165"] : ["1", "2", "29164", "29165"]).map((id) => (
                   <option key={id} value={id}>
                     {companyName(id)}
                   </option>

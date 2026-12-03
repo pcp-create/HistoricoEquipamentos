@@ -276,7 +276,7 @@ export default function MaterialDashboard() {
                 onChange={(e) => field("company", e.target.value)}
               >
                 <option value="">Todas, separadas no ranking</option>
-                {["1", "2", "27404"].map((c) => (
+                {["1", "2", "29164", "29165"].map((c) => (
                   <option key={c} value={c}>
                     {companyName(c)}
                   </option>

@@ -380,7 +380,7 @@ export default function CommercialManagement({
             </button>
           </section>
           <p className="sp-footnote">
-            O registro congela as três empresas e a meta desta competência com
+            O registro congela as empresas do grupo e a meta desta competência com
             os dados integrados no momento. A automação diária registra o fechamento do dia anterior às 00h (Brasília). Você também pode usar “Registrar parcial agora” para capturas adicionais.
           </p>
         </div>

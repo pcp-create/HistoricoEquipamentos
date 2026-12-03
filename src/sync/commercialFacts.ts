@@ -17,7 +17,7 @@ export async function syncCommercialFacts(
   kind: CommercialKind,
   shouldStop?: () => boolean,
 ) {
-  if (![1, 2, 27404].includes(client.company))
+  if (![1, 2, 27404, 29164, 29165].includes(client.company))
     throw new SafeError("Empresa fora do escopo comercial");
   // 81020/81021 belong to quotes/purchases; financial facts use a separate range.
   const lock = 81030 + Object.keys(commercialEndpoints).indexOf(kind);

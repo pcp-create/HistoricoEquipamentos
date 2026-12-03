@@ -11,7 +11,7 @@ export async function workshopRentalWarning(visitId:string) {
  WHERE v.id=$1 AND COALESCE(v.source->>'entryKind','equipment')='equipment'
  AND v.exited_at IS NULL AND v.reconciled_out_at IS NULL
  AND p.esta_excluido IS NOT TRUE AND ${approvedMaterialSql('p')}
- AND o.company_id IN(1,2,27404) AND o.tipo_id::text='8' AND o.status='Pendente'
+ AND o.company_id IN(1,2,27404,29164,29165) AND o.tipo_id::text='8' AND o.status='Pendente'
  ORDER BY company,id`,[visitId])).rows;
  return {orders};
 }

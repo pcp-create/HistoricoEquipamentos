@@ -21,7 +21,7 @@ export async function createPlanQuote(input: any, user: AuthUser) {
     !/^[1-9]\d{0,17}$/.test(input.equipment) ||
     !Number.isSafeInteger(input.version) ||
     input.version < 1 ||
-    !["1", "2", "27404"].includes(input.company) ||
+    !["1", "2", "27404", "29164", "29165"].includes(input.company) ||
     typeof input.clientId !== "string" ||
     !/^\d{0,18}$/.test(input.clientId)
   )

@@ -16,7 +16,7 @@ export async function GET(req: Request) {
       );
     const rows = (
       await database().query(
-        `SELECT o.company_id,o.id_m8::text id,coalesce(o.numero_sequencia,o.id_m8)::text number,o.cliente_nome customer FROM m8_ordens_servico o WHERE o.company_id IN(1,2,27404) AND (o.id_m8=$1 OR o.numero_sequencia=$1) AND ($2::bigint IS NULL OR EXISTS(SELECT 1 FROM m8_order_equipment_links l WHERE l.company_id=o.company_id AND l.order_id=o.id_m8 AND l.equipment_id=$2 AND NOT l.stale)) ORDER BY o.company_id,o.id_m8 LIMIT 20`,
+        `SELECT o.company_id,o.id_m8::text id,coalesce(o.numero_sequencia,o.id_m8)::text number,o.cliente_nome customer FROM m8_ordens_servico o WHERE o.company_id IN(1,2,27404,29164,29165) AND (o.id_m8=$1 OR o.numero_sequencia=$1) AND ($2::bigint IS NULL OR EXISTS(SELECT 1 FROM m8_order_equipment_links l WHERE l.company_id=o.company_id AND l.order_id=o.id_m8 AND l.equipment_id=$2 AND NOT l.stale)) ORDER BY o.company_id,o.id_m8 LIMIT 20`,
         [number, equipment],
       )
     ).rows;

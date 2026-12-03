@@ -5,7 +5,7 @@ import {m8Session,M8RequestError} from './m8';
 import {OrderInputError,positiveId} from './model';
 export const attachmentMaxBytes=3*1024*1024;
 export function attachmentTarget(company:string,order:string){
- if(!['1','2','27404'].includes(company))throw new OrderInputError('Empresa inválida.');
+ if(!['1','2','27404','29164','29165'].includes(company))throw new OrderInputError('Empresa inválida.');
  positiveId(order,'a OS');return `/v1/assistenciatecnica/ordemservico/${order}/anexo`;
 }
 export function attachmentName(value:string){

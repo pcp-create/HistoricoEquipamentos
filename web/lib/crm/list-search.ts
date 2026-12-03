@@ -14,7 +14,7 @@ export function crmListSearchSql(kind:string){
   'number',"COALESCE(proposal_code,'PROP-'||number)",'equipment_name','seller_name','creator_name','type_name','opportunity_number',"'OP-'||opportunity_number",'order_id',"'OS-'||order_id",labels('status',statusLabels),'total_cents/100.0',money('total_cents/100.0'),"to_char(updated_at AT TIME ZONE 'America/Sao_Paulo','DD/MM/YYYY HH24:MI:SS')"
  ]:[
   'order_id',"'OS-'||order_id",'customer_trade_name','customer_document',"regexp_replace(customer_document,'[^0-9]','','g')", "regexp_replace(regexp_replace(customer_document,'[^0-9]','','g'),'^(..)(...)(...)(....)(..)$','\\1.\\2.\\3/\\4-\\5')",
-  "CASE company_id WHEN 1 THEN 'RJ Industria' WHEN 2 THEN 'Serrana' WHEN 27404 THEN 'Criciúma' ELSE company_id::text END",
+  "CASE company_id WHEN 1 THEN 'RJ Industria' WHEN 2 THEN 'Serrana' WHEN 27404 THEN 'Criciúma' WHEN 29164 THEN 'Criciúma' WHEN 29165 THEN 'Oeste' ELSE company_id::text END",
   'proposal_number',"COALESCE(proposal_code,'PROP-'||proposal_number)",'opportunity_number',"'OP-'||opportunity_number",labels('status',statusLabels),"to_char(updated_at AT TIME ZONE 'America/Sao_Paulo','DD/MM/YYYY HH24:MI:SS')"
  ];
  const fold=(sql:string)=>`translate(lower(${sql}),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc')`;

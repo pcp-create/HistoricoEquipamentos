@@ -3,6 +3,7 @@ export const evolutionCompanies = [
   { id: "1", name: "RJ Indústria", short: "RJ Indústria" },
   { id: "2", name: "RJ Serrana", short: "Serrana" },
   { id: "27404", name: "Criciúma Compressores", short: "Criciúma" },
+  { id: "29165", name: "Oeste", short: "Oeste" },
   { id: "rj-equipamentos", name: "RJ Equipamentos", short: "RJ Equipamentos" },
 ];
 export const monthNames = [
@@ -135,6 +136,8 @@ export function buildEvolution(
       };
     }),
   }));
+  const equipmentIndex = series.findIndex(row => row.company === "rj-equipamentos");
+  const startPeriods: Record<string,string> = {"1":"2012-01","2":"2019-04","27404":"2024-07","29165":"2026-12","rj-equipamentos":"9999-12"};
   const consolidated = {
     company: "all",
     years: series[0].years.map((_, index) => {
@@ -155,14 +158,14 @@ export function buildEvolution(
               (cell, i) =>
                 cell.amount == null &&
                 `${year}-${String(month + 1).padStart(2, "0")}` >=
-                  ["2012-01", "2019-04", "2024-07", "9999-12"][i],
+                  startPeriods[series[i].company],
             ),
           };
         }
         if (historical)
           return {
-            amount: sum([historical.months[month], cells[3].amount]),
-            source: historical.months[month] != null || cells[3].amount != null ? "spreadsheet" : null,
+            amount: sum([historical.months[month], cells[equipmentIndex].amount]),
+            source: historical.months[month] != null || cells[equipmentIndex].amount != null ? "spreadsheet" : null,
             count: 0,
           };
         return {
@@ -182,7 +185,7 @@ export function buildEvolution(
       const total = annualOnly
         ? sum(companyYears.map((row) => row.total))
         : historical && noSystem
-          ? sum([historical.total, companyYears[3].total])
+          ? sum([historical.total, companyYears[equipmentIndex].total])
           : sum(months.map((cell) => cell.amount));
       return {
         year,

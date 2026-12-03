@@ -14,7 +14,7 @@ export function planReturnPath(value: string | null): string {
     if(crmProposal)return url.pathname;
     if(url.pathname==="/OrdemServico/editar"){
       const company=url.searchParams.get("empresa"),id=url.searchParams.get("id");
-      return company&&["1","2","27404"].includes(company)&&id&&/^[1-9]\d{0,9}$/.test(id)?url.pathname+"?empresa="+company+"&id="+id:"/historico";
+      return company&&["1","2","27404","29164","29165"].includes(company)&&id&&/^[1-9]\d{0,9}$/.test(id)?url.pathname+"?empresa="+company+"&id="+id:"/historico";
     }
     const params = new URLSearchParams();
     for (const key of (url.pathname === "/equipamentos" || Object.values(equipmentSections).some(section=>section.href===url.pathname))

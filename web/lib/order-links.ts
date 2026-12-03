@@ -3,7 +3,7 @@ import { database } from "./db";
 export class OrderLinkInputError extends Error {}
 export class OrderLinkConflict extends Error {}
 function validate(company: string, id: string) {
-  if (!["1", "2", "27404"].includes(company) || !/^[1-9]\d{0,17}$/.test(id))
+  if (!["1", "2", "27404", "29164", "29165"].includes(company) || !/^[1-9]\d{0,17}$/.test(id))
     throw new OrderLinkInputError("OS inválida.");
 }
 export async function orderLinks(
@@ -24,7 +24,7 @@ export async function orderLinks(
     const terms = query.trim().split(/\s+/).filter(Boolean);
     const rows = (
       await database().query(
-        `SELECT company_id,id_m8::text id,coalesce(numero_sequencia,id_m8)::text number,cliente_nome, equipamento,status_lancamento_nome FROM m8_ordens_servico o WHERE company_id IN(1,2,27404) AND NOT(company_id=$1 AND id_m8=$2) AND NOT EXISTS(SELECT 1 FROM unnest($3::text[]) term WHERE strpos(lower(concat_ws(' ',numero_sequencia,id_m8,cliente_nome,equipamento,status_lancamento_nome)),lower(term))=0) ORDER BY coalesce(emissao,data_abertura) DESC NULLS LAST,company_id,id_m8 DESC LIMIT 51 OFFSET $4`,
+        `SELECT company_id,id_m8::text id,coalesce(numero_sequencia,id_m8)::text number,cliente_nome, equipamento,status_lancamento_nome FROM m8_ordens_servico o WHERE company_id IN(1,2,27404,29164,29165) AND NOT(company_id=$1 AND id_m8=$2) AND NOT EXISTS(SELECT 1 FROM unnest($3::text[]) term WHERE strpos(lower(concat_ws(' ',numero_sequencia,id_m8,cliente_nome,equipamento,status_lancamento_nome)),lower(term))=0) ORDER BY coalesce(emissao,data_abertura) DESC NULLS LAST,company_id,id_m8 DESC LIMIT 51 OFFSET $4`,
         [company, id, terms, page * 50],
       )
     ).rows;

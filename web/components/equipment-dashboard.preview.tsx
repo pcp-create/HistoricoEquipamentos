@@ -137,7 +137,7 @@ function EquipmentPhoto({ id, name, allowAddPhotos }: { id: string; name: string
   return (
     <div ref={container} className="equipment-photo-slot">
       {visible && (
-        <MaterialPhoto id={id} name={name} companies={[1, 2, 27404]} compact allowAddPhotos={allowAddPhotos} />
+        <MaterialPhoto id={id} name={name} companies={[1, 2, 27404, 29164, 29165]} compact allowAddPhotos={allowAddPhotos} />
       )}
     </div>
   );
@@ -1600,7 +1600,7 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
                 <section className="manual-card">
                   <h2>Últimas OS do equipamento</h2>
                   <p className="muted">
-                    Até 30 OS das três empresas. Vínculos por observações são
+                    Até 30 OS das empresas do grupo. Vínculos por observações são
                     identificados; associações pendentes de revisão não entram
                     nesta lista.
                   </p>

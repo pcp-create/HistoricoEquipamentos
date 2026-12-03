@@ -90,8 +90,9 @@ export function parseOrder(value: unknown, editing = false, equipmentRequired?:b
   )
     throw new OrderInputError("Selecione o frete.");
   else out.freight = String(b.freight);
-  if (!["1", "2", "27404"].includes(out.company))
+  if (!["1", "2", "27404", "29164", "29165"].includes(out.company))
     throw new OrderInputError("Empresa inválida.");
+  if (!editing && out.company === "27404") throw new OrderInputError("Para novas OS da Criciúma, selecione o estabelecimento 29164. O 27404 permanece disponível apenas para o histórico.");
   if (
     b.technician != null &&
     b.technician !== "" &&

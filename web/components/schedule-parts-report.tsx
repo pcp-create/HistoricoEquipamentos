@@ -8,7 +8,7 @@ import './schedule-parts-report.css';
 const qty=(n:number|null)=>n==null?'Não confirmado':n.toLocaleString('pt-BR',{maximumFractionDigits:3});
 const date=(d:string|null)=>d?d.slice(0,10).split('-').reverse().join('/'):'Sem previsão';
 const stamp=(d:string|null)=>d?new Date(d).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Não coletado';
-const company=(n:number)=>({1:'RJ Indústria',2:'Serrana',27404:'Criciúma'}[n]||String(n));
+const company=(n:number)=>({1:'RJ Indústria',2:'Serrana',27404:'Criciúma',29164:'Criciúma',29165:'Oeste'}[n]||String(n));
 export default function PartsReport(){
  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date());
  const [data,setData]=useState<Report|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),[refresh,setRefresh]=useState(0),[exporting,setExporting]=useState(false);

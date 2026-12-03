@@ -8,7 +8,7 @@ export async function invoiceKind(
   id: string,
   session = m8Session,
 ): Promise<InvoiceKind> {
-  if (![1, 2, 27404].includes(company) || !/^[1-9]\d{0,14}$/.test(id))
+  if (![1, 2, 27404, 29164, 29165].includes(company) || !/^[1-9]\d{0,14}$/.test(id))
     throw Error("Documento inválido");
   const m8 = await session(company);
   async function hasItems(kind: "produto" | "servico") {

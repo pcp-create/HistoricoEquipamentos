@@ -45,7 +45,7 @@ export async function materializeCreatedOrder(c:any,row:any){
  return true;
 }
 export async function ensureCreatedOrderProjection(company:string|number,id:string|number,transaction?:any){
- if(![1,2,27404].includes(Number(company))||!/^\d+$/.test(String(id)))return false;
+ if(![1,2,27404,29164,29165].includes(Number(company))||!/^\d+$/.test(String(id)))return false;
  const c=transaction||await database().connect();
  try{
   if(!transaction)await c.query('BEGIN READ WRITE');

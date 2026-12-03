@@ -47,7 +47,7 @@ export async function GET(r: Request) {
         throw new InspectionInputError("Página inválida.");
       const rows = (
         await database().query(
-          `SELECT person_id::text AS id,name,concat_ws(' · ',document,payload->>'municipioNome',payload->>'ufSigla') detail FROM (SELECT DISTINCT ON(person_id) person_id,name,document,payload FROM m8_customer_directory WHERE company_id IN(1,2,27404) ORDER BY person_id,(company_id=1) DESC,collected_at DESC)d WHERE concat_ws(' ',name,document,payload->>'municipioNome') ILIKE ALL($1::text[]) ORDER BY name,person_id LIMIT 31 OFFSET $2`,
+          `SELECT person_id::text AS id,name,concat_ws(' · ',document,payload->>'municipioNome',payload->>'ufSigla') detail FROM (SELECT DISTINCT ON(person_id) person_id,name,document,payload FROM m8_customer_directory WHERE company_id IN(1,2,27404,29164,29165) ORDER BY person_id,(company_id=1) DESC,collected_at DESC)d WHERE concat_ws(' ',name,document,payload->>'municipioNome') ILIKE ALL($1::text[]) ORDER BY name,person_id LIMIT 31 OFFSET $2`,
           [searchPatterns((p.get("q") || "").slice(0, 200)), (page - 1) * 30],
         )
       ).rows;

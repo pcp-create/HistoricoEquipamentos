@@ -64,8 +64,8 @@ export async function quoteLookup(p: URLSearchParams): Promise<{
     const rows = (
       await db.query(
         `WITH clients AS (
- SELECT person_id AS id,name,document,company_id,0 AS priority FROM m8_customer_directory WHERE company_id IN(1,2,27404)
- UNION ALL SELECT cliente_id,cliente_nome,cliente_cpf_cnpj,company_id,1 FROM m8_ordens_servico WHERE company_id IN(1,2,27404) AND cliente_id IS NOT NULL
+ SELECT person_id AS id,name,document,company_id,0 AS priority FROM m8_customer_directory WHERE company_id IN(1,2,27404,29164,29165)
+ UNION ALL SELECT cliente_id,cliente_nome,cliente_cpf_cnpj,company_id,1 FROM m8_ordens_servico WHERE company_id IN(1,2,27404,29164,29165) AND cliente_id IS NOT NULL
  ), distinct_clients AS (SELECT DISTINCT ON(id) id,name,document FROM clients ORDER BY id,priority,company_id)
  SELECT id::text,name,document FROM distinct_clients WHERE concat_ws(' ',name,document,id) ILIKE ALL($1::text[]) ORDER BY name LIMIT 31`,
         [pattern],
@@ -81,13 +81,13 @@ export async function quoteLookup(p: URLSearchParams): Promise<{
         `WITH registry AS (
  SELECT DISTINCT e.equipment_id::text,e.name,COALESCE(e.model,'') AS model,COALESCE(e.serial,'') AS serial,e.serial_source,'Cadastro do cliente' AS source
  FROM m8_equipment_catalog e JOIN m8_person_equipment p ON p.equipment_id=e.equipment_id AND p.present
- WHERE e.present AND p.person_id=$1 AND p.company_id IN(1,2,27404)
+ WHERE e.present AND p.person_id=$1 AND p.company_id IN(1,2,27404,29164,29165)
  ), historical AS (
  SELECT COALESCE(o.produto_equipamento_id::text,'') AS equipment_id,COALESCE(NULLIF(o.equipamento,''),NULLIF(e.equipamento_modelo,''),o.modelo_equipamento,'Equipamento') AS name,
  COALESCE(NULLIF(e.equipamento_modelo,''),o.modelo_equipamento,'') AS model,
  COALESCE(NULLIF(e.numero_serie,''),NULLIF(o.numero_serie,''),o.serie,'') AS serial,NULL::text AS serial_source,'Histórico da OS' AS source
  FROM m8_ordens_servico o LEFT JOIN m8_equipamentos e ON e.company_id=o.company_id AND e.ordem_servico_id=o.id_m8
- WHERE o.company_id IN(1,2,27404) AND o.cliente_id=$1
+ WHERE o.company_id IN(1,2,27404,29164,29165) AND o.cliente_id=$1
  ), combined AS (SELECT * FROM registry UNION SELECT DISTINCT * FROM historical h WHERE NOT EXISTS(SELECT 1 FROM registry r WHERE r.serial<>'' AND r.serial=regexp_replace(upper(h.serial),'[^A-Z0-9]','','g')))
  SELECT * FROM combined WHERE concat_ws(' ',name,model,serial,equipment_id) ILIKE ALL($2::text[])
  ORDER BY source,name,model,serial LIMIT 301`,
@@ -156,7 +156,7 @@ export async function quoteHistory(
       ($2<>'' AND upper(COALESCE(o.observacao,'')) ~ $4) AS observation_link
       FROM m8_ordens_servico o
     JOIN integracao_m8_os_sync sync ON sync.company_id=o.company_id AND sync.ordem_servico_id=o.id_m8
-    WHERE o.company_id IN(1,2,27404) AND o.cliente_id=$1 AND o.status='Processado' AND sync.finalized IS TRUE AND sync.pending IS FALSE
+    WHERE o.company_id IN(1,2,27404,29164,29165) AND o.cliente_id=$1 AND o.status='Processado' AND sync.finalized IS TRUE AND sync.pending IS FALSE
     AND (${customerOnly ? "($2='' AND $3='') OR " : ""}($2<>'' AND (
       regexp_replace(upper(COALESCE(o.numero_serie,'')),'[^A-Z0-9]','','g')=$2
       OR regexp_replace(upper(COALESCE(o.serie,'')),'[^A-Z0-9]','','g')=$2
@@ -273,7 +273,7 @@ export async function quoteHistory(
     ).rows;
     services.forEach((r) => add(serviceItem(r, c, customerOnly?"Histórico do cliente":"Histórico do equipamento")));
     warnings.push(
-      "Histórico das empresas 1, 2 e 27404, restrito ao cliente e, quando informado, ao equipamento ou à série, em OS processadas com coleta concluída. Quantidades anteriores são referência, não consumo previsto. Se a OS contém várias máquinas, seus itens podem pertencer a outro equipamento da mesma OS.",
+      "Histórico de RJ Indústria, Serrana, Criciúma (estabelecimentos antigo e novo) e Oeste, restrito ao cliente e, quando informado, ao equipamento ou à série, em OS processadas com coleta concluída. Quantidades anteriores são referência, não consumo previsto. Se a OS contém várias máquinas, seus itens podem pertencer a outro equipamento da mesma OS.",
     );
   } else
     warnings.push(
@@ -359,7 +359,7 @@ export async function quoteSuggestions(p: URLSearchParams) {
       await db.query(
         `WITH matches AS (
           SELECT code,product_id,array_agg(DISTINCT field) AS fields
-          FROM ${catalogProductCodesSql} AS indexed WHERE company_id IN (1,2,27404) AND code=ANY($1::text[])
+          FROM ${catalogProductCodesSql} AS indexed WHERE company_id IN (1,2,27404,29164,29165) AND code=ANY($1::text[])
           GROUP BY code,product_id
         )
         SELECT x.code,c.company_id,c.product_id::text,c.name,c.unit,
@@ -367,7 +367,7 @@ export async function quoteSuggestions(p: URLSearchParams) {
           c.payload->>'codigoSimilaridade' AS similarity,x.fields,
           ('referenciaFabricante'=ANY(x.fields)) AS genuine,
           p.sale_price,p.minimum_price,p.price_at,p.unit AS price_unit
-        FROM matches x JOIN m8_product_catalog c ON c.product_id=x.product_id AND c.company_id IN (1,2,27404)
+        FROM matches x JOIN m8_product_catalog c ON c.product_id=x.product_id AND c.company_id IN (1,2,27404,29164,29165)
         LEFT JOIN m8_product_current p ON p.company_id=1 AND p.product_id=c.product_id
         ORDER BY ('referenciaFabricante'=ANY(x.fields)) DESC,c.product_id,c.company_id`,
         [codes],

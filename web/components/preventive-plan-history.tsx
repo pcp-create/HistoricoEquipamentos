@@ -109,7 +109,7 @@ export default function PreventivePlanHistory({
       <h4>Sugestões do histórico da máquina</h4>
       <p className="muted">
         Materiais e serviços de OS processadas, com coleta concluída e materiais
-        aprovados, nas três empresas. A busca considera cliente e série; sem
+        aprovados, nos estabelecimentos do grupo. A busca considera cliente e série; sem
         série válida, utiliza o ID do equipamento. O modelo não restringe o
         histórico.
       </p>

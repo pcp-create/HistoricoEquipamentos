@@ -8,7 +8,7 @@ export async function refreshProjectionOrder(
   id: string,
   session = m8Session,
 ) {
-  if (![1, 2, 27404].includes(company) || !/^[1-9]\d*$/.test(id))
+  if (![1, 2, 27404, 29164, 29165].includes(company) || !/^[1-9]\d*$/.test(id))
     throw Error("OS inválida");
   const m8 = await session(company);
   const result = await m8(

@@ -26,9 +26,9 @@ export async function quoteCatalog(p: URLSearchParams) {
     kind === "material"
       ? `SELECT DISTINCT ON(product_id) product_id AS id,company_id,name,unit,sale_price,minimum_price,collected_at,
          concat_ws(' ',payload->>'codigoIdentificacaoInterno',payload->>'referenciaFabricante',payload->>'codigoSimilaridade') AS aliases
-       FROM m8_product_catalog WHERE company_id IN(1,2,27404) ORDER BY product_id,company_id`
+       FROM m8_product_catalog WHERE company_id IN(1,2,27404,29164,29165) ORDER BY product_id,company_id`
       : `SELECT DISTINCT ON(service_id) service_id AS id,company_id,name,unit,sale_price,minimum_price,collected_at,internal_code AS aliases
-       FROM m8_service_catalog WHERE company_id IN(1,2,27404) ORDER BY service_id,company_id`;
+       FROM m8_service_catalog WHERE company_id IN(1,2,27404,29164,29165) ORDER BY service_id,company_id`;
   const scope=p.get("catalogScope")||"all";
   if(!["all","equipment","customer","general"].includes(scope))throw new QuoteValidation("Visão de produtos inválida.");
   const prioritizeHistory = kind === "material" && (p.get("historyFirst") === "1" || scope!=="all");
@@ -48,7 +48,7 @@ export async function quoteCatalog(p: URLSearchParams) {
           ))) AS history_sale
         FROM m8_os_produtos p JOIN m8_ordens_servico o ON o.company_id=p.company_id AND o.id_m8=p.ordem_servico_id
         JOIN integracao_m8_os_sync sync ON sync.company_id=o.company_id AND sync.ordem_servico_id=o.id_m8
-        WHERE o.company_id IN(1,2,27404) AND o.status='Processado' AND sync.finalized AND NOT sync.pending
+        WHERE o.company_id IN(1,2,27404,29164,29165) AND o.status='Processado' AND sync.finalized AND NOT sync.pending
           AND p.esta_excluido IS NOT TRUE AND ${approvedMaterialSql("p")} AND p.quantidade>0
         GROUP BY p.produto_id
       ) SELECT c.*,COALESCE(r.in_history,false) AS in_history,COALESCE(r.in_customer,false) AS in_customer FROM catalog c LEFT JOIN sales_rank r ON r.id=c.id
@@ -77,7 +77,7 @@ export async function quoteCatalog(p: URLSearchParams) {
       CASE WHEN count(l.total)=count(*) THEN sum(l.total) END AS total
     FROM lines l JOIN m8_ordens_servico o ON o.company_id=l.company_id AND o.id_m8=l.ordem_servico_id
     JOIN integracao_m8_os_sync sync ON sync.company_id=o.company_id AND sync.ordem_servico_id=o.id_m8
-    WHERE o.company_id IN(1,2,27404) AND o.status='Processado' AND sync.finalized AND NOT sync.pending
+    WHERE o.company_id IN(1,2,27404,29164,29165) AND o.status='Processado' AND sync.finalized AND NOT sync.pending
     GROUP BY l.id,l.unit,l.company_id,l.ordem_servico_id,o.emissao,o.data_abertura,o.cliente_nome,o.numero_sequencia,o.id_m8
   ) SELECT DISTINCT ON(id,unit) *,total/quantity AS unit_price FROM sales
     ORDER BY id,unit,used_at DESC NULLS LAST,ordem_servico_id DESC,company_id`,

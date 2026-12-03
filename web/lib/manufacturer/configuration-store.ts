@@ -109,7 +109,7 @@ export async function saveCatalogRecords(input: unknown, email: string) {
     if (internalIds.length) {
       const found = (
         await client.query(
-          "SELECT DISTINCT product_id::text AS id FROM m8_product_catalog WHERE product_id=ANY($1::bigint[]) AND company_id IN(1,2,27404)",
+          "SELECT DISTINCT product_id::text AS id FROM m8_product_catalog WHERE product_id=ANY($1::bigint[]) AND company_id IN(1,2,27404,29164,29165)",
           [internalIds],
         )
       ).rows.map((r) => r.id);
@@ -226,7 +226,7 @@ export async function updateCatalogItem(input: any, email: string) {
         code?.startsWith("M8:") &&
         !(
           await client.query(
-            "SELECT 1 FROM m8_product_catalog WHERE product_id=$1 AND company_id IN(1,2,27404) LIMIT 1",
+            "SELECT 1 FROM m8_product_catalog WHERE product_id=$1 AND company_id IN(1,2,27404,29164,29165) LIMIT 1",
             [code.slice(3)],
           )
         ).rowCount

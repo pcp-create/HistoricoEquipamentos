@@ -50,7 +50,7 @@ export function parseFilters(params: URLSearchParams): Filters {
     throw new Error("Código de produto inválido");
   if (text("q", 200).split(/\s+/).filter(Boolean).length > 12)
     throw new Error("Use até 12 palavras na pesquisa");
-  if (company && !["1", "2", "27404"].includes(company))
+  if (company && !["1", "2", "27404", "29164", "29165"].includes(company))
     throw new Error("Empresa inválida");
   const from = date("from"),
     to = date("to");

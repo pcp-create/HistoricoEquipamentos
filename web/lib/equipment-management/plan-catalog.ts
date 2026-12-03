@@ -21,7 +21,7 @@ export async function planCatalog(
     const rows = (
       await c.query(
         `SELECT DISTINCT ON(${id}) ${id}::text AS id,name,unit,sale_price::text,minimum_price::text
-      FROM ${table} WHERE ${id}=ANY($1::bigint[]) AND company_id IN(1,2,27404)
+      FROM ${table} WHERE ${id}=ANY($1::bigint[]) AND company_id IN(1,2,27404,29164,29165)
       ORDER BY ${id},(company_id=$2) DESC,company_id`,
         [ids, Number(company)],
       )

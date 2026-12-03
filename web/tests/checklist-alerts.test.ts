@@ -54,6 +54,7 @@ test('order review atomically groups alerts across operations and controls final
  await query("INSERT INTO web_service_operations(id,schedule_id,position,status,document,updated_by) VALUES($1,1,1,'awaiting_review',$2,'test')",[operationId,JSON.stringify({description:'Inspeção',responsible:'assignee@test.com',checklistRun:run})]);
  const admin='assignee@test.com';
  const body={action:'review',scheduleId:'1',operationId,version:1};
+ await assert.rejects(mutateSchedule({action:'order_review',scheduleId:'1',signature:orderReviewSignature((await query('SELECT * FROM web_service_operations')).rows),alertTasks:[]},admin),/Revise ao menos uma operação/);
  await assert.rejects(mutateSchedule(body,admin),/foto/);
  const reviewedRun={...run,stages:{s:{...run.stages.s,details:{status:{comment:'Vazamento identificado',photos:['1']}}}}};
  await query("UPDATE web_service_operations SET document=jsonb_set(document,'{checklistRun}',$1::jsonb)",[JSON.stringify(reviewedRun)]);
@@ -75,7 +76,7 @@ test('order review atomically groups alerts across operations and controls final
  await assert.rejects(checklistPdf(operationId,admin),/operação/);
  const getOps=async()=>(await query('SELECT * FROM web_service_operations ORDER BY position')).rows;
  let ops=await getOps();
- await assert.rejects(mutateSchedule({action:'order_review',scheduleId:'1',signature:orderReviewSignature(ops),alertTasks:[]},admin),/todas as operações/);
+ await assert.rejects(mutateSchedule({action:'order_review',scheduleId:'1',signature:orderReviewSignature(ops),alertTasks:[]},admin),/Distribua/);
  await mutateSchedule({...body,operationId:op2},admin);
  ops=await getOps();
  const alerts=orderChecklistAlerts(ops);
@@ -101,7 +102,14 @@ test('order review atomically groups alerts across operations and controls final
  await query("UPDATE web_service_operations SET document=jsonb_set(document,'{checklistRun,stages,s,details}', '{}'::jsonb) WHERE id=$1",[noAlertOperation]);
  const selection={scheduleId:'1',operationIds:[operationId],mode:'complete'};
  await assert.rejects(orderReportPdf(selection,admin),/alerta/);
+ const pendingOperation='10000000-0000-4000-8000-000000000005';
+ await query("INSERT INTO web_service_operations(id,schedule_id,position,status,document,updated_by) VALUES($1,1,5,'awaiting_review',$2,'test')",[pendingOperation,JSON.stringify({description:'Tratativa futura',responsible:admin,checklistRun:reviewedRun})]);
+ request.signature=orderReviewSignature(await getOps());
  const result=await mutateSchedule({...request,alertTasks:grouped},admin);
+ assert.deepEqual(result.orderReview.excludedOperationIds,[pendingOperation]);
+ assert.match(await orderReviewExportReason({query},'1'),/pendente/);
+ assert.equal((await getOps()).find((o:any)=>o.id===pendingOperation).status,'awaiting_review');
+ assert.deepEqual(await mutateSchedule({...request,alertTasks:grouped},admin),JSON.parse(JSON.stringify(result)));
  assert.equal((await query('SELECT status FROM web_field_time_requests WHERE id=$1',[requestId])).rows[0].status,'pending');
  const records=result.orderReview.checklistAlertTasks;
  assert.equal(records.length,1);assert.equal(records[0].alerts.length,2);
@@ -121,6 +129,11 @@ test('order review atomically groups alerts across operations and controls final
   assert.equal(all.model.mode,mode);assert.deepEqual(all.model.chapters.map(c=>c.id),[operationId,op2,noAlertOperation]);
  }
 
+ await query('DELETE FROM web_service_operations WHERE id=$1',[pendingOperation]);
+ request.signature=orderReviewSignature(await getOps());
+ const updated=await mutateSchedule({...request,alertTasks:[]},admin);
+ result.orderReview=updated.orderReview;
+ assert.equal(await taskCount(),1);
  const notes=(await query('SELECT description FROM web_task_notes WHERE task_id=$1',[records[0].taskId])).rows.map((n:any)=>n.description).join(' ');
  assert.match(notes,/Operação 01/);assert.match(notes,/Operação 02/);
  assert.equal(orderReviewBlockReason(await getOps(),result.orderReview),'');
@@ -133,7 +146,7 @@ test('order review atomically groups alerts across operations and controls final
  await assert.rejects(checklistPdf(operationId,admin),/operação/);
  await mutateSchedule({...body,operationId:op2,version:3},admin);
  ops=await getOps();
- await assert.rejects(orderReportPdf(selection,admin),/revisão da OS/);
+ await assert.rejects(orderReportPdf({...selection,operationIds:ops.map((o:any)=>o.id)},admin),/revisão da OS/);
  const again=await mutateSchedule({...request,signature:orderReviewSignature(ops),alertTasks:[]},admin);
  assert.equal(again.orderReview.checklistAlertTasks.length,1);
  assert.equal(await orderReviewExportReason({query},'1'),'');

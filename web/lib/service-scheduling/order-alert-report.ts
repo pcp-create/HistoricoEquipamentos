@@ -1,14 +1,15 @@
 import 'server-only';
+import {reviewedOrderOperations} from './order-review';
 import type {PoolClient} from 'pg';
 import {orderReport} from './order-report';
 import {renderTaskChecklistPdf} from './checklist-pdf';
 import {reportFilenameMode,type ReportMode} from './checklist-report';
 
-/** Internal to final OS review: the caller owns the schedule lock and validates every operation. */
+/** Internal to final OS review: the caller owns the schedule lock and validates the reviewed operations. */
 export async function loadOrderAlertReport(c:PoolClient,schedule:any,operations:any[],settings:any,mode:ReportMode){
  const order=(await c.query('SELECT * FROM m8_ordens_servico WHERE company_id=$1 AND id_m8=$2',[schedule.company_id,schedule.order_id])).rows[0];
  if(!order)throw Error('OS não encontrada para anexar o relatório à tarefa.');
- const included=operations.filter(o=>o.document?.checklistRun);
+ const included=reviewedOrderOperations(operations).filter(o=>o.document?.checklistRun);
  if(!included.length)throw Error('A OS não possui relatório técnico para anexar.');
  const ids=included.map(o=>o.id);
  const users=(await c.query('SELECT email,display_name FROM web_user_access')).rows;

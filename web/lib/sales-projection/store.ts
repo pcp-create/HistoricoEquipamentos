@@ -21,24 +21,24 @@ export async function salesProjection(period: string, closingDay?: string) {
   }).format(new Date());
   const [facts, orders, sync, invoices, headers, links] = await Promise.all([
     db.query<SourceRow>(
-      `SELECT company_id,kind,id::text,payload FROM m8_commercial_facts WHERE present AND company_id IN(1,2,27404) AND (kind='fContratos' OR left(payload->>'emissao',7)=$1)`,
+      `SELECT company_id,kind,id::text,payload FROM m8_commercial_facts WHERE present AND company_id IN(1,2,27404,29164,29165) AND (kind='fContratos' OR left(payload->>'emissao',7)=$1)`,
       [period],
     ),
     db.query<SourceRow>(
-      `SELECT DISTINCT ON(id_m8) id_m8::text AS id,company_id,payload FROM m8_ordens_servico WHERE company_id IN(1,2,27404) AND status IS DISTINCT FROM 'Excluida' ORDER BY id_m8,data_atualizacao DESC NULLS LAST,company_id`,
+      `SELECT DISTINCT ON(id_m8) id_m8::text AS id,company_id,payload FROM m8_ordens_servico WHERE company_id IN(1,2,27404,29164,29165) AND status IS DISTINCT FROM 'Excluida' ORDER BY id_m8,data_atualizacao DESC NULLS LAST,company_id`,
     ),
     db.query(
-      `SELECT company_id,kind,collected_at FROM m8_commercial_facts_sync WHERE company_id IN(1,2,27404)`,
+      `SELECT company_id,kind,collected_at FROM m8_commercial_facts_sync WHERE company_id IN(1,2,27404,29164,29165)`,
     ),
     db.query<SourceRow>(
-      `SELECT company_id,kind,id::text,jsonb_build_object('empresaId',payload->'empresaId','pessoaId',payload->'pessoaId','observacao',payload->'observacao','totalGeral',payload->'totalGeral','status',payload->'status','estaExcluido',payload->'estaExcluido','emissao',payload->'emissao','documento',payload->'documento','documentoNfe',payload->'documentoNfe') AS payload FROM m8_commercial_facts WHERE present AND kind='fFaturamento' AND company_id IN(1,2,27404)`,
+      `SELECT company_id,kind,id::text,jsonb_build_object('empresaId',payload->'empresaId','pessoaId',payload->'pessoaId','observacao',payload->'observacao','totalGeral',payload->'totalGeral','status',payload->'status','estaExcluido',payload->'estaExcluido','emissao',payload->'emissao','documento',payload->'documento','documentoNfe',payload->'documentoNfe') AS payload FROM m8_commercial_facts WHERE present AND kind='fFaturamento' AND company_id IN(1,2,27404,29164,29165)`,
     ),
-    db.query("SELECT company_id,collected_at FROM integracao_m8_headers_sync WHERE company_id IN(1,2,27404)").catch((e) => {
+    db.query("SELECT company_id,collected_at FROM integracao_m8_headers_sync WHERE company_id IN(1,2,27404,29164,29165)").catch((e) => {
       if (e.code === "42P01") return {rows:[]};
       throw e;
     }),
     db.query<BillingLink>(
-      `SELECT company_id,ordem_servico_id::text,documento_fiscal_id::text FROM m8_os_documentos_fiscais WHERE company_id IN(1,2,27404)`,
+      `SELECT company_id,ordem_servico_id::text,documento_fiscal_id::text FROM m8_os_documentos_fiscais WHERE company_id IN(1,2,27404,29164,29165)`,
     ),
   ]);
   const result = projection(facts.rows, orders.rows, period, today);
@@ -73,7 +73,7 @@ export async function salesProjection(period: string, closingDay?: string) {
     period,
     closing: closure?.metadata ?? null,
     target: (targets as Record<string, number>)[period] ?? null,
-    ordersUpdatedAt: headers.rows.length === 3 ? new Date(Math.min(...headers.rows.map((r:any) => new Date(r.collected_at).getTime()))).toISOString() : null,
+    ordersUpdatedAt: headers.rows.length === 5 ? new Date(Math.min(...headers.rows.map((r:any) => new Date(r.collected_at).getTime()))).toISOString() : null,
     updatedAt: dates.length ? new Date(Math.min(...dates)).toISOString() : null,
     complete: sync.rows.length === 12 && result.contractsWithoutSchedule === 0,
     targetSource: "Metas do PBIX",

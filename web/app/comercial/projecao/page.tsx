@@ -16,7 +16,7 @@ export default async function Page({
         /^20\d{2}-(0[1-9]|1[0-2])$/.test(q.period || "") ? q.period : undefined
       }
       initialCompany={
-        ["1", "2", "27404"].includes(q.company || "") ? q.company : "all"
+        ["1", "2", "27404", "29164", "29165"].includes(q.company || "") ? q.company : "all"
       }
     />
   );

@@ -11,7 +11,7 @@ const eligible = `(${ownEligible} OR EXISTS(SELECT 1 FROM web_order_links l JOIN
  OR (related.company_id=l.linked_company_id AND related.id_m8=l.linked_order_id AND l.company_id=o.company_id AND l.order_id=o.id_m8)
  WHERE related.status IN('Pendente','Aprovado') AND (related.status_lancamento_nome ILIKE '%AGUARDANDO SEPARA%' OR related.status_lancamento_nome ILIKE '%MATERIAL SEPARAD%' OR related.status_lancamento_nome ILIKE '%MATERIAIS SEPARAD%'))) `;
 function target(company:unknown,id:unknown) {
- if(!["1","2","27404"].includes(String(company)) || !/^[1-9]\d{0,17}$/.test(String(id))) throw new WarehouseError("OS inválida.");
+ if(!["1","2","27404","29164","29165"].includes(String(company)) || !/^[1-9]\d{0,17}$/.test(String(id))) throw new WarehouseError("OS inválida.");
 }
 export async function warehouseDeliveryTotals(c:any,items:any[],kind="delivery"):Promise<Map<string,any>> {
  const result = new Map<string,any>();
@@ -56,7 +56,7 @@ export async function warehouseOrders(query:string,page=1,kanban=false,returns=f
  OR (related.company_id=l.linked_company_id AND related.id_m8=l.linked_order_id AND l.company_id=o.company_id AND l.order_id=o.id_m8)
  WHERE related.status IN('Pendente','Aprovado') AND (related.status_lancamento_nome ILIKE '%AGUARDANDO SEPARA%' OR related.status_lancamento_nome ILIKE '%MATERIAL SEPARAD%' OR related.status_lancamento_nome ILIKE '%MATERIAIS SEPARAD%') ORDER BY related.id_m8 LIMIT 1) END queue_flow,
  count(*) OVER()::int total
- FROM m8_ordens_servico o LEFT JOIN progress ON progress.company_id=o.company_id AND progress.ordem_servico_id=o.id_m8 LEFT JOIN integracao_m8_os_sync sync ON sync.company_id=o.company_id AND sync.ordem_servico_id=o.id_m8 WHERE o.company_id IN(1,2,27404) AND ${filter}
+ FROM m8_ordens_servico o LEFT JOIN progress ON progress.company_id=o.company_id AND progress.ordem_servico_id=o.id_m8 LEFT JOIN integracao_m8_os_sync sync ON sync.company_id=o.company_id AND sync.ordem_servico_id=o.id_m8 WHERE o.company_id IN(1,2,27404,29164,29165) AND ${filter}
  AND concat_ws(' ',o.id_m8,o.numero_sequencia,o.cliente_nome,o.equipamento) ILIKE $1
  ORDER BY o.id_m8 DESC,o.company_id LIMIT $3 OFFSET $2`,["%"+query+"%",kanban?0:(page-1)*50,kanban?10000:50])).rows;
  const users=(await database().query("SELECT email,COALESCE(NULLIF(display_name,''),email) name,job_title FROM web_user_access WHERE enabled ORDER BY display_name,email")).rows;

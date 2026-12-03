@@ -372,7 +372,7 @@ export default function QuoteItemRow({
             {general && last?.customer && <p>Cliente: {last.customer}</p>}
             <p className="muted">
               {general
-                ? "Referência da última OS processada com coleta concluída na mesma unidade, entre as três empresas."
+                ? "Referência da última OS processada com coleta concluída na mesma unidade, entre as empresas do grupo."
                 : "Até 5 OS mais recentes. Mínimo e máximo consideram todo o histórico disponível, na mesma unidade. Valores unitários líquidos calculados pelo total ÷ quantidade."}
             </p>
             <div className="quote-sales-table">

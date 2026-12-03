@@ -128,7 +128,7 @@ export async function prepareOrder(email: string, id: unknown, input: unknown, o
         kind === "material" ? "m8_product_catalog" : "m8_service_catalog",
       field = kind === "material" ? "product_id" : "service_id";
     const found = await db.query(
-      `SELECT DISTINCT ${field}::text id FROM ${table} WHERE ${field}=ANY($1::bigint[]) AND company_id IN(1,2,27404)`,
+      `SELECT DISTINCT ${field}::text id FROM ${table} WHERE ${field}=ANY($1::bigint[]) AND company_id IN(1,2,27404,29164,29165)`,
       [ids],
     );
     if (found.rows.length !== ids.length)

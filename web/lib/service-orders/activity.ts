@@ -4,7 +4,7 @@ import {OrderInputError} from './model';
 
 /** Read existing records, including operation snapshots retained after deletion. */
 export async function orderActivity(company:string,order:string,page=0){
- if(!['1','2','27404'].includes(company)||!/^[1-9]\d{0,17}$/.test(order)||!Number.isSafeInteger(page)||page<0||page>100000)throw new OrderInputError('OS ou página inválida.');
+ if(!['1','2','27404','29164','29165'].includes(company)||!/^[1-9]\d{0,17}$/.test(order)||!Number.isSafeInteger(page)||page<0||page>100000)throw new OrderInputError('OS ou página inválida.');
  const result=await database().query(`WITH schedules AS (
  SELECT id::text FROM web_service_schedules WHERE company_id=$1::int AND order_id=$2::bigint
  UNION SELECT details->'schedule'->>'id' FROM web_access_events WHERE details->'schedule'->>'company_id'=$1::text AND details->'schedule'->>'order_id'=$2::text

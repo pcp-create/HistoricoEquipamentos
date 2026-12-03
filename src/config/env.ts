@@ -22,7 +22,7 @@ export function m8Config(env: Env = process.env) {
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
     throw new Error('M8_API_URL deve ser a origem HTTPS sem caminho, credenciais ou parâmetros');
   }
-  const rawCompanies = env.M8_COMPANIES?.trim() || env.M8_COMPANY?.trim() || '1,2,27404';
+  const rawCompanies = env.M8_COMPANIES?.trim() || env.M8_COMPANY?.trim() || '1,2,27404,29164,29165';
   const companies = [...new Set(rawCompanies.split(',').map(value => integer(value.trim(), 0, 'M8_COMPANIES')))];
   if (companies.some(company => company === 0)) throw new Error('M8_COMPANIES contém item vazio');
   return {

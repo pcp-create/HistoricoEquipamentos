@@ -8,10 +8,10 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams,
       company = Number(params.get("company")),
       id = params.get("id") || "";
-    if (![1, 2, 27404].includes(company) || !/^[1-9]\d{0,14}$/.test(id))
+    if (![1, 2, 27404, 29164, 29165].includes(company) || !/^[1-9]\d{0,14}$/.test(id))
       return Response.json({ error: "Documento inválido." }, { status: 400 });
     const found = await database().query(
-      `SELECT 1 FROM m8_commercial_facts WHERE kind='fFaturamento' AND present AND id=$1 AND company_id IN(1,2,27404) AND coalesce(nullif(payload->>'empresaId','')::int,company_id)=$2 LIMIT 1`,
+      `SELECT 1 FROM m8_commercial_facts WHERE kind='fFaturamento' AND present AND id=$1 AND company_id IN(1,2,27404,29164,29165) AND coalesce(nullif(payload->>'empresaId','')::int,company_id)=$2 LIMIT 1`,
       [id, company],
     );
     if (!found.rows.length)

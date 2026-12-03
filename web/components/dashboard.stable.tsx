@@ -203,7 +203,7 @@ export default function Dashboard() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const createdCompany = params.get("createdCompany"), createdOrder = params.get("createdOrder");
-    if (createdCompany && ["1","2","27404"].includes(createdCompany) && createdOrder && /^[1-9]\d{0,9}$/.test(createdOrder))
+    if (createdCompany && ["1","2","27404","29164","29165"].includes(createdCompany) && createdOrder && /^[1-9]\d{0,9}$/.test(createdOrder))
       setSelection({company_id:Number(createdCompany),id:createdOrder,number:""});
     const input = { ...initial };
     for (const key of Object.keys(input) as (keyof Inputs)[])
@@ -390,7 +390,7 @@ export default function Dashboard() {
                       onChange={(e) => field("company", e.target.value)}
                     >
                       <option value="">Todas as empresas</option>
-                      {["1", "2", "27404"].map((c) => (
+                      {["1", "2", "29164", "29165"].map((c) => (
                         <option key={c} value={c}>
                           {companyName(c)}
                         </option>

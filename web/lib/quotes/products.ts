@@ -24,7 +24,7 @@ export async function quoteProducts(items: QuoteItem[]): Promise<QuoteItem[]> {
       payload->>'referenciaFabricante' AS reference,
       payload->>'codigoSimilaridade' AS similarity,
       payload->>'bloqueado' AS blocked
-      FROM m8_product_catalog WHERE company_id IN (1,2,27404) AND product_id=ANY($1::bigint[])`,
+      FROM m8_product_catalog WHERE company_id IN (1,2,27404,29164,29165) AND product_id=ANY($1::bigint[])`,
       [ids],
     )
   ).rows;

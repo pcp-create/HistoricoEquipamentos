@@ -4,7 +4,7 @@ import { estimatedProfit } from "./order-profit";
 export class ProfitInputError extends Error {}
 export class ProfitConflict extends Error {}
 function validate(company: string, id: string) {
-  if (!["1", "2", "27404"].includes(company) || !/^[1-9]\d{0,17}$/.test(id))
+  if (!["1", "2", "27404", "29164", "29165"].includes(company) || !/^[1-9]\d{0,17}$/.test(id))
     throw new ProfitInputError("OS inválida.");
 }
 export async function getOrderProfit(company: string, id: string) {

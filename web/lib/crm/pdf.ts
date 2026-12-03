@@ -26,6 +26,8 @@ const companies: Record<string, { name: string; address: string }> = {
       "Rua São Cristóvão, 265 · Demboski · Criciúma / SC · (49) 3240-0901 · CNPJ 07.042.325/0002-67",
   },
 };
+companies["29164"] = companies["27404"];
+companies["29165"] = {name:"RJ INDUSTRIA E COMERCIO DE MAQUINAS LTDA — Oeste Compressores",address:"Rua BOLVIA, 195D · Líder · Chapecó / SC · CEP 89805-300 · (47) 35226-652 · CNPJ 07.042.325/0003-48"};
 /** Customer-facing version of the supplied landscape model. Internal costs and notes never enter this document. */
 export async function proposalPdf(
   proposal: any,

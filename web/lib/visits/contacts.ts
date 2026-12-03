@@ -41,7 +41,7 @@ export async function contactCompany(db: any, key: string) {
   return Number(
     (
       await db.query(
-        "SELECT company_id FROM m8_customer_directory WHERE person_id=$1 AND company_id IN (1,2,27404) ORDER BY CASE company_id WHEN 1 THEN 0 ELSE 1 END,company_id LIMIT 1",
+        "SELECT company_id FROM m8_customer_directory WHERE person_id=$1 AND company_id IN (1,2,27404,29164,29165) ORDER BY CASE company_id WHEN 1 THEN 0 ELSE 1 END,company_id LIMIT 1",
         [key.slice(3)],
       )
     ).rows[0]?.company_id,

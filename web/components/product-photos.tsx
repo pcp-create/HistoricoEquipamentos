@@ -28,7 +28,7 @@ export default function ProductPhotos({
     [retry, setRetry] = useState(0),
     [broken, setBroken] = useState(false);
   const valid =
-    ["1", "2", "27404"].includes(String(company)) &&
+    ["1", "2", "27404", "29164", "29165"].includes(String(company)) &&
     /^[1-9]\d{0,9}$/.test(String(id)) &&
     Number(id) <= 2147483647;
   useEffect(() => {

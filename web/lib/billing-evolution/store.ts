@@ -12,9 +12,9 @@ export async function billingEvolution() {
       db.query<LiveMonth>(
         `WITH documents AS (
     SELECT DISTINCT ON(kind,id) kind,id,company_id,payload FROM m8_commercial_facts
-    WHERE present AND kind IN('fFaturamento','fDevolucoesCompra','fDevolucoesOutros') AND company_id IN(1,2,27404) ORDER BY kind,id,company_id
+    WHERE present AND kind IN('fFaturamento','fDevolucoesCompra','fDevolucoesOutros') AND company_id IN(1,2,27404,29164,29165) ORDER BY kind,id,company_id
    ), valid AS (
-    SELECT kind,CASE WHEN payload->>'empresaId' IN('1','2','27404') THEN payload->>'empresaId' ELSE company_id::text END company,
+    SELECT kind,CASE WHEN COALESCE(NULLIF(payload->>'empresaId',''),company_id::text)='29164' THEN '27404' WHEN payload->>'empresaId' IN('1','2','27404','29164','29165') THEN payload->>'empresaId' ELSE company_id::text END company,
      left(payload->>'emissao',7) period,(payload->>'totalGeral')::numeric amount
     FROM documents WHERE payload->>'status'='Processado' AND COALESCE(payload->>'estaExcluido','false')<>'true'
      AND payload->>'emissao' ~ '^20[0-9]{2}-(0[1-9]|1[0-2])-' AND payload->>'totalGeral' ~ '^-?[0-9]+(\\.[0-9]+)?$'
@@ -30,7 +30,7 @@ export async function billingEvolution() {
         [today.slice(0, 7)],
       ),
       db.query(
-        "SELECT company_id,collected_at FROM m8_commercial_facts_sync WHERE kind IN('fFaturamento','fDevolucoesCompra','fDevolucoesOutros') AND company_id IN(1,2,27404)",
+        "SELECT company_id,collected_at FROM m8_commercial_facts_sync WHERE kind IN('fFaturamento','fDevolucoesCompra','fDevolucoesOutros') AND company_id IN(1,2,27404,29164,29165)",
       ),
     ]);
     const dates = sync.rows
@@ -41,7 +41,7 @@ export async function billingEvolution() {
       data.rows,
       today,
       dates.length ? new Date(Math.min(...dates)).toISOString() : null,
-      sync.rows.length < 9
+      sync.rows.length < 15
         ? "A integração não confirmou a atualização de todas as empresas. Confira a origem dos valores."
         : null,
     );

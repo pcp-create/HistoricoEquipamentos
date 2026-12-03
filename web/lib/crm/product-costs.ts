@@ -10,7 +10,7 @@ export async function productAverageCosts(
   db: { query: Function } = database(),
 ): Promise<AverageCost[]> {
   if (
-    !["1", "2", "27404"].includes(company) ||
+    !["1", "2", "27404", "29164", "29165"].includes(company) ||
     !Array.isArray(codes) ||
     codes.length > 200 ||
     codes.some((code) => !/^\d{1,10}$/.test(code))

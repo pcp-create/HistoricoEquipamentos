@@ -35,7 +35,7 @@ function canonical(v: any): string {
 export const fingerprint = (v: any) =>
   createHash("sha256").update(canonical(v)).digest("hex");
 function target(company: any, id: any) {
-  if (!["1", "2", "27404"].includes(String(company)))
+  if (!["1", "2", "27404", "29164", "29165"].includes(String(company)))
     throw new OrderInputError("Empresa inválida.");
   positiveId(id, "a OS");
 }

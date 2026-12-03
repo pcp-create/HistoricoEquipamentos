@@ -22,7 +22,7 @@ export function syncSettings(env: Env, args: string[], end: Date) {
   if (bounded && flags.size !== 2) throw new SafeError('Informe --from e --to');
   const reprocess = bounded ? { from: parseDate(flags.get('from')!), to: parseDate(flags.get('to')!, true) } : undefined;
   if (reprocess && reprocess.from > reprocess.to) throw new SafeError('Período inicial posterior ao final');
-  if (mode !== 'TESTE' && env.M8_PAGINATION_VALIDATED !== 'true') throw new SafeError('Execute m8:test e m8:test:pagination nas três empresas; depois configure M8_PAGINATION_VALIDATED=true');
+  if (mode !== 'TESTE' && env.M8_PAGINATION_VALIDATED !== 'true') throw new SafeError('Execute m8:test e m8:test:pagination nos estabelecimentos do grupo; depois configure M8_PAGINATION_VALIDATED=true');
   const initialField = env.INITIAL_SYNC_DATE_FIELD || 'atualizacao';
   if (initialField !== 'atualizacao' && initialField !== 'emissao') throw new SafeError('INITIAL_SYNC_DATE_FIELD deve ser atualizacao ou emissao');
   return {

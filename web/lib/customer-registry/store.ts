@@ -20,7 +20,7 @@ export function companyId(value:unknown){const id=Number(value);if(id!==1)throw 
 export function personId(value:unknown){if(!/^\d+$/.test(String(value))||Number(value)<1)throw new AdminInputError('Cliente inválido.');return String(value);}
 export async function customerRegistry(company:number){
  const db=database();
- const rows=(await db.query(`SELECT d.person_id::text AS id,d.name,d.document,d.payload,r.detail,r.sellers,r.synced_at,r.assignee,r.seller_user,coalesce(r.version,0) AS version FROM (SELECT DISTINCT ON (person_id) * FROM m8_customer_directory WHERE company_id IN (1,2,27404) ORDER BY person_id,(company_id=1) DESC,collected_at DESC) d LEFT JOIN web_customer_registry r ON r.person_id=d.person_id AND r.company_id=$1 ORDER BY d.name,d.person_id`,[company])).rows;
+ const rows=(await db.query(`SELECT d.person_id::text AS id,d.name,d.document,d.payload,r.detail,r.sellers,r.synced_at,r.assignee,r.seller_user,coalesce(r.version,0) AS version FROM (SELECT DISTINCT ON (person_id) * FROM m8_customer_directory WHERE company_id IN (1,2,27404,29164,29165) ORDER BY person_id,(company_id=1) DESC,collected_at DESC) d LEFT JOIN web_customer_registry r ON r.person_id=d.person_id AND r.company_id=$1 ORDER BY d.name,d.person_id`,[company])).rows;
  // Keep deployment compatible with servers that have not installed integrator 018 yet.
  const hasCommercial=(await db.query("SELECT to_regclass('public.m8_customer_commercial') AS relation")).rows[0]?.relation;
  if(hasCommercial){
@@ -57,7 +57,7 @@ async function saveCustomerUnlocked(body:any,actor:string,sessionFactory:typeof 
  const sellerChanged=requestedSeller!==undefined;
  if(sellerChanged&&(!Number.isSafeInteger(Number(requestedSeller))||Number(requestedSeller)<1))throw new AdminInputError('Selecione um vendedor M8 válido.');
  if((Object.keys(patch).length||sellerChanged)&&body.editM8!==true)throw new AdminInputError('Ative Editar campos M8 antes de enviar.');
- const current=(await database().query('SELECT d.person_id,r.version,r.assignee,r.seller_user FROM m8_customer_directory d LEFT JOIN web_customer_registry r ON r.person_id=d.person_id AND r.company_id=$1 WHERE d.company_id IN(1,2,27404) AND d.person_id=$2 LIMIT 1',[company,id])).rows[0];
+ const current=(await database().query('SELECT d.person_id,r.version,r.assignee,r.seller_user FROM m8_customer_directory d LEFT JOIN web_customer_registry r ON r.person_id=d.person_id AND r.company_id=$1 WHERE d.company_id IN(1,2,27404,29164,29165) AND d.person_id=$2 LIMIT 1',[company,id])).rows[0];
  if(!current||(current.version||0)!==body.version)throw new AdminInputError('Registro alterado. Atualize antes de salvar.');
  if(body.assignee&&!(await database().query('SELECT 1 FROM web_user_access WHERE email=$1 AND enabled',[body.assignee])).rows.length)throw new AdminInputError('Selecione um orçamentista ativo.');
  const sellerUser=body.seller_user===undefined?current.seller_user||null:body.seller_user||null;

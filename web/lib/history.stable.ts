@@ -1,3 +1,4 @@
+import {companyHistoryIds} from "./company-names";
 import {searchWords} from "@/lib/filters";
 import { approvedMaterialSql } from "./material-approval";
 import { linkedOrder, linkedSerial } from "./equipment";
@@ -20,11 +21,11 @@ export function buildWhere(filters: Filters) {
     values.push(value);
     return `$${values.length}`;
   };
-  const clauses = ["o.company_id IN (1,2,27404)"];
+  const clauses = ["o.company_id IN (1,2,27404,29164,29165)"];
   const like = (column: string, input: string) =>
     "(" + searchWords(input).map(term => `${normalized(column)} LIKE ${bind(`%${escapeLike(fold(term))}%`)}`).join(" AND ") + ")";
   if (filters.company)
-    clauses.push(`o.company_id=${bind(Number(filters.company))}`);
+    clauses.push(`o.company_id=ANY(${bind(companyHistoryIds(filters.company))}::bigint[])`);
   if (filters.orderNumber)
     clauses.push(
       `COALESCE(o.numero_sequencia,o.id_m8)=${bind(filters.orderNumber)}`,
@@ -146,21 +147,21 @@ export async function history(filters: Filters, exporting = false) {
 
 export async function overview() {
   const response = await database().query(`SELECT
-    (SELECT count(*)::int FROM public.m8_ordens_servico WHERE company_id IN (1,2,27404)) AS orders,
-    (SELECT count(*)::int FROM public.m8_os_produtos WHERE company_id IN (1,2,27404) AND esta_excluido IS NOT TRUE) AS materials,
-    (SELECT count(DISTINCT cliente_id)::int FROM public.m8_ordens_servico WHERE company_id IN (1,2,27404)) AS clients,
-    (SELECT count(*)::int FROM public.m8_ordens_servico WHERE company_id IN (1,2,27404) AND status IS DISTINCT FROM 'Excluida') AS importable,
+    (SELECT count(*)::int FROM public.m8_ordens_servico WHERE company_id IN (1,2,27404,29164,29165)) AS orders,
+    (SELECT count(*)::int FROM public.m8_os_produtos WHERE company_id IN (1,2,27404,29164,29165) AND esta_excluido IS NOT TRUE) AS materials,
+    (SELECT count(DISTINCT cliente_id)::int FROM public.m8_ordens_servico WHERE company_id IN (1,2,27404,29164,29165)) AS clients,
+    (SELECT count(*)::int FROM public.m8_ordens_servico WHERE company_id IN (1,2,27404,29164,29165) AND status IS DISTINCT FROM 'Excluida') AS importable,
     count(*) FILTER (WHERE last_detail_at IS NOT NULL AND o.status IS DISTINCT FROM 'Excluida')::int AS imported,
     max(last_detail_at) AS updated,
-    (SELECT array_agg(DISTINCT status ORDER BY status) FILTER (WHERE status IS NOT NULL) FROM public.m8_ordens_servico WHERE company_id IN (1,2,27404)) AS statuses
+    (SELECT array_agg(DISTINCT status ORDER BY status) FILTER (WHERE status IS NOT NULL) FROM public.m8_ordens_servico WHERE company_id IN (1,2,27404,29164,29165)) AS statuses
     FROM public.integracao_m8_os_sync s
     JOIN public.m8_ordens_servico o ON o.company_id=s.company_id AND o.id_m8=s.ordem_servico_id
-    WHERE s.company_id IN (1,2,27404)`);
+    WHERE s.company_id IN (1,2,27404,29164,29165)`);
   return response.rows[0];
 }
 
 export async function orderDetail(company: string, id: string) {
-  if (!["1", "2", "27404"].includes(company) || !/^[1-9]\d{0,17}$/.test(id))
+  if (!["1", "2", "27404", "29164", "29165"].includes(company) || !/^[1-9]\d{0,17}$/.test(id))
     return null;
   const result = await database().query(
     `SELECT to_jsonb(o)-'payload' AS "order",o.payload->>'dataAtualizacao' AS source_updated_at,

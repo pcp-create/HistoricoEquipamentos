@@ -33,13 +33,13 @@ export async function addProposalFooter(pdf:PDFDocument,margin=20){
  const logo=await pdf.embedPng(await readFile(path.join(process.cwd(),'public/branding/gw-solucoes-digitais.png')));
  const navy=rgb(.059,.18,.314),white=rgb(1,1,1),muted=rgb(.78,.86,.94),pages=pdf.getPages();
  for(const [index,page] of pages.entries()){
-  const width=page.getWidth(),inner=width-2*margin,brandWidth=180,start=margin+brandWidth,available=inner-brandWidth-66,groupWidth=available/3;
+  const width=page.getWidth(),inner=width-2*margin,brandWidth=180,start=margin+brandWidth,available=inner-brandWidth-66,groupWidth=available/4;
   page.drawRectangle({x:margin,y:8,width:inner,height:31,color:navy});
   const size=logo.scaleToFit(38,24);
   page.drawImage(logo,{x:margin+5+(38-size.width)/2,y:11+(24-size.height)/2,...size});
   page.drawText(REPORT_CREDIT,{x:margin+48,y:26,size:5,font,color:muted});
   page.drawText(REPORT_PHONE,{x:margin+48,y:15,size:6,font,color:white});
-  const companies=[['RJ Compressores · Rio do Sul','(47) 3522-6652'],['Serrana Compressores · Otacílio Costa','(49) 3240-0901'],['Criciúma Compressores · Criciúma','rjcompressores.com.br']];
+  const companies=[['RJ Compressores · Rio do Sul','(47) 3522-6652'],['Serrana Compressores · Otacílio Costa','(49) 3240-0901'],['Criciúma Compressores · Criciúma','rjcompressores.com.br'],['Oeste Compressores · Chapecó','(47) 35226-652']];
   for(const [i,[name,contact]] of companies.entries()){
    const x=start+i*groupWidth,headingSize=Math.min(6,(groupWidth-8)/bold.widthOfTextAtSize(name,1));
    page.drawText(name,{x,y:26,size:headingSize,font:bold,color:white});

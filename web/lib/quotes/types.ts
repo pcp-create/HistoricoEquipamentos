@@ -87,7 +87,7 @@ export function parseQuote(body: unknown): Quote {
     return v.trim();
   };
   const company = text(b.company, 5, false, "Empresa");
-  if (!["1", "2", "27404"].includes(company))
+  if (!["1", "2", "27404", "29164", "29165"].includes(company))
     throw new QuoteValidation("Empresa inválida.");
   if (!Array.isArray(b.items) || b.items.length > 1000)
     throw new QuoteValidation("Use até 1.000 itens por orçamento.");

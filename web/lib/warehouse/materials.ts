@@ -9,7 +9,7 @@ import {WarehouseError} from "./store";
 import {queueWarehouseMaterialNotification} from "./notifications";
 import fields from "../service-orders/detail-fields.json";
 export async function warehouseProducts(company:string,query:string,page=1){
- if(!['1','2','27404'].includes(company)||query.length>120||!Number.isInteger(page)||page<1)throw new WarehouseError('Filtro de materiais inválido.');
+ if(!['1','2','27404','29164','29165'].includes(company)||query.length>120||!Number.isInteger(page)||page<1)throw new WarehouseError('Filtro de materiais inválido.');
  const rows=(await database().query(`SELECT c.product_id::text id,c.name,c.unit,c.company_id item_company,c.product_id::text produto_id,v.sale_price price,count(*) OVER()::int total
  FROM m8_product_catalog c LEFT JOIN m8_product_current v USING(company_id,product_id)
  WHERE c.company_id=$1 AND concat_ws(' ',c.product_id,c.name,c.payload->>'referenciaFabricante') ILIKE $2
@@ -27,7 +27,7 @@ async function persistMaterial(client:any,company:string,order:string,itemId:str
 }
 /** One durable reservation per request before the ERP POST; never repeat an uncertain write. */
 export async function addWarehouseMaterial(input:any,actor:string,session=m8Session){
- if(!['1','2','27404'].includes(String(input?.company))||!/^\d{1,18}$/.test(String(input.order))||!/^\d{1,18}$/.test(String(input.product))||!Number(input.order)||!Number(input.product)||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.requestId||''))throw new WarehouseError('Material ou OS inválida.');
+ if(!['1','2','27404','29164','29165'].includes(String(input?.company))||!/^\d{1,18}$/.test(String(input.order))||!/^\d{1,18}$/.test(String(input.product))||!Number(input.order)||!Number(input.product)||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.requestId||''))throw new WarehouseError('Material ou OS inválida.');
  if(typeof input.quantity!=='number'||!Number.isFinite(input.quantity)||input.quantity<=0||input.quantity>1e9||Math.abs(input.quantity-Math.round(input.quantity*1000)/1000)>1e-9||typeof input.price!=='number'||!Number.isFinite(input.price)||input.price<0||input.price>1e9||Math.abs(input.price-Math.round(input.price*100)/100)>1e-9)throw new WarehouseError('Informe quantidade positiva (até três decimais) e valor unitário válido (até dois decimais).');
  const justification=typeof input.justification==='string'?input.justification.trim():'';
  if(!justification||justification.length>2000)throw new WarehouseError('Informe a justificativa da inclusão, com até 2.000 caracteres.');

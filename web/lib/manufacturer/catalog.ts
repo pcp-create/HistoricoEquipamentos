@@ -18,7 +18,7 @@ export function manualFilters(params: URLSearchParams) {
   const text = (k: string, max = 160) =>
     (params.get(k) || "").trim().slice(0, max);
   const company = text("company");
-  if (company && !["1", "2", "27404"].includes(company))
+  if (company && !["1", "2", "27404", "29164", "29165"].includes(company))
     throw new Error("Empresa inválida");
   const page = Number(params.get("page") || 1);
   if (!Number.isSafeInteger(page) || page < 1 || page > 10000)
@@ -134,7 +134,7 @@ export async function manufacturerCatalog(
           await db.query(
             `SELECT DISTINCT x.code,x.product_id::text,c.name,c.payload->>'referenciaFabricante' AS reference,c.payload->>'codigoSimilaridade' AS similarity
      FROM ${catalogProductCodesSql} x JOIN m8_product_catalog c USING(company_id,product_id)
-     WHERE x.company_id IN (1,2,27404) AND x.code=ANY($1::text[])`,
+     WHERE x.company_id IN (1,2,27404,29164,29165) AND x.code=ANY($1::text[])`,
             [[...new Set(entries.map((e) => e.code).filter(Boolean))]],
           )
         ).rows
@@ -189,7 +189,7 @@ export async function manufacturerCatalog(
       `WITH matched AS (
  SELECT x.code,x.company_id,x.product_id,array_agg(DISTINCT x.field ORDER BY x.field) AS fields
  FROM ${catalogProductCodesSql} x
- WHERE x.code=ANY($1::text[]) AND ($2::bigint IS NULL OR x.company_id=$2) AND x.company_id IN (1,2,27404)
+ WHERE x.code=ANY($1::text[]) AND ($2::bigint IS NULL OR (x.company_id=$2 OR ($2 IN (27404,29164) AND x.company_id IN (27404,29164)))) AND x.company_id IN (1,2,27404,29164,29165)
  GROUP BY x.code,x.company_id,x.product_id
  ), identities AS (
  SELECT code,product_id,bool_or('referenciaFabricante'=ANY(fields)) AS genuine
@@ -203,7 +203,7 @@ export async function manufacturerCatalog(
  COALESCE(m.fields,ARRAY[]::text[]) AS fields,r.match_total
  FROM ranked r JOIN m8_product_catalog c ON c.product_id=r.product_id
  LEFT JOIN matched m ON m.code=r.code AND m.company_id=c.company_id AND m.product_id=c.product_id
- WHERE c.company_id IN (1,2,27404) AND ($2::bigint IS NULL OR c.company_id=$2)
+ WHERE c.company_id IN (1,2,27404,29164,29165) AND ($2::bigint IS NULL OR (c.company_id=$2 OR ($2 IN (27404,29164) AND c.company_id IN (27404,29164))))
  ORDER BY r.code,r.rank,c.company_id`,
       [codes, f.company || null],
     )
@@ -213,8 +213,8 @@ export async function manufacturerCatalog(
       `SELECT p.produto_id::text AS id,max(COALESCE(o.emissao,o.data_abertura)) AS last_sale_at
     FROM m8_os_produtos p JOIN m8_ordens_servico o ON o.company_id=p.company_id AND o.id_m8=p.ordem_servico_id
     JOIN integracao_m8_os_sync sync ON sync.company_id=o.company_id AND sync.ordem_servico_id=o.id_m8
-    WHERE p.produto_id=ANY($1::bigint[]) AND o.company_id IN(1,2,27404)
-    AND ($2::bigint IS NULL OR o.company_id=$2) AND o.status='Processado' AND sync.finalized AND NOT sync.pending
+    WHERE p.produto_id=ANY($1::bigint[]) AND o.company_id IN(1,2,27404,29164,29165)
+    AND ($2::bigint IS NULL OR o.company_id=$2 OR ($2 IN (27404,29164) AND o.company_id IN (27404,29164))) AND o.status='Processado' AND sync.finalized AND NOT sync.pending
     AND p.esta_excluido IS NOT TRUE AND ${approvedMaterialSql("p")} AND p.quantidade>0
     GROUP BY p.produto_id`,
       [[...new Set(products.map((p) => p.product_id))], f.company || null],
@@ -257,7 +257,7 @@ export async function manufacturerCatalog(
 export async function equipmentConsumption(company: string, serial: string) {
   const normalized = normalizeSerial(serial);
   // Exact normalized serial and company. EXISTS avoids duplicating an OS with multiple equipment rows.
-  const where = `($1::bigint IS NULL OR o.company_id=$1) AND o.company_id IN (1,2,27404) AND (regexp_replace(upper(COALESCE(o.numero_serie,'')),'[^A-Z0-9]','','g')=$2 OR regexp_replace(upper(COALESCE(o.serie,'')),'[^A-Z0-9]','','g')=$2 OR EXISTS(SELECT 1 FROM m8_equipamentos e WHERE e.company_id=o.company_id AND e.ordem_servico_id=o.id_m8 AND regexp_replace(upper(COALESCE(e.numero_serie,'')),'[^A-Z0-9]','','g')=$2) OR ${linkedSerial("$2")})`;
+  const where = `($1::bigint IS NULL OR (o.company_id=$1 OR ($1 IN (27404,29164) AND o.company_id IN (27404,29164)))) AND o.company_id IN (1,2,27404,29164,29165) AND (regexp_replace(upper(COALESCE(o.numero_serie,'')),'[^A-Z0-9]','','g')=$2 OR regexp_replace(upper(COALESCE(o.serie,'')),'[^A-Z0-9]','','g')=$2 OR EXISTS(SELECT 1 FROM m8_equipamentos e WHERE e.company_id=o.company_id AND e.ordem_servico_id=o.id_m8 AND regexp_replace(upper(COALESCE(e.numero_serie,'')),'[^A-Z0-9]','','g')=$2) OR ${linkedSerial("$2")})`;
   const db = database();
   const coverage = (
     await db.query(

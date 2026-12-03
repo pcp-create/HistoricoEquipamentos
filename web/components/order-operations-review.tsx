@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, CheckCheck, AlertTriangle } from "lucide-react";
 import ChecklistAlertReview, {type AlertTaskDraft} from "./checklist-alert-review";
-import {orderChecklistAlerts,orderAlertDocument,orderReviewSignature,orderReviewBlockReason} from "@/lib/service-scheduling/order-review";
+import {orderChecklistAlerts,orderAlertDocument,orderReviewSignature,reviewedOrderOperations} from "@/lib/service-scheduling/order-review";
 import {pendingChecklistAlerts,validateAlertTaskGroups} from "@/lib/service-scheduling/checklist-alerts";
 import ActionNotice from "./action-notice";
 import OperationReviewWindow from "./operation-review-window";
@@ -15,10 +15,12 @@ export default function OrderOperationsReview({data,busy,error,mutate,onClose,di
   const [selected,setSelected] = useState<string>(operations[0]?.id || '');
   const [tab,setTab]=useState("operations");
   const [alertTasks,setAlertTasks]=useState<AlertTaskDraft[]>([]);
-  const alerts=orderChecklistAlerts(operations), alertDocument=orderAlertDocument(operations,data.orderReview);
+  const reviewed=reviewedOrderOperations(operations);
+  const excluded=operations.filter(o=>!reviewed.includes(o));
+  const alerts=orderChecklistAlerts(reviewed), alertDocument=orderAlertDocument(operations,data.orderReview);
   const pending=pendingChecklistAlerts(alertDocument,alerts);
-  const allReviewed=operations.length>0&&operations.every(o=>["reviewed","completed"].includes(o.status));
-  const concluded=!orderReviewBlockReason(operations,data.orderReview);
+
+  const concluded=reviewed.length>0&&data.orderReview?.signature===orderReviewSignature(operations)&&pending.length===0;
   let invalidTasks=false;
   try{validateAlertTaskGroups(pending,alertTasks,true,true);}catch{invalidTasks=true;}
   const dialog=useRef<HTMLDialogElement>(null);
@@ -68,13 +70,15 @@ export default function OrderOperationsReview({data,busy,error,mutate,onClose,di
     </div>)}
     </div>
     <section hidden={tab!=="alerts"} className="order-review-alert-panel">
-      <ChecklistAlertReview scope="order" alerts={alerts} document={alertDocument} editable={data.canEditSettings&&!concluded} busy={busy||hasPendingEdits} users={data.users||[]} value={alertTasks} onChange={value=>{setAlertTasks(value);if(value.length||pendingEdits.current.size)dirtyOperations.add(dirtyKey);else dirtyOperations.delete(dirtyKey);}}/>
+      {excluded.length>0&&<p className="alert-task-summary" role="status">Operações {excluded.map(o=>operationNumber(o.position)).join(', ')} pendentes: não serão incluídas no relatório anexado às tarefas. Somente as operações revisadas serão anexadas.</p>}
+      <ChecklistAlertReview scope="order"  alerts={alerts} document={alertDocument} editable={data.canEditSettings&&!concluded} busy={busy||hasPendingEdits} users={data.users||[]} value={alertTasks} onChange={value=>{setAlertTasks(value);if(value.length||pendingEdits.current.size)dirtyOperations.add(dirtyKey);else dirtyOperations.delete(dirtyKey);}}/>
     </section>
     <footer className="operation-review-footer order-review-finalize">
-      {concluded?<strong>Revisão da OS concluída. Exportação do relatório liberada.</strong>:<>
-        {!allReviewed&&<span>Conclua a revisão de todas as operações antes de finalizar a revisão da OS.</span>}
+      {concluded?<strong>Revisão registrada. As tarefas incluem somente os relatórios das operações revisadas.</strong>:<>
+        {excluded.length>0&&<span>{excluded.length} operação(ões) pendente(s) ficará(ão) fora do relatório anexo.</span>}
+        {!reviewed.length&&<span>Revise ao menos uma operação para continuar.</span>}
         {pending.length>0&&<span>{pending.length} alerta(s) aguardando atribuição na aba Alertas da OS.</span>}
-        {data.canEditSettings&&<button type="button" disabled={busy||!allReviewed||invalidTasks||hasPendingEdits} onClick={async()=>{const saved=await mutate({action:'order_review',signature:orderReviewSignature(operations),alertTasks});if(saved){setAlertTasks([]);dirtyOperations.delete(dirtyKey);}}}><CheckCheck size={16}/>Concluir revisão da OS</button>}
+        {data.canEditSettings&&<button type="button" disabled={busy||!reviewed.length||invalidTasks||hasPendingEdits} onClick={async()=>{const saved=await mutate({action:'order_review',signature:orderReviewSignature(operations),alertTasks});if(saved){setAlertTasks([]);dirtyOperations.delete(dirtyKey);}}}><CheckCheck size={16}/>Concluir revisão da OS</button>}
       </>}
     </footer>
   </dialog>,document.body);

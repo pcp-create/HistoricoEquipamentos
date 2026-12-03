@@ -13,7 +13,7 @@ export async function m8Session(
   company: number,
   transport: typeof fetch = fetch,
 ) {
-  if (![1, 2, 27404].includes(company)) throw new Error("Empresa inválida.");
+  if (![1, 2, 27404, 29164, 29165].includes(company)) throw new Error("Empresa inválida.");
   const base = (
     process.env.M8_API_URL ||
     process.env.M8_BASE_URL ||
@@ -59,6 +59,8 @@ export async function m8Session(
   ) => {
     if (!path.startsWith("/v1/") || path.includes(".."))
       throw new Error("Endpoint inválido.");
+    if (company === 27404 && path === "/v1/assistenciatecnica/ordemservico" && body !== undefined && method === "POST")
+      throw new M8RequestError("Novas OS da Criciúma devem ser criadas no estabelecimento 29164. O estabelecimento 27404 está encerrado para novas emissões.");
     let response: Response;
     try {
       response = await transport(base + path, {

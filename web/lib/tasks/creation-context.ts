@@ -49,7 +49,7 @@ export async function creationContext(
     (orderId && !valid(orderId)) ||
     (equipmentId && !valid(equipmentId)) ||
     !!orderId !== !!company ||
-    (company && !["1", "2", "27404"].includes(company))
+    (company && !["1", "2", "27404", "29164", "29165"].includes(company))
   )
     throw new TaskContextError("Vínculo de OS ou equipamento inválido.");
   let order: any = null,

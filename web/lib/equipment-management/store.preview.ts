@@ -41,7 +41,7 @@ const fold = (v: string) =>
 // Equipment is the primary source; product copies fill missing internal IDs.
 const internalCodeSql = `COALESCE(NULLIF(trim(e.payload->>'codigoIdentificacaoInterno'),''),
  (SELECT NULLIF(trim(p.payload->>'codigoIdentificacaoInterno'),'') FROM m8_product_catalog p
- WHERE p.product_id=e.equipment_id AND p.company_id IN(1,2,27404)
+ WHERE p.product_id=e.equipment_id AND p.company_id IN(1,2,27404,29164,29165)
  AND NULLIF(trim(p.payload->>'codigoIdentificacaoInterno'),'') IS NOT NULL
  ORDER BY (p.company_id=1) DESC,p.collected_at DESC NULLS LAST,p.company_id LIMIT 1))`;
 export async function equipmentList(params: URLSearchParams) {
@@ -172,7 +172,7 @@ export async function equipmentList(params: URLSearchParams) {
  )
  SELECT DISTINCT ON(l.equipment_id) l.equipment_id::text,o.id_m8::text AS order_id,o.company_id,COALESCE(o.emissao,o.data_abertura) AS date,o.cliente_nome,o.tipo_nome,o.status
  FROM links l JOIN m8_ordens_servico o ON o.company_id=l.company_id AND o.id_m8=l.order_id
- WHERE o.company_id IN(1,2,27404) AND lower(trim(COALESCE(o.status,''))) NOT IN ('cancelado','cancelada')
+ WHERE o.company_id IN(1,2,27404,29164,29165) AND lower(trim(COALESCE(o.status,''))) NOT IN ('cancelado','cancelada')
  AND (NOT EXISTS (SELECT 1 FROM m8_os_produtos p WHERE p.company_id=l.company_id AND p.ordem_servico_id=l.order_id AND p.produto_id=l.equipment_id)
  OR EXISTS (SELECT 1 FROM m8_os_produtos p WHERE p.company_id=l.company_id AND p.ordem_servico_id=l.order_id AND p.produto_id=l.equipment_id AND p.esta_excluido IS NOT TRUE AND ${approvedMaterialSql("p")}))
  ORDER BY l.equipment_id,COALESCE(o.emissao,o.data_abertura) DESC NULLS LAST,o.id_m8 DESC,o.company_id DESC`,

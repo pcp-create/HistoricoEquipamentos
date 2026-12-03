@@ -561,7 +561,7 @@ export default function AdminDashboard() {
                 <h2>Integração de equipamentos</h2>
                 <p className="muted">
                   O cadastro é compartilhado e coletado pela RJ Indústria.
-                  Vínculos são conferidos nas três empresas.
+                  Vínculos são conferidos nos estabelecimentos do grupo.
                 </p>
                 <div className="admin-table">
                   <table>

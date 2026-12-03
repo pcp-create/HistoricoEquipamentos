@@ -484,7 +484,7 @@ export default function NewServiceOrder({
                   disabled={Boolean(editing||proposal)}
                   value={form.company}
                   placeholder="Selecione a empresa para cadastrar"
-                  options={["1", "2", "27404"].map((id) => ({
+                  options={(form.company === "27404" ? ["1", "2", "27404", "29164", "29165"] : ["1", "2", "29164", "29165"]).map((id) => ({
                     id,
                     name: companyName(id),
                   }))}
@@ -731,7 +731,7 @@ export default function NewServiceOrder({
                     </div>
                     {(proposal ? proposal.equipmentRequired === false : equipmentOptionalForOrderType(form.type,type?.equipment_required))&&form.equipment&&<button type="button" disabled={disabled} onClick={()=>{set('equipment','');setNames(names=>({...names,equipment:''}));setEquipmentPending(false);}}>Sem equipamento</button>}
                     <button type="button" className="os-add-equipment" aria-label="Cadastrar equipamento" title="Cadastrar equipamento" disabled={disabled || (proposal ? Boolean(proposal.locked || (!form.customer && !proposal.leadId)) : !form.customer || !form.type)} onClick={()=>setAddingEquipment(true)}><Plus size={18}/></button></div>
-                    {(proposal ? proposal.equipmentRequired === false : equipmentOptionalForOrderType(form.type,type?.equipment_required))&&<small>{proposal ? "Equipamento opcional." : "Equipamento opcional conforme a configuração do tipo de OS."}</small>}
+                    {!proposal && equipmentOptionalForOrderType(form.type,type?.equipment_required) && <small>Equipamento opcional conforme a configuração do tipo de OS.</small>}
                     {equipmentPending&&<small className="ws-integration-pending">Vínculo com cliente pendente de integração. Confirme o vínculo antes de gerar a OS.</small>}
                     <small>
                       {proposal && !form.type ? "Somente equipamentos do cliente" : type?.customer_equipment_only === true

@@ -161,3 +161,32 @@ test('service taxes use code 11869 for each line, excluding product-only taxes',
  assert.notEqual(result.items[0].taxes?.key,result.items[2].taxes?.key);
  await assert.rejects(()=>hydrateProductTaxes({...services,items:[services.items[0]]},async()=>async()=>[{produtoId:11869,impostos:{valorPis:null,valorCofins:0}}]),/Não foi possível simular/);
 });
+
+test('missing service fiscal result identifies the item instead of blaming proposal setup',async()=>{
+ const d={...draft(),company:'27404',items:[{...item,kind:'service' as const,code:'15720',name:'Manutenção preventiva'}]};
+ await assert.rejects(()=>hydrateProductTaxes(d,async()=>async()=>[]),error=>{
+  assert.match((error as Error).message,/serviço 15720/);
+  assert.match((error as Error).message,/código usado na simulação: 11869/);
+  assert.match((error as Error).message,/empresa: 27404/);
+  assert.doesNotMatch((error as Error).message,/Confira o tipo de orçamento fiscal/);
+  return true;
+ });
+});
+
+test('Criciuma simulates with RJ while preserving customer, fiscal type and proposal company',async()=>{
+ for(const [company,expected] of [['27404',1],['29164',1],['29165',1],['1',1],['2',2]] as const){
+  const d={...draft(),company,customer:'26427',items:[{...item},{...item,kind:'service' as const,code:'15720'}]};
+  const result=await hydrateProductTaxes(d,async selected=>{
+   assert.equal(selected,expected);
+   return async(_path,body:any)=>{
+    assert.equal(body.clienteId,26427);
+    assert.equal(body.tipoOrcamentoId,1);
+    assert.deepEqual(body.itens.map((i:any)=>i.produtoId),[50,11869]);
+    return body.itens.map((i:any)=>({produtoId:i.produtoId,impostos:{valorIcms:1,valorIcmsSt:0,valorPis:2,valorCofins:3,valorIpi:0}}));
+   };
+  });
+  assert.equal(result.company,company);
+  assert.equal(result.items[1].code,'15720');
+  assert.equal(currentTaxes(result,result.items[1])?.pis,200);
+ }
+});

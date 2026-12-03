@@ -3,7 +3,7 @@ import {database} from '../db';
 import {Forbidden} from '../auth';
 import {OrderInputError} from './model';
 function target(company:unknown,order:unknown){
- if(!['1','2','27404'].includes(String(company))||!/^[1-9]\d{0,17}$/.test(String(order)))throw new OrderInputError('OS inválida.');
+ if(!['1','2','27404','29164','29165'].includes(String(company))||!/^[1-9]\d{0,17}$/.test(String(order)))throw new OrderInputError('OS inválida.');
 }
 const event='service_order_comment_added';
 export async function orderComments(company:string,order:string,before?:string|null){

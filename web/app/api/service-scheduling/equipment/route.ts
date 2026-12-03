@@ -28,7 +28,7 @@ export async function GET(req:Request){
         WHEN EXISTS(SELECT 1 FROM m8_os_produtos p
           JOIN m8_ordens_servico rental ON rental.company_id=p.company_id AND rental.id_m8=p.ordem_servico_id
           JOIN customer c ON c.cliente_id=rental.cliente_id
-          WHERE p.produto_id=e.equipment_id AND rental.company_id IN(1,2,27404)
+          WHERE p.produto_id=e.equipment_id AND rental.company_id IN(1,2,27404,29164,29165)
           AND rental.status='Pendente' AND rental.tipo_id=8
           AND p.esta_excluido IS NOT TRUE AND ${approvedMaterialSql("p")}) THEN 'rental'
         ELSE 'other' END AS origin

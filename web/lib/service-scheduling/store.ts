@@ -112,7 +112,7 @@ export async function schedulingData(scheduleId: string | null, email: string) {
     array_agg(DISTINCT tipo_nome ORDER BY tipo_nome) FILTER(WHERE nullif(tipo_nome,'') IS NOT NULL) AS tipo_nome,
     array_agg(DISTINCT situacao_nome ORDER BY situacao_nome) FILTER(WHERE nullif(situacao_nome,'') IS NOT NULL) AS situacao_nome,
     array_agg(DISTINCT tipo_atendimento_nome ORDER BY tipo_atendimento_nome) FILTER(WHERE nullif(tipo_atendimento_nome,'') IS NOT NULL) AS tipo_atendimento_nome
-    FROM m8_ordens_servico WHERE company_id IN(1,2,27404)`)).rows[0];
+    FROM m8_ordens_servico WHERE company_id IN(1,2,27404,29164,29165)`)).rows[0];
   const base = {
     settings,
     automaticOptions,
@@ -226,7 +226,7 @@ export async function schedulingData(scheduleId: string | null, email: string) {
   };
 }
 export async function scheduleForOrder(company: string, orderId: string) {
-  if (!["1", "2", "27404"].includes(company)) throw new ScheduleInputError("Empresa inválida.");
+  if (!["1", "2", "27404", "29164", "29165"].includes(company)) throw new ScheduleInputError("Empresa inválida.");
   id(orderId);
   const db=database();
   const schedule=(await db.query("SELECT id,active FROM web_service_schedules WHERE company_id=$1 AND order_id=$2",[company,orderId])).rows[0]||null;
@@ -258,7 +258,7 @@ export async function mutateSchedule(b: any, email: string) {
       let rules;
       try { rules=validateAutomaticRules({...b.document,enabled:true}); } catch(e) { throw new ScheduleInputError((e as Error).message); }
       const preview = (await c.query(`SELECT count(*)::int AS matching
-        FROM m8_ordens_servico o WHERE o.company_id IN(1,2,27404) AND web_schedule_rule_matches(to_jsonb(o),$1::jsonb)`,[JSON.stringify(rules)])).rows[0];
+        FROM m8_ordens_servico o WHERE o.company_id IN(1,2,27404,29164,29165) AND web_schedule_rule_matches(to_jsonb(o),$1::jsonb)`,[JSON.stringify(rules)])).rows[0];
       await c.query("COMMIT");return {preview};
     }
     if (b.action === "settings") {
@@ -326,7 +326,7 @@ export async function mutateSchedule(b: any, email: string) {
     }
     if (b.action === "include" || b.action === "remove_schedule") {
       const company = String(b.company);
-      if (!["1", "2", "27404"].includes(company))
+      if (!["1", "2", "27404", "29164", "29165"].includes(company))
         throw new ScheduleInputError("Empresa inválida.");
       id(b.orderId);
       let orderRow=(await c.query("SELECT id_m8,status FROM m8_ordens_servico WHERE company_id=$1 AND id_m8=$2 FOR SHARE",[company,b.orderId])).rows[0];

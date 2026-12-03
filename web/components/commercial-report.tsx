@@ -1,4 +1,5 @@
 "use client";
+import {reportingCompanyId} from "@/lib/company-names";
 import ModuleHeaderActions from "./module-header-actions";
 import OrderCommentsReport from "./order-comments-report";
 import ActionNotice from "./action-notice";
@@ -130,7 +131,7 @@ export function reportValue(row: Detail, key: string): string | number {
         .join("; ") || ""
     );
   if (key === "company")
-    return companies.find((c) => c.id === row.company)?.name || "";
+    return companies.find((c) => c.id === reportingCompanyId(row.company))?.name || "";
   if (["id", "name", "amount"].includes(key)) return (row as any)[key];
   if (key === "status")
     return row.kind === "salesPending" ? "Pendente" : "Faturada";
@@ -165,7 +166,7 @@ export default function CommercialReport({
       : current,
   );
   const [company, setCompany] = useState(
-      ["1", "2", "27404"].includes(params.get("company") || "")
+      ["1", "2", "27404", "29164", "29165"].includes(params.get("company") || "")
         ? params.get("company")!
         : "all",
     ),
@@ -219,7 +220,7 @@ export default function CommercialReport({
   );
   const billingCardsMode = kind === "sales" && status === "Processado";
   const filterScope = useMemo(() => base.filter(r =>
-    (company === "all" || String(r.company) === company) &&
+    (company === "all" || String(reportingCompanyId(r.company)) === String(reportingCompanyId(Number(company)))) &&
     (kind === "contracts" || status === "all" || r.kind === (status === "Pendente" ? "salesPending" : "salesBilled")) &&
     (kind === "contracts" || billingFilter === "all" || (r.billing?.state || "unanalyzed") === billingFilter) &&
     fold(query).split(/\s+/).every(q => fold(cols.map(c=>String(reportValue(r,c.key))).join(" ")).includes(q)) &&
@@ -234,7 +235,7 @@ export default function CommercialReport({
       base
         .filter(
           (r) =>
-            (company === "all" || String(r.company) === company) &&
+            (company === "all" || String(reportingCompanyId(r.company)) === String(reportingCompanyId(Number(company)))) &&
             (kind === "contracts" ||
               billingCardsMode ||
               billingFilter === "all" ||

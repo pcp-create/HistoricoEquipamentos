@@ -15,7 +15,7 @@ export async function rentalUsage(ids: string[]) {
     o.status, bool_or(${approvedMaterialSql("p")}) AS approved
     FROM m8_os_produtos p JOIN m8_ordens_servico o ON o.company_id=p.company_id AND o.id_m8=p.ordem_servico_id
     WHERE p.produto_id=ANY($1::bigint[]) AND p.esta_excluido IS NOT TRUE
-    AND o.company_id IN(1,2,27404) AND o.tipo_id IN(8,45) AND o.status IN('Pendente','Processado')
+    AND o.company_id IN(1,2,27404,29164,29165) AND o.tipo_id IN(8,45) AND o.status IN('Pendente','Processado')
     GROUP BY p.produto_id,o.company_id,o.id_m8`,
       [ids],
     )

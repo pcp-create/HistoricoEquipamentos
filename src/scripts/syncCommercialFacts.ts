@@ -24,7 +24,7 @@ async function main() {
     await db.query("SET statement_timeout=0");
     await db.query("SELECT pg_advisory_lock(81045,3)");
     await db.query("SET statement_timeout=120000");
-    for (const company of [1, 2, 27404]) {
+    for (const company of config.companies) {
       const client = new M8Client(config, company);
       for (const kind of Object.keys(commercialEndpoints) as CommercialKind[]) {
         if (stopped) return;

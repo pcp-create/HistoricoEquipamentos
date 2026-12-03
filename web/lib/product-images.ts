@@ -9,7 +9,7 @@ export type ImageSet = {
 };
 export function imageIdentity(company: string, id: string) {
   if (
-    !["1", "2", "27404"].includes(company) ||
+    !["1", "2", "27404", "29164", "29165"].includes(company) ||
     !/^\d{1,10}$/.test(id) ||
     Number(id) < 1 ||
     Number(id) > 2147483647

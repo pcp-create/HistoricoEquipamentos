@@ -1,4 +1,5 @@
 "use client";
+import {reportingCompanyId} from "@/lib/company-names";
 import ModuleHeaderActions from "./module-header-actions";
 import OrderCommentsReport from "./order-comments-report";
 import ActionNotice from "./action-notice";
@@ -91,7 +92,7 @@ export default function SalesProjection({
   }, [period, refresh]);
   const rows =
     data?.rows.filter(
-      (r) => company === "all" || String(r.company) === company,
+      (r) => company === "all" || String(reportingCompanyId(r.company)) === String(reportingCompanyId(Number(company))),
     ) || [];
   const total = rows.length ? sumRows(rows) : null;
   const closedForecast = data?.closing?.status === "closed";
@@ -102,7 +103,7 @@ export default function SalesProjection({
     () =>
       data?.details.filter(
         (d) =>
-          (company === "all" || String(d.company) === company) &&
+          (company === "all" || String(reportingCompanyId(d.company)) === String(reportingCompanyId(Number(company)))) &&
           (detail === "all" || d.kind === detail) &&
           search
             .toLocaleLowerCase()
@@ -164,7 +165,7 @@ export default function SalesProjection({
             <p>{pastPeriod ? "Resultado consolidado do período e comparação com a projeção." : "O resultado de hoje. O caminho até a meta."}</p>
           </div>
           <div className="sp-actions">
-            <OrderCommentsReport rows={(data?.details||[]).filter(r=>company==="all"||String(r.company)===company)} period={period} disabled={loading || !data}/>
+            <OrderCommentsReport rows={(data?.details||[]).filter(r=>company==="all"||String(reportingCompanyId(r.company))===String(reportingCompanyId(Number(company))))} period={period} disabled={loading || !data}/>
             <Link className="button" href={`/comercial/acompanhamento?period=${period}&company=${company}`}>Acompanhamento <ArrowUpRight size={16}/></Link>
             <button
               className="button"
@@ -206,7 +207,7 @@ export default function SalesProjection({
             {!data.complete && (
               <p className="sp-notice" role="status">
                 Importação em andamento. Os valores podem estar incompletos até
-                a conclusão das quatro tabelas nas três empresas.
+                a conclusão das quatro tabelas nos estabelecimentos do grupo.
               </p>
             )}
             <section
@@ -478,7 +479,7 @@ export default function SalesProjection({
                     <td>
                       {labels[d.kind]}
                       <small className="sp-origin">
-                        {data?.rows.find((r) => r.company === d.company)?.name}
+                        {data?.rows.find((r) => r.company === reportingCompanyId(d.company))?.name}
                       </small>
                     </td>
                     <td>{d.date.split("-").reverse().join("/")}</td>

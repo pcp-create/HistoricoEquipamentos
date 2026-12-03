@@ -1,3 +1,4 @@
+import {companyHistoryIds} from "./company-names";
 import { approvedMaterialSql } from "./material-approval";
 import { currentProducts } from "./product-current";
 import "server-only";
@@ -14,9 +15,9 @@ const ready =
 export function analysisQueries(filters: AnalysisFilters) {
   const values: unknown[] = [filters.from, filters.to];
   const company = filters.company
-    ? "o.company_id=$3"
-    : "o.company_id IN (1,2,27404)";
-  if (filters.company) values.push(Number(filters.company));
+    ? "o.company_id=ANY($3::bigint[])"
+    : "o.company_id IN (1,2,27404,29164,29165)";
+  if (filters.company) values.push(companyHistoryIds(filters.company));
   const period = `${date} >= ($1::date::timestamp AT TIME ZONE 'America/Sao_Paulo') AND ${date} < (($2::date+1)::timestamp AT TIME ZONE 'America/Sao_Paulo')`;
   const scope = `${company} AND ${period}`;
   return {

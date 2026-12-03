@@ -10,7 +10,7 @@ export default async function Page({
 }) {
   const p = await searchParams;
   if (
-    !["1", "2", "27404"].includes(p.empresa || "") ||
+    !["1", "2", "27404", "29164", "29165"].includes(p.empresa || "") ||
     !/^[1-9]\d{0,9}$/.test(p.id || "")
   )
     redirect("/historico");

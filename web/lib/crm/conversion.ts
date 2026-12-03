@@ -1,3 +1,4 @@
+import {currentCompanyId} from "../company-names";
 import {prepareOrderFiles,syncOrderFiles} from './order-files';
 import {assignOrderSeparation,warehouseResponsible} from './process-task';
 import {orderConfirmation,currentProposalDocument,confirmationInternalNotes} from './order-confirmation';
@@ -52,6 +53,7 @@ export async function beginConversion(raw:any,actor:string,deps:ConversionDeps=d
  const sent=workflow.state==='sent'?(await c.query('SELECT document FROM crm_proposal_sent_revisions WHERE proposal_id=$1 AND revision=$2',[proposal,workflow.revision])).rows[0]:null;
  if(workflow.state==='sent'&&!sent)throw new CrmError('A versão enviada não está disponível para gerar a OS.');
  const draft=proposalDraft(currentProposalDocument(p.document,sent?.document));
+ draft.company=currentCompanyId(draft.company);
  requireServiceCosts(draft);
  const previousPayment=draft.payment;
  const confirmation=orderConfirmation(raw.confirmation,String(raw.confirmation?.payment||''));

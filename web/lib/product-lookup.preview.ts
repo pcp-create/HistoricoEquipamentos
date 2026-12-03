@@ -36,7 +36,7 @@ export async function productLookup(code: string) {
           AND p.produto_id=c.product_id AND p.esta_excluido IS NOT TRUE AND ${approvedMaterialSql("p")} AND p.quantidade>0)
       ORDER BY COALESCE(o.emissao,o.data_abertura) DESC NULLS LAST,o.id_m8 DESC LIMIT 1
     ) sale ON true
-    WHERE c.product_id=$1 AND c.company_id IN (1,2,27404) ORDER BY c.company_id`,
+    WHERE c.product_id=$1 AND c.company_id IN (1,2,27404,29164,29165) ORDER BY c.company_id`,
       [code],
     )
   ).rows;
@@ -46,12 +46,12 @@ export async function similarProducts(code: string) {
   return (await database().query(
     `WITH source_codes AS (
       SELECT DISTINCT code FROM manufacturer_product_codes
-      WHERE product_id=$1 AND company_id IN (1,2,27404)
+      WHERE product_id=$1 AND company_id IN (1,2,27404,29164,29165)
         AND field IN ('referenciaFabricante','codigoSimilaridade')
     ), related AS (
       SELECT DISTINCT product_id FROM manufacturer_product_codes
       WHERE code IN (SELECT code FROM source_codes)
-        AND company_id IN (1,2,27404)
+        AND company_id IN (1,2,27404,29164,29165)
         AND field IN ('referenciaFabricante','codigoSimilaridade')
         AND product_id<>$1
     )
@@ -61,7 +61,7 @@ export async function similarProducts(code: string) {
       v.stock,v.available,v.stock_at,v.available_at,v.reserved_orders
     FROM related r JOIN m8_product_catalog c USING(product_id)
     LEFT JOIN m8_product_current v USING(company_id,product_id)
-    WHERE c.company_id IN (1,2,27404)
+    WHERE c.company_id IN (1,2,27404,29164,29165)
     ORDER BY c.name,c.product_id,c.company_id`,[code])).rows;
 }
 
@@ -74,7 +74,7 @@ export async function searchProducts(query: string) {
         c.payload->>'fabricanteNome' AS manufacturer,
         c.payload->>'codigoSimilaridade' AS similarity
       FROM m8_product_catalog c
-      WHERE c.company_id IN (1,2,27404)
+      WHERE c.company_id IN (1,2,27404,29164,29165)
         AND NOT EXISTS (
           SELECT 1 FROM unnest($1::text[]) term WHERE strpos(
             translate(lower(concat_ws(' ',c.product_id,c.name,c.unit,

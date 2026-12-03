@@ -91,7 +91,7 @@ export async function getProposal(id:string){
 export async function saveOpportunity(raw:any,actor:string){
  const id=uuid(raw.id),title=text(raw.title,200,true,'Título'),type=positive(raw.typeId),lead=raw.leadId?uuid(raw.leadId):null,customer=lead?null:positive(raw.customerId),company=positive(raw.company);
  if(lead&&raw.customerId)throw new CrmError('Selecione um cliente ou um lead.');
- if(![1,2,27404].includes(company)||!['open','lost','cancelled','won'].includes(raw.status??'open'))throw new CrmError('Empresa ou situação inválida.');
+ if(![1,2,27404,29164,29165].includes(company)||!['open','lost','cancelled','won'].includes(raw.status??'open'))throw new CrmError('Empresa ou situação inválida.');
  return write(async c=>{
  let sourceVisit:any=null;
  if(raw.sourceVisitId){

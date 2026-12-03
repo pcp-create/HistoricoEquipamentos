@@ -1,3 +1,4 @@
+import {companyHistoryIds} from "./company-names";
 import {searchWords} from "@/lib/filters";
 import "server-only";
 import {database} from "./db";
@@ -6,11 +7,11 @@ export class QuoteFilterError extends Error{}
 export function quoteFilters(params:URLSearchParams){
  const view=params.get("view")||"quotes";if(!["quotes","materials"].includes(view))throw new QuoteFilterError("Visão inválida.");
  const values:unknown[]=[];const bind=(v:unknown)=>{values.push(v);return '$'+values.length;};
- const clauses=['q.company_id IN (1,2,27404)'];
+ const clauses=['q.company_id IN (1,2,27404,29164,29165)'];
  const text=(key:string)=>{const v=(params.get(key)||'').trim();if(v.length>200)throw new QuoteFilterError('Filtro muito longo.');return v;};
  const normalized=(s:string)=>`translate(lower(COALESCE(${s},'')),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc')`;
  const like=(column:string,v:string)=>"("+searchWords(v).map(term=>`${normalized(column)} LIKE ${bind("%"+escapeLike(fold(term))+"%")}`).join(" AND ")+")";
- const company=text('company');if(company){if(!['1','2','27404'].includes(company))throw new QuoteFilterError('Empresa inválida.');clauses.push('q.company_id='+bind(Number(company)));}
+ const company=text('company');if(company){if(!['1','2','27404','29164','29165'].includes(company))throw new QuoteFilterError('Empresa inválida.');clauses.push('q.company_id=ANY('+bind(companyHistoryIds(company))+'::bigint[])');}
  for(const [key,column] of [['number','q.number'],['client',"concat_ws(' ',q.client,q.document,q.client_id)"],['description','q.description']] as const){const v=text(key);if(v)clauses.push(like(column,v));}
  for(const [key,column] of [['status','q.status'],['type','q.type_name'],['situation','q.situation']] as const){const v=text(key);if(v)clauses.push(column+'='+bind(v));}
  for(const [key,op] of [['from','>='],['to','<=']] as const){const v=text(key);if(v){if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||isNaN(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw new QuoteFilterError('Data inválida.');clauses.push('q.emission'+op+bind(v)+'::date');}}
@@ -34,13 +35,13 @@ export async function quoteHistory(params:URLSearchParams,exporting=false){
  return {rows,total,page,size:f.size};
 }
 export async function quoteOverview(){
- const db=database();const stats=(await db.query(`SELECT count(*)::int quotes,count(DISTINCT client_id)::int clients,count(*) FILTER(WHERE detail_at IS NOT NULL)::int detailed,max(collected_at) updated FROM m8_quotes WHERE company_id IN(1,2,27404)`)).rows[0];
- const filters=(await db.query('SELECT DISTINCT status,type_name,situation FROM m8_quotes WHERE company_id IN(1,2,27404)')).rows;
+ const db=database();const stats=(await db.query(`SELECT count(*)::int quotes,count(DISTINCT client_id)::int clients,count(*) FILTER(WHERE detail_at IS NOT NULL)::int detailed,max(collected_at) updated FROM m8_quotes WHERE company_id IN(1,2,27404,29164,29165)`)).rows[0];
+ const filters=(await db.query('SELECT DISTINCT status,type_name,situation FROM m8_quotes WHERE company_id IN(1,2,27404,29164,29165)')).rows;
  const choices=(key:string)=>[...new Set(filters.map(r=>r[key]).filter(Boolean))].sort();
  return {...stats,statuses:choices('status'),types:choices('type_name'),situations:choices('situation')};
 }
 export async function quoteDetail(company:string,id:string){
- if(!['1','2','27404'].includes(company)||!/^\d{1,18}$/.test(id))throw new QuoteFilterError('Orçamento inválido.');
+ if(!['1','2','27404','29164','29165'].includes(company)||!/^\d{1,18}$/.test(id))throw new QuoteFilterError('Orçamento inválido.');
  const db=database();const header=(await db.query('SELECT payload,detail_at,pending,collected_at FROM m8_quotes WHERE company_id=$1 AND id=$2',[company,id])).rows[0];
  if(!header)return null;
  const items=(await db.query('SELECT kind,payload FROM m8_quote_items WHERE company_id=$1 AND quote_id=$2 ORDER BY kind,id',[company,id])).rows;

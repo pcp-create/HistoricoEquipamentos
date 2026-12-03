@@ -5,6 +5,7 @@ export const companies = [
   { id: 1, name: "RJ Indústria" },
   { id: 2, name: "RJ Serrana" },
   { id: 27404, name: "Criciúma Compressores" },
+  { id: 29165, name: "Oeste" },
 ];
 export type SourceRow = {
   company_id: number;
@@ -77,6 +78,7 @@ export function projection(
     contractPending: 0,
   }));
   const byCompany = new Map(rows.map((r) => [r.company, r]));
+  byCompany.set(29164, byCompany.get(27404)!);
   const seenContracts = new Set<string>();
   const addCandidate = (company:number, person:unknown, value:number, detail:Detail) => {
     if (!person || value <= 0) return;
@@ -118,7 +120,7 @@ export function projection(
   const invoices = new Set<string>();
   for (const f of [...facts].sort((a, b) => a.company_id - b.company_id)) {
     const p = f.payload,
-      r = byCompany.get(Number(p.empresaId || f.company_id));
+      c = Number(p.empresaId || f.company_id), r = byCompany.get(c);
     if (
       !r ||
       p.status !== "Processado" ||
@@ -131,7 +133,7 @@ export function projection(
       if (invoices.has(f.id)) continue;
       invoices.add(f.id);
       r.billed += value;
-      const matches = contractCandidates.get(`${r.company}:${contractKey(p.pessoaId,value)}`);
+      const matches = contractCandidates.get(`${c}:${contractKey(p.pessoaId,value)}`);
       const isContract = matches?.size === 1;
       if (isContract) {
         r.contractBilled += value;
@@ -139,7 +141,7 @@ export function projection(
         contract.fields!.billed = Number(contract.fields!.billed) + value;
       } else if (matches && matches.size > 1) ambiguousContractInvoices++;
       details.push({
-        company: r.company,
+        company: c,
         kind: isContract ? "contractBilled" : "invoices",
         id: f.id,
         name: p.pessoaNome || p.pessoaRazaoSocial || "Nota fiscal",
@@ -154,7 +156,7 @@ export function projection(
     ) {
       r.returns += value;
       details.push({
-        company: r.company,
+        company: c,
         kind: "returns",
         sourceKind: f.kind,
         id: f.id,
@@ -167,7 +169,7 @@ export function projection(
   for (const o of orders) {
     if (o.payload._m8Deletion || o.payload.status === "Excluida") continue;
     const p = o.payload,
-      r = byCompany.get(Number(p.empresaId || o.company_id));
+      c = Number(p.empresaId || o.company_id), r = byCompany.get(c);
     if (
       !r ||
       !String(p.situacaoNome || "")
@@ -195,7 +197,7 @@ export function projection(
       kind = p.status === "Pendente" ? "salesPending" : "salesBilled";
     r[kind] += value;
     details.push({
-      company: r.company,
+      company: c,
       kind,
       id: o.id,
       name: p.clienteNome || p.clienteRazaoSocial || "Ordem de serviço",

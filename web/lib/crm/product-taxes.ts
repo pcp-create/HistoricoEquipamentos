@@ -23,7 +23,8 @@ export async function hydrateProductTaxes(
   if (!products.length || !draft.commercial?.taxBudgetType) return draft;
   if(!draft.customer)throw new CrmError('Para calcular impostos, vincule a oportunidade a um cliente cadastrado no M8.');
   try {
-    const request = await session(positive(draft.company)),
+    // Criciúma and Oeste use RJ Indústria for fiscal simulation; the proposal/order company stays unchanged.
+    const request = await session(["27404", "29164", "29165"].includes(draft.company) ? 1 : positive(draft.company)),
       taxes = new Map<string, ProductTaxes>();
     // The response identifies only the product, not the line. Separate repeated codes to avoid mixing prices.
     const batches: (typeof products)[] = [];
@@ -49,7 +50,9 @@ export async function hydrateProductTaxes(
       if (!Array.isArray(rows)) throw Error("Resposta inválida.");
       for (const item of batch) {
         const matches = rows.filter((r) => String(r.produtoId) === (item.kind==='service'?'11869':item.code));
-        if (matches.length !== 1) throw Error("Produto sem resultado fiscal.");
+        if (matches.length !== 1) throw new CrmError(
+          `Não foi possível simular os impostos: o M8 ${matches.length ? "retornou resultados duplicados" : "não retornou resultado fiscal"} para ${item.kind === "service" ? "o serviço" : "o produto"} ${item.code} — ${item.name} (código usado na simulação: ${item.kind === "service" ? "11869" : item.code}, empresa: ${draft.company}, tipo fiscal: ${draft.commercial.taxBudgetType}). Confira a configuração fiscal desse item no M8.`,
+        );
         const source = matches[0].impostos,
           values: Record<string, number> = {};
         const fields=item.kind==='service'?{pis:'valorPis',cofins:'valorCofins'}:{icms:'valorIcms',icmsSt:'valorIcmsSt',pis:'valorPis',cofins:'valorCofins',ipi:'valorIpi'};
@@ -71,9 +74,10 @@ export async function hydrateProductTaxes(
       ...draft,
       items: draft.items.map((i) => ({ ...i, taxes: taxes.get(taxKey(draft, i)) })),
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof CrmError) throw error;
     throw new CrmError(
-      "Não foi possível simular os impostos no M8. Confira o tipo de orçamento fiscal e tente novamente. Nenhum imposto foi considerado zero.",
+      "Não foi possível simular os impostos no M8. O ERP não retornou uma resposta fiscal válida. Tente novamente; se persistir, verifique a integração com o M8. Nenhum imposto foi considerado zero.",
     );
   }
 }
