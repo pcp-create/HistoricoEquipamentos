@@ -74,9 +74,9 @@ export function CrmDeliveryTerm({
   return (
     <div className="crm-product-terms crm-delivery-term">
       <label>
-        {!compact && "Prazo de entrega"}
+        {!compact && "Disponibilidade"}
         <input
-          aria-label={`Prazo de entrega: ${item.name}`}
+          aria-label={`Disponibilidade: ${item.name}`}
           maxLength={100}
           disabled={disabled}
           placeholder={deliveryTerm(draft, { ...item, deliveryLeadTime: "" })}
@@ -88,7 +88,7 @@ export function CrmDeliveryTerm({
       </label>
       {!compact && <small>
         {item.deliveryLeadTime
-          ? "Prazo definido pelo vendedor"
+          ? "Disponibilidade definida pelo vendedor"
           : `Automático: ${deliveryTerm(draft, item)}`}
         . Deixe vazio para usar o automático.
       </small>}

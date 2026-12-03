@@ -1,4 +1,5 @@
 "use client";
+import useModalScrollLock from "./use-modal-scroll-lock";
 import {uploadProposalAttachment} from '@/lib/crm/upload-attachment';
 import {taskAttachmentAccept} from '@/lib/tasks/attachment-types';
 import { proposalCode } from "@/lib/crm/proposal-code";
@@ -37,6 +38,7 @@ export default function CrmProposal({ id }: { id: string }) {
   const [reviewOpen,setReviewOpen]=useState(false),[reviewer,setReviewer]=useState(''),[reviewComment,setReviewComment]=useState(''),[reviewUsers,setReviewUsers]=useState<any[]>([]);
   const [reviewPriceWarning,setReviewPriceWarning]=useState<any>(null),[productsFocus,setProductsFocus]=useState(0);
   const [choosingType,setChoosingType]=useState(false);
+  useModalScrollLock(choosingType);
   const typeDialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{if(choosingType)typeDialog.current?.showModal();},[choosingType]);
   const sending = useRef(false);

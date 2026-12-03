@@ -918,7 +918,7 @@ body .crm-workspace nav.app-section-tabs {
 .crm-customer-profile-notes { grid-column:1 / -1; }
 @media(max-width:640px) { .crm-customer-profile { padding:12px; } .crm-customer-profile-grid { grid-template-columns:minmax(0,1fr); } }
 
-.crm-order-type-dialog { max-height:calc(100dvh - 32px); overflow-y:auto; }
+.crm-order-type-dialog { max-height:calc(100dvh - 32px); overflow-y:auto; overscroll-behavior:contain; }
 .crm-order-confirmation-fields { display:grid; gap:16px; margin-top:18px; }
 .crm-order-confirmation-fields input:not([type=checkbox]),.crm-order-confirmation-fields textarea { width:100%; box-sizing:border-box; padding:10px; border:1px solid #cbdcec; border-radius:8px; font:inherit; }
 .crm-order-confirmation-fields textarea { resize:vertical; }

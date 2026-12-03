@@ -72,7 +72,7 @@ export default function CrmProposalSummary({
               <thead>
                 <tr>
                   <th>Código / descrição</th>
-                  {kind === "material" && <th>Prazo de entrega</th>}
+                  {kind === "material" && <th>Disponibilidade</th>}
                   <th>Un.</th>
                   <th>Quantidade</th>
                   <th>Venda unitária</th>

@@ -35,8 +35,8 @@ export function deliveryTerm(draft: OrderDraft, item: OrderItem) {
     required > 0 &&
     item.availableStock >= required
   )
-    return "Imediato";
+    return "Em estoque";
   return draft.commercial?.deliveryDays?.trim()
     ? `${draft.commercial.deliveryDays} dias úteis`
-    : "Prazo não informado";
+    : "A confirmar";
 }

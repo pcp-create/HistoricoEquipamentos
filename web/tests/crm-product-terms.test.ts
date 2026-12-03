@@ -22,7 +22,7 @@ const draft = () => ({
 });
 test("delivery uses available stock, aggregate demand, missing stock and seller overrides", () => {
   const d = draft();
-  assert.equal(deliveryTerm(d, d.items[0]), "Imediato");
+  assert.equal(deliveryTerm(d, d.items[0]), "Em estoque");
   assert.equal(
     deliveryTerm(d, { ...item, availableStock: 1 }),
     "15 dias úteis",
@@ -41,7 +41,7 @@ test("delivery uses available stock, aggregate demand, missing stock and seller 
   );
   assert.equal(
     deliveryTerm({ ...d, commercial: {} }, { ...item, availableStock: null }),
-    "Prazo não informado",
+    "A confirmar",
   );
   const parsed = proposalDraft({
     ...d,

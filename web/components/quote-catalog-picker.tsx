@@ -1,4 +1,5 @@
 "use client";
+import {Layers, Settings2, Building2, PackageSearch} from "lucide-react";
 import ActionNotice from "./action-notice";
 import { apiFetch } from "@/lib/client-api-cache";
 import { companyName } from "@/lib/company-names";
@@ -90,7 +91,7 @@ export default function QuoteCatalogPicker({
           <h2 id="quote-catalog-title">
             {kind === "material" ? "Adicionar material" : "Adicionar serviço"}
           </h2>
-          <p>{historyContext ? "Histórico do equipamento/cliente primeiro · vendas mais recentes" : "Cadastro geral · todas as empresas, clientes e equipamentos"}</p>
+          <p>{historyContext ? "Encontre os materiais para sua proposta" : "Cadastro geral · todas as empresas, clientes e equipamentos"}</p>
         </div>
         <button type="button" className="secondary-button" onClick={onClose}>
           Fechar
@@ -111,14 +112,13 @@ export default function QuoteCatalogPicker({
           }}
         />
       </label>
-      {historyContext && kind === "material" && <div className="view-tabs app-section-tabs" role="tablist" aria-label="Origem dos produtos">
-        {[["all","Todos"],["equipment","Cliente/Equipamento"],["customer","Cliente"],["general","Base Geral"]].map(([value,label])=><button key={value} type="button" role="tab" aria-selected={scope===value} className={scope===value?"active":""} onClick={()=>{setScope(value);setPage(1);setItems([]);setLoading(true);}}>{label}</button>)}
+      {historyContext && kind === "material" && <div className="quote-catalog-tabs" role="tablist" aria-label="Origem dos produtos">
+        {[["all","Todos"],["equipment","Cliente/Equipamento"],["customer","Cliente"],["general","Base Geral"]].map(([value,label])=><button key={value} type="button" role="tab" aria-selected={scope===value} tabIndex={scope===value?0:-1} onKeyDown={e=>{const keys=["ArrowLeft","ArrowRight","Home","End"];if(!keys.includes(e.key))return;e.preventDefault();const tabs=Array.from(e.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>('[role="tab"]'));const index=tabs.indexOf(e.currentTarget);const next=e.key==="Home"?0:e.key==="End"?tabs.length-1:(index+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length;tabs[next].focus();tabs[next].click();}} className={scope===value?"active":""} onClick={()=>{setScope(value);setPage(1);setItems([]);setLoading(true);}}>{value==="all"?<Layers aria-hidden="true"/>:value==="equipment"?<Settings2 aria-hidden="true"/>:value==="customer"?<Building2 aria-hidden="true"/>:<PackageSearch aria-hidden="true"/>}<span>{label}</span></button>)}
       </div>}
-      <small>
-        A pesquisa atualiza enquanto você digita. A última venda abaixo é geral,
-        não apenas deste cliente. Itens já presentes na lista ficam bloqueados
-        para nova inclusão.
-      </small>
+      <div className="quote-catalog-hint">
+        <strong>{historyContext && kind === "material" ? ({all:"Todos os produtos",equipment:"Histórico do cliente e equipamento",customer:"Histórico do cliente",general:"Produtos da base geral"} as Record<string,string>)[scope] : "Produtos e serviços cadastrados"}</strong>
+        <small>Última venda referente à base geral. Itens já incluídos ficam indisponíveis para nova inclusão.</small>
+      </div>
       {error && (
         <ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>
       )}

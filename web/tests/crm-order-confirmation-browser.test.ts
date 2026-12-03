@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 
 test('order dialog selects proposal payment, locks a single type and submits the changed payment',async()=>{
  const bundle=await build({stdin:{contents:'import React from "react";import {createRoot} from "react-dom/client";import Proposal from "./components/crm-proposal";createRoot(document.getElementById("root")).render(<Proposal id="test"/>);',resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,jsx:'automatic',loader:{'.css':'empty'},plugins:[{name:'fixtures',setup(b){
-  b.onResolve({filter:/.*/},a=>{if(a.path==='next/link'||(a.importer.endsWith('/crm-proposal.tsx')&&a.path.startsWith('./')&&!a.path.endsWith('.css')))return {path:a.path,namespace:'fixture'};});
+  b.onResolve({filter:/.*/},a=>{if(a.path==='next/link'||(a.importer.endsWith('/crm-proposal.tsx')&&a.path.startsWith('./')&&a.path!=='./use-modal-scroll-lock'&&!a.path.endsWith('.css')))return {path:a.path,namespace:'fixture'};});
   b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'tsx',resolveDir:process.cwd(),contents:
    a.path==='next/link'?'export default function Link(p){return <a {...p}/>;}':
    a.path==='./new-service-order'?'export default function Order({proposal}){return <main className="new-os">{proposal.headerActions}{proposal.stageActions}</main>}':
@@ -20,7 +20,7 @@ test('order dialog selects proposal payment, locks a single type and submits the
  const browser=await chromium.launch();
  try{
   for(const count of [1,2]){
-   const page=await browser.newPage({viewport:{width:390,height:844}});
+   const page=await browser.newPage({viewport:{width:390,height:500}});
    await page.route('http://crm.test/**',r=>r.fulfill({contentType:'text/html',body:'<div id="root"></div>'}));
    await page.route('**/api/service-orders?lookup=metadata',r=>r.fulfill({json:{registries:[{kind:'payment-terms',id:'1',name:'À vista'},{kind:'payment-terms',id:'2',name:'Boleto 28 dias'}]}}));
    await page.route('**/api/crm/attachments',r=>r.fulfill({json:{complete:true,id:'00000000-0000-4000-8000-000000000002'}}));
@@ -31,6 +31,16 @@ test('order dialog selects proposal payment, locks a single type and submits the
    await page.addScriptTag({content:bundle.outputFiles[0].text});
    await page.getByRole('button',{name:'Pedido de Venda',exact:true}).click();
    const dialog=page.getByRole('dialog',{name:'Confirmar Pedido de Venda'});
+   await dialog.waitFor();
+   assert.equal(await page.evaluate(()=>document.body.style.position),'fixed');
+   assert.equal(await page.evaluate(()=>document.documentElement.style.overflow),'hidden');
+   assert.equal(await dialog.evaluate(el=>getComputedStyle(el).overscrollBehavior),'contain');
+   await dialog.evaluate(el=>el.scrollTop=50);
+   assert.ok(await dialog.evaluate(el=>el.scrollTop)>0);
+   await page.keyboard.press('Escape');
+   await page.waitForFunction(()=>document.body.style.position!=='fixed');
+   assert.equal(await page.evaluate(()=>document.documentElement.style.overflow),'');
+   await page.getByRole('button',{name:'Pedido de Venda',exact:true}).click();
    await dialog.waitFor();
    assert.equal(await dialog.getByLabel('Tipo de OS a gerar',{exact:true}).isDisabled(),count===1);
    assert.equal(await dialog.getByLabel('Condição de pagamento',{exact:true}).inputValue(),'1');

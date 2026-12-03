@@ -3218,6 +3218,63 @@ footer > span {
   color: #6d8092;
   font-size: 12px;
 }
+.quote-catalog-dialog .quote-catalog-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 22px 0 0;
+  padding: 6px 8px 0;
+  border-bottom: 1px solid #d5e2ef;
+  background: #fff;
+  border-radius: 12px 12px 0 0;
+}
+.quote-catalog-dialog .quote-catalog-tabs > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  position: relative;
+  min-width: 0;
+  min-height: 60px;
+  margin: 0;
+  padding: 15px 12px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  box-shadow: none;
+  color: #355472;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.quote-catalog-tabs > button svg { width: 19px; height: 19px; flex-shrink: 0; stroke-width: 1.7; }
+.quote-catalog-dialog .quote-catalog-tabs > button:hover { background: #edf3fa; color: #245f94; }
+.quote-catalog-dialog .quote-catalog-tabs > button[aria-selected="true"] {
+  color: #1668ab;
+  background: #eaf3fd;
+  font-weight: 500;
+}
+.quote-catalog-tabs > button[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 0;
+  background: #2264a0;
+}
+.quote-catalog-dialog .quote-catalog-tabs > button:focus-visible { outline: 2px solid #2575bb; outline-offset: -4px; }
+.quote-catalog-hint { padding: 18px 2px 0; display: grid; gap: 5px; }
+.quote-catalog-hint > strong { font-size: 13px; font-weight: 600; color: #365777; }
+.quote-catalog-dialog .quote-catalog-hint > small { font-size: 11px; line-height: 1.6; color: #7b8ea2; }
+@media (max-width: 520px) {
+  .quote-catalog-dialog .quote-catalog-tabs { grid-template-columns: 1fr 1.45fr 1fr 1.1fr; padding: 0; }
+  .quote-catalog-dialog .quote-catalog-tabs > button { flex-direction: column; gap: 7px; padding: 12px 4px; font-size: 11px; line-height: 1.4; }
+  .quote-catalog-tabs > button[aria-selected="true"]::after { left: 0; right: 0; }
+}
 .quote-catalog-options {
   margin-top: 16px;
   max-height: 52vh;

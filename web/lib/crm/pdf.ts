@@ -214,8 +214,8 @@ export async function proposalPdf(
     y += 6;
   }
   const columns = [
-    {key:"code",label:"CÓDIGO",w:38},{key:"name",label:"DESCRIÇÃO",w:includeTaxes?225:320},
-    {key:"delivery",label:"PRAZO ENTREGA",w:58},{key:"ncm",label:"NCM",w:43},{key:"quantity",label:"QTD",w:25},{key:"unit",label:"UN.",w:28},{key:"price",label:"VL. UNIT. R$",w:53},
+    {key:"code",label:"CÓDIGO",w:38},{key:"name",label:"DESCRIÇÃO",w:includeTaxes?213:308},
+    {key:"delivery",label:"DISPONIBILIDADE",w:70},{key:"ncm",label:"NCM",w:43},{key:"quantity",label:"QTD",w:25},{key:"unit",label:"UN.",w:28},{key:"price",label:"VL. UNIT. R$",w:53},
     ...(includeTaxes?[{key:"icms",label:"ICMS",w:46},{key:"pis",label:"PIS",w:44},{key:"cofins",label:"COFINS",w:44},{key:"ipi",label:"IPI",w:42},{key:"icmsSt",label:"ST",w:42}]:[]),
     {key:"discount",label:"DESCONTO",w:58},{key:"total",label:"TOTAL R$",w:56},
   ];
@@ -297,7 +297,7 @@ export async function proposalPdf(
   text(discountSubtotal,discountColumn.x+(discountColumn.w-bold.widthOfTextAtSize(clean(discountSubtotal),discountSubtotalSize))/2,y+6,discountSubtotalSize,true);
   cell("total",money(draft.items.reduce((sum,item)=>sum+gross(item),0)),y+6,true);y+=25;
   const conditions = [
-    "Prazo de entrega por produto; dias úteis a contar da aprovação formal.",
+    "Disponibilidade sujeita à confirmação. Prazos em dias úteis após aprovação formal.",
     ...(includeTaxes ? ["Tributos estimados sujeitos à confirmação no faturamento."] : []),
     "Qualquer alteração de parâmetro implica revisão de valores e novo aceite.",
     "Pagamento exclusivamente via boleto bancário emitido pela RJ Compressores.",
