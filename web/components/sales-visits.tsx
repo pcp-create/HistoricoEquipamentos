@@ -1199,10 +1199,6 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
             {form.mode==="schedule"&&<VisitCustomerReminder value={form.customerReminder} phone={form.phone} onChange={customerReminder=>setForm({...form,customerReminder})}/>}
             {form.mode==="schedule"&&<><label className="visit-alert-toggle" style={{display:'flex',flexDirection:'row',justifyContent:'flex-start',alignItems:'center',gap:10,cursor:'pointer',margin:0,border:'1px solid #d7e4ef',borderRadius:12,padding:16}}><input type="checkbox" role="switch" checked={whatsapp} onChange={e=>setWhatsapp(e.target.checked)} style={{appearance:'none',width:42,minWidth:42,height:24,minHeight:24,padding:0,border:0,boxSizing:'border-box',borderRadius:20,backgroundColor:whatsapp?'#246399':'#b8c6d3',backgroundImage:'radial-gradient(circle, white 8px, transparent 9px)',backgroundSize:'24px 24px',backgroundRepeat:'no-repeat',backgroundPosition:whatsapp?'right center':'left center',position:'relative',flexShrink:0,margin:0}}/><strong>Agendar lembrete da tarefa para o vendedor</strong></label>
             {whatsapp&&<label>Data e hora do alerta (Brasília)<DateTimePicker label="Data e hora do alerta (Brasília)" required value={form.whatsappAt||''} onChange={value=>setForm({...form,whatsappAt:value})}/><small>O lembrete será enviado ao WhatsApp do vendedor responsável pela visita.</small></label>}</>}
-            <p className="sales-muted">
-              Horários de Brasília. Visitas anteriores podem ser registradas com
-              a data real de realização.
-            </p>
             <button
               type="submit"
               className="sales-primary"
