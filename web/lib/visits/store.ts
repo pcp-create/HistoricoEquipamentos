@@ -1,3 +1,4 @@
+import {reminderDate} from "./customer-reminder-model";
 import {saveCustomerReminder} from "./customer-reminder";
 import {participantSql} from "../user-module-sql";
 import {equipmentInactivations} from "./equipment-inactivation";
@@ -320,7 +321,14 @@ export async function saveVisit(b: any, email: string,registerEquipment=register
     if(['history','complete'].includes(b.action))await saveVisitRecords(c,b,email,data.customers);
     if(b.action==='cancel')await c.query("UPDATE web_sales_visit_alerts SET state='cancelled' WHERE visit_id=$1 AND state='pending'",[b.id]);
     if(b.hasFollowUp!==undefined&&typeof b.hasFollowUp!=="boolean")throw new AdminInputError("Informe se a visita possui pendências.");
-    await syncVisitTask(c,b.id,email,created||["history","complete"].includes(b.action),created?b.whatsappAt:undefined,false,b.hasFollowUp===true);
+    let sellerReminderAt=b.whatsappAt;
+    if(created&&b.action==='schedule'&&b.sellerReminderDays!==undefined){
+      if(!Number.isInteger(b.sellerReminderDays)||b.sellerReminderDays<1||b.sellerReminderDays>365)throw new AdminInputError('Informe de 1 a 365 dias de antecedência para o lembrete do vendedor.');
+      const at=reminderDate(b.scheduled_at,b.sellerReminderDays);
+      if(at.getTime()<=Date.now())throw new AdminInputError('A data do lembrete do vendedor já passou. Reduza a antecedência ou altere a data da visita.');
+      sellerReminderAt=new Date(at.getTime()-10800000).toISOString().slice(0,16);
+    }
+    await syncVisitTask(c,b.id,email,created||["history","complete"].includes(b.action),created?sellerReminderAt:undefined,false,b.hasFollowUp===true);
     await c.query(
       "INSERT INTO web_access_events(event,email,actor,details) VALUES('sales_visit',$1,$1,$2)",
       [email, JSON.stringify({ action: b.action, id: b.id, seller })],

@@ -85,7 +85,7 @@ type Form = {
   customerReminder?:CustomerReminder;
   seller?: string;
   contact_id?:string;
-  whatsappAt?:string;
+  sellerReminderDays?:number;
   generateOpportunity?:boolean;
   mode: "schedule" | "history" | "complete";
   id: string;
@@ -363,7 +363,7 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
         scheduled_at: date,
         completed_at: date,
         contact_id:form.contact_id,
-        whatsappAt:whatsapp?form.whatsappAt:undefined,
+        sellerReminderDays:whatsapp?(form.sellerReminderDays??1):undefined,
         customerReminder:form.mode==="schedule"?form.customerReminder:undefined,
         contact: form.contact,
         phone: form.phone,
@@ -402,7 +402,7 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
       if(form.generateOpportunity && form.mode!=="schedule"){window.location.assign("/crm?tab=opportunities&visitOpportunity="+encodeURIComponent(form.id));return;}
       if(hasFollowUp){setPendingVisitTask({visit:{id:form.id,customer_key:form.lead?'lead:'+form.leadId:form.customer_key,scheduled_at:date,completed_at:date,contact:form.contact,phone:form.phone,description:form.description,outcome:form.outcome,status:'completed',version:0,purpose_name:data?.purposes?.find(p=>p.id===form.purpose_id)?.name},customer:form.lead?form.leadName:(formCustomer?.name||'Cliente')});}
       if(scheduleOnly&&form.mode==='schedule'){await onScheduled?.();return;}
-      if(form.mode!=='schedule')setNextVisit({...form,customerName:form.lead?form.leadName:(formCustomer?.name||customerMap.get(form.customer_key)?.name||'Cliente'),mode:'schedule',id:crypto.randomUUID(),version:undefined,customer_key:form.lead?'lead:'+form.leadId:form.customer_key,lead:false,description:'',outcome:'',purpose_id:'',scheduled_at:'',whatsappAt:''});
+      if(form.mode!=='schedule')setNextVisit({...form,customerName:form.lead?form.leadName:(formCustomer?.name||customerMap.get(form.customer_key)?.name||'Cliente'),mode:'schedule',id:crypto.randomUUID(),version:undefined,customer_key:form.lead?'lead:'+form.leadId:form.customer_key,lead:false,description:'',outcome:'',purpose_id:'',scheduled_at:'',sellerReminderDays:1});
       setForm(null);
       setMessage(
         form.mode === "schedule"
@@ -1197,8 +1197,8 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
             <p className="sales-muted">A visita gera uma tarefa automática para o vendedor responsável. Quem cria a visita fica em Acompanhamento. Ao concluir a visita, informe se há pendências: a mesma tarefa poderá continuar aberta e ser direcionada a outro responsável.</p>
             {form.mode!=="schedule"&&<button type="button" className="visit-opportunity-switch" role="switch" aria-checked={!!form.generateOpportunity} disabled={busy} onClick={()=>setForm({...form,generateOpportunity:!form.generateOpportunity})}><span className="visit-opportunity-switch-track" aria-hidden="true"><span/></span>Gerar Oportunidade de Venda</button>}
             {form.mode==="schedule"&&<VisitCustomerReminder value={form.customerReminder} phone={form.phone} onChange={customerReminder=>setForm({...form,customerReminder})}/>}
-            {form.mode==="schedule"&&<><label className="visit-alert-toggle" style={{display:'flex',flexDirection:'row',justifyContent:'flex-start',alignItems:'center',gap:10,cursor:'pointer',margin:'12px 0 16px',border:'1px solid #d7e4ef',borderRadius:12,padding:16}}><input type="checkbox" role="switch" checked={whatsapp} onChange={e=>setWhatsapp(e.target.checked)} style={{appearance:'none',width:42,minWidth:42,height:24,minHeight:24,padding:0,border:0,boxSizing:'border-box',borderRadius:20,backgroundColor:whatsapp?'#246399':'#b8c6d3',backgroundImage:'radial-gradient(circle, white 8px, transparent 9px)',backgroundSize:'24px 24px',backgroundRepeat:'no-repeat',backgroundPosition:whatsapp?'right center':'left center',position:'relative',flexShrink:0,margin:0}}/><strong>Agendar lembrete da tarefa para o vendedor</strong></label>
-            {whatsapp&&<label>Data e hora do alerta (Brasília)<DateTimePicker label="Data e hora do alerta (Brasília)" required value={form.whatsappAt||''} onChange={value=>setForm({...form,whatsappAt:value})}/><small>O lembrete será enviado ao WhatsApp do vendedor responsável pela visita.</small></label>}</>}
+            {form.mode==="schedule"&&<section style={{border:'1px solid #d7e4ef',borderRadius:12,padding:16,display:'grid',gap:12,margin:'12px 0 16px'}}><label className="visit-alert-toggle" style={{display:'flex',flexDirection:'row',justifyContent:'flex-start',alignItems:'center',gap:10,cursor:'pointer',margin:0}}><input type="checkbox" role="switch" checked={whatsapp} onChange={e=>setWhatsapp(e.target.checked)} style={{appearance:'none',width:42,minWidth:42,height:24,minHeight:24,padding:0,border:0,boxSizing:'border-box',borderRadius:20,backgroundColor:whatsapp?'#246399':'#b8c6d3',backgroundImage:'radial-gradient(circle, white 8px, transparent 9px)',backgroundSize:'24px 24px',backgroundRepeat:'no-repeat',backgroundPosition:whatsapp?'right center':'left center',position:'relative',flexShrink:0,margin:0}}/><strong>Agendar lembrete da tarefa para o vendedor</strong></label>
+            {whatsapp&&<><label>Quantos dias antes da visita?<input type="number" required min={1} max={365} step={1} value={Number.isNaN(form.sellerReminderDays)?'':form.sellerReminderDays??1} onChange={e=>setForm({...form,sellerReminderDays:e.target.valueAsNumber})}/></label><small>Envio às 06h (Brasília), em dias corridos, ao WhatsApp do vendedor responsável pela visita.</small></>}</section>}
             <button
               type="submit"
               className="sales-primary"

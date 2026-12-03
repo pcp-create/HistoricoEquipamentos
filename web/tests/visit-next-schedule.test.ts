@@ -45,10 +45,15 @@ test('recorded visit opens a fresh next appointment on mobile without losing cus
  await page.getByRole('switch',{name:'Enviar lembrete ao cliente?'}).check();
  await page.getByLabel('Quantos dias antes da visita?').fill('2');
  await page.getByLabel('Mensagem ao cliente').fill('Olá, {nome_cliente}! Visita em {data_visita}, às {hora_visita}.');
+ await page.getByRole('switch',{name:'Agendar lembrete da tarefa para o vendedor'}).check();
+ const sellerBlock=page.locator('section').filter({has:page.getByRole('switch',{name:'Agendar lembrete da tarefa para o vendedor'})});
+ await sellerBlock.getByLabel('Quantos dias antes da visita?').fill('3');
+ await expect(sellerBlock.getByText(/Envio às 06h/)).toBeVisible();
  await page.getByRole('button',{name:'Salvar agendamento',exact:true}).click();
  await expect.poll(()=>writes.length).toBe(2);
  assert.equal(writes[0].action,'history');assert.equal(writes[1].action,'schedule');
  assert.notEqual(writes[0].id,writes[1].id);assert.equal(writes[1].customer_key,customer.key);
+ assert.equal(writes[1].sellerReminderDays,3);
  assert.equal(writes[1].customerReminder.enabled,true);assert.equal(writes[1].customerReminder.days,2);assert.match(writes[1].customerReminder.message,/nome_cliente/);
  assert.equal(writes[1].contact_id,'contact');assert.equal(writes[1].outcome,'');
  assert.deepEqual(errors,[]);
