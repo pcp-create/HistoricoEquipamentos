@@ -805,7 +805,7 @@ function FieldOperation({ row, active, now, refresh, open, onToggle }: any) {
                   </label>
                   <small>Este veículo será usado nos apontamentos de odômetro. O veículo programado permanece inalterado.</small>
                   {data.infoRead&&<p className="field-checked"><CheckCircle2 size={16}/> Leitura confirmada</p>}
-                  <button disabled={busy||locked||!chosenVehicle||(data.infoRead&&chosenVehicle===data.actualVehicleId)} onClick={async()=>{if(await act({action:'info_read',vehicleId:chosenVehicle}))setView('');}}>{data.infoRead?'Confirmar veículo utilizado':'Li e compreendi as informações'}</button>
+                  <button disabled={busy||locked||(data.infoRead&&chosenVehicle===(data.actualVehicleId||''))} onClick={async()=>{if(await act({action:'info_read',vehicleId:chosenVehicle}))setView('');}}>{data.infoRead?'Confirmar veículo utilizado':'Li e compreendi as informações'}</button>
                 </section>
               )}
               {view === "parts" && <Parts data={data} readOnly={locked} returnsOnly={!!data.reportSubmission} busy={busy} save={async (body: any) => {

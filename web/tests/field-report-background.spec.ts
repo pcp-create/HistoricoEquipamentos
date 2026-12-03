@@ -1,4 +1,8 @@
 import {test,expect} from '@playwright/test';
+import {build} from 'esbuild';
+let fixture='';
+test.beforeAll(async()=>{const bundle=await build({stdin:{contents:`import React from 'react';import{createRoot}from'react-dom/client';import FieldApp from './components/field-app';createRoot(document.getElementById('root')).render(<FieldApp/>);`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,outfile:'app.js',jsx:'automatic',loader:{'.css':'empty'}});fixture='<div id="root"></div><script>'+bundle.outputFiles[0].text+'</script>';});
+test.beforeEach(async({page,context})=>{await context.grantPermissions(['geolocation']);await context.setGeolocation({latitude:-27,longitude:-49});await page.route('**/tecnico',r=>r.fulfill({contentType:'text/html',body:fixture}));});
 for(const returnMaterials of [false,true])test(`hierarchy navigation keeps drafts local; send keeps work running until explicit operation closure (returns=${returnMaterials})`,async({page,context})=>{
  await context.addCookies([{name:'m8-access',value:'test',domain:'localhost',path:'/'}]);
  await context.grantPermissions(['geolocation']);await context.setGeolocation({latitude:-27,longitude:-49});
@@ -13,7 +17,7 @@ for(const returnMaterials of [false,true])test(`hierarchy navigation keeps draft
   if(r.request().method()==='POST'){
    const body=r.request().postDataJSON();actions.push(body.action);
    if(body.version!==undefined)expect(body.version).toBe(operation.version);
-   for(const stage of body.stages||[])operation.document.checklistRun.stages[stage.stageId]={...stage,status:'released'};
+   for(const stage of body.stages||[])operation.document.checklistRun.stages[stage.stageId]={...stage,meterDate:stage.meterDate||null,equipmentId:stage.equipmentId||null,status:'released'};
    if(body.action==='report_send'){detail.reportSubmission={at:new Date().toISOString(),by:'tech'};operation.document.checklistRun.submission=detail.reportSubmission;detail.finishPending=[];}
    if(body.action==='finish_full'){active=null;operation.status='awaiting_review';row.status='awaiting_review';}
    operation.version++;await r.fulfill({json:{saved:true}});

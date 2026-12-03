@@ -45,7 +45,7 @@ function projectField(home, detail, body) {
   }
   if (action === "info_read") {
     if(body.vehicleId!==undefined){
-      if(!detail.settings?.document?.vehicles?.some(v=>v.id===body.vehicleId))throw Error('Selecione o veículo que será utilizado no atendimento.');
+      if(body.vehicleId&&!detail.settings?.document?.vehicles?.some(v=>v.id===body.vehicleId))throw Error('Selecione o veículo que será utilizado no atendimento.');
       if(active?.kind==='travel'&&active.operation_id===op.id&&active.vehicle_id!==body.vehicleId)throw Error('Encerre o deslocamento antes de alterar o veículo utilizado.');
       detail.actualVehicleId=body.vehicleId;
     }
@@ -131,7 +131,7 @@ function projectField(home, detail, body) {
       pause_seconds: 0,
       pause_history_seconds: Number(detail.pause_history_seconds||0),
       odometer_start: body.odometer,
-      vehicle_id: detail.actualVehicleId || op.document.vehicleId || null,
+      vehicle_id: detail.actualVehicleId ?? op.document.vehicleId ?? null,
     };
   }
   if (["pause", "resume", "stop", "pause_ack"].includes(action)) {

@@ -102,3 +102,9 @@
 .field-app .productivity-calendar button.productivity-low{background:#fff1da;color:#8a590c}
 .productivity-calendar-empty{grid-column:1/-1;padding:12px;color:#7289a2;font-size:12px}
 @media(max-width:380px){.technical-productivity-personal .productivity-export{padding:8px;font-size:11px}.field-app .technical-productivity-personal .productivity-modes button{font-size:10px}.productivity-calendar button strong{font-size:10px}}
+
+.field-app .technical-productivity-personal .productivity-filters label { display:grid; gap:6px; margin:0; }
+.field-app .technical-productivity-personal .productivity-export { height:46px; margin:0; align-self:end; }
+@media(max-width:440px){.technical-productivity-personal .productivity-filters { grid-template-columns:1fr; }.field-app .technical-productivity-personal .productivity-export { width:100%; }}
+
+.productivity-detail-actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0}.productivity-detail-actions button{border:1px solid #c7dbee;background:#f4f8fc;color:#235e92;border-radius:8px;padding:7px 10px;font-size:12px;cursor:pointer}.productivity-detail-actions button:disabled{opacity:.6;cursor:default}

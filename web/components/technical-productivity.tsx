@@ -2,12 +2,23 @@
 import {useEffect,useRef,useState} from 'react';
 import {CalendarDays,Clock3,TrendingUp,X,Download} from 'lucide-react';
 import './technical-productivity.css';
+import TimeAdjustmentForm from './time-adjustment-form';
+import {timeLogs} from '@/lib/service-scheduling/time-logs';
+import {technicianTimeChangesLocked} from '@/lib/service-scheduling/execution-locks';
 type Mode='logged'|'planned'|'productivity';
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(new Date()).slice(0,7);
 const hours=(v:number)=>v.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' h';
 const time=(v:string)=>new Date(v).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'});
-function Details({selected,onClose,initialKind}:{selected:any;onClose:()=>void;initialKind:'planned'|'logged'}){
+function Details({selected,onClose,initialKind,personal}:{personal:boolean;selected:any;onClose:()=>void;initialKind:'planned'|'logged'}){
  const [kind,setKind]=useState(initialKind);
+ const [logs,setLogs]=useState<any>(null),[editing,setEditing]=useState<any>(null),[notice,setNotice]=useState('');
+ async function loadLogs(){const response=await fetch('/api/field/time-requests',{cache:'no-store'});const result=await response.json();if(!response.ok)throw Error(result.error||'Não foi possível consultar os apontamentos.');setLogs(result);return result;}
+ useEffect(()=>{if(personal)void loadLogs().catch(e=>setNotice(e.message));},[personal]);
+ const rows=logs?timeLogs(logs.fieldSessions||[],logs.fieldEvents||[],logs.events||[]).rows:[];
+ function adjustable(d:any){const row=rows.find(r=>r.id===d.logId),operation=logs?.operations?.find((o:any)=>o.id===d.operationId);return personal&&row?.state==='finished'&&operation&&!logs.technicianTimeReadOnly&&logs.timeAdjustmentsAvailable!==false&&!technicianTimeChangesLocked(operation,logs.email)?row:null;}
+ function pending(row:any){return logs?.requests?.some((q:any)=>(q.session_id===row.id||(row.legacyEventId&&q.legacy_event_id===row.legacyEventId))&&q.status==='pending'&&!q.applied_at);}
+ async function adjust(d:any){try{const current=await loadLogs(),operation=current.operations?.find((o:any)=>o.id===d.operationId);if(!operation||current.technicianTimeReadOnly||technicianTimeChangesLocked(operation,current.email))throw Error('Esta operação já foi enviada ou não permite ajustes.');const row=timeLogs(current.fieldSessions||[],current.fieldEvents||[],current.events||[]).rows.find(r=>r.id===d.logId);if(row?.state==='finished')setEditing(row);}catch(e){setNotice((e as Error).message);}}
+
  const details=selected.cell.details.filter((d:any)=>d.kind===kind);
  const ref=useRef<HTMLDialogElement>(null);
  useEffect(()=>{ref.current?.showModal();return()=>ref.current?.close()},[]);
@@ -18,7 +29,9 @@ function Details({selected,onClose,initialKind}:{selected:any;onClose:()=>void;i
   <nav className="productivity-detail-modes" aria-label="Tipo de registro">{[["planned","Programado",CalendarDays],["logged","Apontado",Clock3]].map(([key,label,Icon]:any)=><button type="button" key={key} aria-pressed={kind===key} onClick={()=>setKind(key)}><Icon size={16}/>{label}</button>)}</nav>
   <div className="productivity-detail-heading"><strong>{kind==='planned'?'Programações':'Apontamentos'}</strong><span>{details.length} {details.length===1?'registro':'registros'}</span></div>
   {!details.length&&<p className="productivity-detail-empty">Nenhum registro {kind==="planned"?"programado":"apontado"} neste dia.</p>}
-  <div className="productivity-detail-list">{details.map((d:any,i:number)=><article key={i} className="productivity-detail-card"><div className="productivity-detail-card-top"><strong>OS-{d.order} · Operação {String(d.operation).padStart(2,'0')}</strong><span className="productivity-detail-duration">{hours(d.hours)}</span></div><div className="productivity-detail-service">{d.description||'Operação de serviço'}</div><div className="productivity-detail-meta"><div><span>Cliente</span><strong>{d.customer}</strong></div><div><span>Equipamento</span><strong>{d.equipment}</strong></div></div><div className="productivity-detail-time"><Clock3 size={14}/><span>{d.kind==='planned'?'Programação':d.type==='travel'?'Deslocamento':'Atividade'}{d.start?` · ${time(d.start)}${d.end?'–'+time(d.end):' (em andamento)'}`:d.recorded?` · registrado às ${time(d.recorded)}`:''}</span></div></article>)}</div>
+  <div className="productivity-detail-list">{details.map((d:any,i:number)=><article key={i} className="productivity-detail-card"><div className="productivity-detail-card-top"><strong>OS-{d.order} · Operação {String(d.operation).padStart(2,'0')}</strong><div className="productivity-detail-actions"><span className="productivity-detail-duration">{hours(d.hours)}</span>{adjustable(d)&&<button type="button" disabled={pending(adjustable(d))} onClick={()=>void adjust(d)}>{pending(adjustable(d))?'Aguardando aprovação':'Solicitar ajuste'}</button>}</div></div><div className="productivity-detail-service">{d.description||'Operação de serviço'}</div><div className="productivity-detail-meta"><div><span>Cliente</span><strong>{d.customer}</strong></div><div><span>Equipamento</span><strong>{d.equipment}</strong></div></div><div className="productivity-detail-time"><Clock3 size={14}/><span>{d.kind==='planned'?'Programação':d.type==='travel'?'Deslocamento':'Atividade'}{d.start?` · ${time(d.start)}${d.end?'–'+time(d.end):' (em andamento)'}`:d.recorded?` · registrado às ${time(d.recorded)}`:''}</span></div></article>)}</div>
+ {notice&&<p role="status">{notice}</p>}
+  {editing&&<TimeAdjustmentForm row={editing} operations={logs.operations.filter((o:any)=>o.id===editing.operation_id)} onClose={()=>setEditing(null)} onSaved={async()=>{setEditing(null);setNotice('Solicitação de ajuste enviada.');await loadLogs();}}/>}
  </dialog>;
 }
 export default function ProductivityMap({personal=false}:{personal?:boolean}){
@@ -37,6 +50,6 @@ export default function ProductivityMap({personal=false}:{personal?:boolean}){
    {Array.from({length:data.days},(_,i)=>{const user=data.users[0],date=`${month}-${String(i+1).padStart(2,'0')}`,cell=user?.days[date],value=label(cell),pct=cell?.logged>0?cell.planned/cell.logged*100:null;return <button type="button" key={date} disabled={!cell} className={mode==='productivity'&&pct!=null?(pct>=100?'productivity-good':'productivity-low'):''} aria-label={`${date.split('-').reverse().join('/')}: ${value}`} onClick={()=>cell&&setSelected({user,date,cell})}><span>{i+1}</span><strong>{value}</strong></button>})}
    {!data.users.length&&<p className="productivity-calendar-empty">Nenhum apontamento encontrado.</p>}
   </div>:<div className="productivity-scroll"><table><thead><tr><th scope="col">Técnico</th>{Array.from({length:data.days},(_,i)=>{const date=`${month}-${String(i+1).padStart(2,'0')}`;const weekday=new Intl.DateTimeFormat('pt-BR',{weekday:'short',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z')).replace('.','');return <th scope="col" key={date}><span>{i+1}</span><small>{weekday}</small></th>})}</tr></thead><tbody>{data.users.filter((user:any)=>!technician||user.email===technician).map((user:any)=><tr key={user.email}><th scope="row" title={user.name}>{user.name}</th>{Array.from({length:data.days},(_,i)=>{const date=`${month}-${String(i+1).padStart(2,'0')}`,cell=user.days[date],value=label(cell),pct=cell?.logged>0?cell.planned/cell.logged*100:null;return <td key={date}>{cell?<button type="button" className={mode==='productivity'&&pct!=null?(pct>=100?'productivity-good':'productivity-low'):''} aria-label={`${user.name}, ${date.split('-').reverse().join('/')}: ${value}`} onClick={()=>setSelected({user,date,cell})}>{value}</button>:<span>—</span>}</td>})}</tr>)}</tbody></table>{!data.users.length&&<p>Nenhum técnico encontrado.</p>}</div>}
-  {selected&&<Details selected={selected} initialKind={mode==="planned"?"planned":"logged"} onClose={()=>setSelected(null)}/>}
+  {selected&&<Details personal={personal} selected={selected} initialKind={mode==="planned"?"planned":"logged"} onClose={()=>setSelected(null)}/>}
  </section>;
 }

@@ -8,3 +8,10 @@ test('offline vehicle choice directs the odometer without changing the planned v
  assert.throws(()=>context.projectField(home,detail,body('info_read',{vehicleId:'planned'})),/Encerre o deslocamento/);
  assert.equal(detail.actualVehicleId,'actual');
 });
+
+test('offline information can be acknowledged without a vehicle',()=>{
+ const context=vm.createContext({});vm.runInContext(readFileSync('public/field-offline/project.js','utf8'),context);
+ const home:any={email:'tech',active:null,rows:[]},detail:any={operation:{id:'op',status:'executing',document:{responsible:'tech'},version:1},settings:{document:{vehicles:[]}},history:[]};
+ context.projectField(home,detail,{action:'info_read',requestId:'info',vehicleId:'',offline:{capturedAt:'2026-12-03T12:00:00Z'}});
+ assert.equal(detail.infoRead,true);assert.equal(detail.actualVehicleId,'');
+});

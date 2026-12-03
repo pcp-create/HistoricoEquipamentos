@@ -43,6 +43,7 @@ export default function ScheduleChecklistRun({operation,data,mutate,busy,dirty,r
  const latest=useRef<any>({});latest.current={operation,data,mutate,busy,dirty,readOnly,renderActions};
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null),saving=useRef<Promise<any>|null>(null);
  const [autoStatus,setAutoStatus]=useState('');
+ const [saveGeneration,setSaveGeneration]=useState(0);
  function collect(changedOnly=false){return Object.values(drafts.current).map(({get})=>get()).filter(d=>d&&(!changedOnly||d.changed)).map(({changed,...payload}:any)=>payload);}
  async function saveReport(automatic=false):Promise<any>{
   if(saving.current){await saving.current;return automatic?false:saveReport(false);}
@@ -53,7 +54,7 @@ export default function ScheduleChecklistRun({operation,data,mutate,busy,dirty,r
   for(const stage of stages)drafts.current[stage.stageId]?.beginSave(stage);
   setIsSaving(true);
   const pending=Promise.resolve(current.mutate({action:'report_save',operationId:current.operation.id,version:current.operation.version,stages},{background:automatic}));saving.current=pending;
-  try{const result=await pending;if(automatic)setAutoStatus(result===false?'Rascunho mantido no aparelho. Use Salvar para tentar novamente.':'Rascunho salvo automaticamente.');return result;}
+  try{const result=await pending;if(result!==false)setSaveGeneration(value=>value+1);if(automatic)setAutoStatus(result===false?'Rascunho mantido no aparelho. Use Salvar para tentar novamente.':'Rascunho salvo automaticamente.');return result;}
   catch{setAutoStatus('Rascunho mantido no aparelho. Use Salvar para tentar novamente.');return false;}
   finally{saving.current=null;setIsSaving(false);}
  }
@@ -70,7 +71,7 @@ export default function ScheduleChecklistRun({operation,data,mutate,busy,dirty,r
  const locked=readOnly||busy||dirty||['completed','reviewed','awaiting_review'].includes(operation.status);
  return <section ref={section} className="checklist-run"><h4>{template.prefix?template.prefix+' — ':''}{template.name}</h4>{compact?null:<><p>Preencha os grupos de cada etapa. O rascunho é preservado neste aparelho durante o preenchimento. Depois, utilize Enviar relatório ao final do checklist. Fotos de até 20 MB cada, reduzidas automaticamente antes do envio.</p><p>Equipamento: {operation.document.equipment?.name||data.detail?.order?.equipamento||'Selecione o equipamento da OS ao registrar o horímetro.'}</p>
  {run&&canWork&&['reviewed','completed'].includes(operation.status)&&<a href={`/api/service-scheduling/checklist-pdf?operationId=${operation.id}`} target="_blank" rel="noreferrer">Gerar PDF do checklist</a>}</>}
- {stagesOf(template).map(stage=><Stage key={operation.id+':'+stage.id+':'+(run?.reportReturnedAt||'')} stageAccordionName={stageAccordionName} draftContext={reportDraftSignature({template:template.id,stage,returned:run?.reportReturnedAt||'',checklistId:operation.document.checklistId})} stage={stage} operation={operation} data={data} mutate={mutate} locked={locked} readOnly={readOnly} canWork={canWork} showStageSave={!renderActions} onCompleteChange={(id:string,complete:boolean)=>setCompleteStages(previous=>previous[id]===complete?previous:{...previous,[id]:complete})} onPendingChange={(id:string,changed:boolean)=>setPendingStages(previous=>previous[id]===changed?previous:{...previous,[id]:changed})} register={(id:string,get:any,beginSave:any)=>{if(get)drafts.current[id]={get,beginSave};else delete drafts.current[id];}}/>)}
+ {stagesOf(template).map(stage=><Stage saveGeneration={saveGeneration} key={operation.id+':'+stage.id+':'+(run?.reportReturnedAt||'')} stageAccordionName={stageAccordionName} draftContext={reportDraftSignature({template:template.id,stage,returned:run?.reportReturnedAt||'',checklistId:operation.document.checklistId})} stage={stage} operation={operation} data={data} mutate={mutate} locked={locked} readOnly={readOnly} canWork={canWork} showStageSave={!renderActions} onCompleteChange={(id:string,complete:boolean)=>setCompleteStages(previous=>previous[id]===complete?previous:{...previous,[id]:complete})} onPendingChange={(id:string,changed:boolean)=>setPendingStages(previous=>previous[id]===changed?previous:{...previous,[id]:changed})} register={(id:string,get:any,beginSave:any)=>{if(get)drafts.current[id]={get,beginSave};else delete drafts.current[id];}}/>)}
  {autoStatus&&<p className="checklist-autosave-status" role="status">{autoStatus}</p>}
  {renderActions?.(()=>saveReport(false),()=>collect(),{pending:hasPending,saving:isSaving,complete:stagesOf(template).every(stage=>completeStages[stage.id]),waitForSave:async()=>{if(timer.current){clearTimeout(timer.current);timer.current=null;}if(saving.current)await saving.current;}})}
  </section>;
@@ -79,7 +80,7 @@ function Progress({fields,answers,details}: {fields:ChecklistField[],answers:Rec
  const status=checklistProgress(fields,answers,details);
  return <span className={'checklist-progress checklist-progress-'+status} role="img" aria-label={progressLabels[status]} title={progressLabels[status]}/>;
 }
-function Stage({draftContext,stageAccordionName,stage,operation,data,mutate,locked,readOnly,canWork,showStageSave,register,onPendingChange,onCompleteChange}:any){
+function Stage({saveGeneration,draftContext,stageAccordionName,stage,operation,data,mutate,locked,readOnly,canWork,showStageSave,register,onPendingChange,onCompleteChange}:any){
  const groupAccordionName=useId();
  const run=operation.document.checklistRun,saved=run?.stages[stage.id]||{status:'pending',answers:{}};
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -87,7 +88,7 @@ function Stage({draftContext,stageAccordionName,stage,operation,data,mutate,lock
  const collectsMeter=!!operationMeterEquipment(operation.document);
  const savedEquipment=collectsMeter?String(run?.equipmentId||operationMeterEquipment(operation.document)):'';
  const savedMeterDate=run?.meterDate||new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
- const draft=useChecklistDraft(data.email?reportDraftKey(data.email,operation.id,stage.id):'',draftContext,{answers:saved.answers||{},details:saved.details||{},equipmentId:savedEquipment,meterDate:savedMeterDate},!readOnly&&canWork&&saved.status==='released'&&!['completed','reviewed','awaiting_review'].includes(operation.status));
+ const draft=useChecklistDraft(data.email?reportDraftKey(data.email,operation.id,stage.id):'',draftContext,{answers:saved.answers||{},details:saved.details||{},equipmentId:savedEquipment,meterDate:savedMeterDate},!readOnly&&canWork&&saved.status==='released'&&!['completed','reviewed','awaiting_review'].includes(operation.status),saveGeneration);
  const {answers,details,equipmentId,meterDate}=draft.value;
  const setEquipmentId=(equipmentId:string)=>draft.update({equipmentId});
  const setMeterDate=(meterDate:string)=>draft.update({meterDate});

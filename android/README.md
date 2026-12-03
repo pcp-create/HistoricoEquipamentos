@@ -1,6 +1,6 @@
-# Portal Técnico RJ — APK 2.2.35
+# Portal Técnico RJ — APK 2.2.36
 
-## Versão 2.2.35
+## Versão 2.2.36
 
 - Baixa os detalhes das operações abertas, mantendo o histórico resumido no calendário.
 - Reaproveita downloads concluídos e versões locais após falhas parciais, evitando reiniciar o calendário inteiro.

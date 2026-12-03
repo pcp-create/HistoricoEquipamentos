@@ -327,6 +327,7 @@ export default function FieldOffline({
             </p>
             <div className="field-sync-actions">
               <button
+                className="field-sync-primary"
                 disabled={busy || status.syncing || status.connected === false}
                 onClick={() => { if (!nativePortal() && !status.pending) { onSynced(); onClose(); } else void run("FIELD_SYNC"); }}
               >
@@ -367,7 +368,8 @@ export default function FieldOffline({
               ))}
             </ul>
             {(status.pending > 0 || !!status.discarded) && (
-              <button onClick={() => void exportPending()}>
+              <button className="field-sync-backup" onClick={() => void exportPending()}>
+                <Download size={16}/>
                 Baixar cópia das pendências
               </button>
             )}
