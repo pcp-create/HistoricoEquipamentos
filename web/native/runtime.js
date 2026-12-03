@@ -7,6 +7,7 @@ window.RJDatabase.onmessage = (event) => {
     callback = callbacks.get(result.id);
   if (!callback) return;
   callbacks.delete(result.id);
+  clearTimeout(callback.timer);
   result.error
     ? callback.reject(Object.assign(Error(result.error), { code: result.errorCode }))
     : callback.resolve(result.value);
@@ -14,8 +15,11 @@ window.RJDatabase.onmessage = (event) => {
 function nativeCall(action, payload) {
   return new Promise((resolve, reject) => {
     const id = String(++sequence);
-    callbacks.set(id, { resolve, reject });
-    window.RJDatabase.postMessage(JSON.stringify({ id, action, ...payload }));
+    // Never time out a SQLite commit: its acknowledgement must remain authoritative.
+    const timeout=action==='write'?0:action==='openPdf'?125000:action==='location'?(payload.timeout||30000)+5000:30000;
+    const timer=timeout?setTimeout(()=>{callbacks.delete(id);reject(Object.assign(Error('O aparelho demorou a responder. Tente novamente.'),{code:3}));},timeout):null;
+    callbacks.set(id, { resolve, reject, timer });
+    try{window.RJDatabase.postMessage(JSON.stringify({ id, action, ...payload }));}catch(error){clearTimeout(timer);callbacks.delete(id);reject(error);}
   });
 }
 navigator.geolocation.getCurrentPosition = (success, failure, options = {}) => {
@@ -133,7 +137,7 @@ window.RJOffline = {
     new Promise((resolve) =>
       handlers.message({
         data: { ...payload,type },
-        ports: [{ postMessage: async (result) => { if (typeof result.connected === "boolean") { result.serverConnected = result.connected; result.connected = await nativeCall("network", {}); } resolve(result); } }],
+        ports: [{ postMessage: async (result) => { if (typeof result.connected === "boolean") { result.serverConnected = result.connected; try{result.connected = await nativeCall("network", {});}catch{result.connected = false;} } resolve(result); } }],
         waitUntil: (p) => p.catch(() => {}),
       }),
     ),

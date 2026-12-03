@@ -56,12 +56,23 @@ async function write(entries) {
   });
 }
 const key = (owner, url) => owner + ":cache:" + url;
+function requestSignal(url,init){
+  const incoming=init.signal||(url instanceof Request?url.signal:null);
+  const method=init.method||(url instanceof Request?url.method:'GET');
+  const path=typeof url==='string'?url:url.url;
+  const timeout=AbortSignal.timeout(/\/(pdf|report)(\?|$)/.test(path)?120000:init.body instanceof FormData||!['GET','HEAD'].includes(method.toUpperCase())?90000:15000);
+  if(!incoming)return timeout;
+  const controller=new AbortController();
+  const abort=()=>{controller.abort(incoming.aborted?incoming.reason:timeout.reason);incoming.removeEventListener('abort',abort);timeout.removeEventListener('abort',abort);};
+  if(incoming.aborted)abort();else{incoming.addEventListener('abort',abort,{once:true});timeout.addEventListener('abort',abort,{once:true});}
+  return controller.signal;
+}
 async function request(url, init = {}) {
   return fetch(url, {
     ...init,
     cache: "no-store",
     credentials: "same-origin",
-    signal: AbortSignal.timeout(init.body instanceof FormData ? 90000 : 15000),
+    signal: requestSignal(url,init),
   });
 }
 async function notify() {
@@ -346,7 +357,7 @@ async function enqueue(req) {
     if (body.teamMembers?.length) {
       if (queue.length) return json({error:"Sincronize os apontamentos pendentes antes de iniciar com a equipe."},409);
       try {
-        const response = await fetch(req);
+        const response = await request(req);
         if (response.ok) {
           const currentHeads = (await read(owner + ":heads")) || {};
           delete currentHeads[body.operationId];
@@ -910,7 +921,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         return exclusive(async () => {
-          const r = await fetch(req);
+          const r = await request(req);
           if (r.ok) await write([["owner", undefined]]);
           return r;
         });
@@ -954,7 +965,7 @@ self.addEventListener("fetch", (event) => {
         const c = await caches.open(ASSETS),
           saved = await c.match(req);
         if (saved) return saved;
-        const r = await fetch(req);
+        const r = await request(req);
         if (r.ok) await c.put(req, r.clone());
         return r;
       })(),
@@ -1004,7 +1015,10 @@ self.addEventListener("fetch", (event) => {
           url.pathname === "/api/service-scheduling/equipment")
       )
         return exclusive(() => cacheGet(url.pathname + url.search));
-      return fetch(req);
+      try{return await request(req);}catch(error){
+        if(req.signal.aborted)throw error;
+        return json({error:'A conexão demorou a responder. Tente novamente. Se estava enviando dados, confira o resultado antes de repetir.'},408);
+      }
     })(),
   );
 });

@@ -1,4 +1,11 @@
-# Portal Técnico RJ — APK 2.2.36
+# Portal Técnico RJ — APK 2.2.37
+
+## Versão 2.2.37
+
+- Cartões de apontamentos compactos, com ícone para solicitar ajuste ao lado das horas.
+- Limite de espera nas consultas online e tratamento de falhas na consulta nativa de conexão.
+- Cancelamento de consultas respeitado ao sair das telas; confirmações de gravações SQLite continuam preservadas.
+- Instalar sobre a versão existente, sem desinstalar nem limpar dados.
 
 ## Versão 2.2.36
 
