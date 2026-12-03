@@ -1,5 +1,6 @@
+import {prepareOrderFiles,syncOrderFiles} from './order-files';
 import {assignOrderSeparation,warehouseResponsible} from './process-task';
-import {orderConfirmation,currentProposalDocument} from './order-confirmation';
+import {orderConfirmation,currentProposalDocument,confirmationInternalNotes} from './order-confirmation';
 import {missingProposalFields,proposalFieldNames} from './proposal-required';
 import {priceReview} from './price-approval';
 import {proposalOrderDraft} from './financials';
@@ -11,7 +12,8 @@ import {OrderInputError} from '../service-orders/model';
 import {CrmError,uuid,version,requireServiceCosts,proposalDraft,positive} from './model';
 const defaults={prepare:prepareOrder,advance:advanceOrder,retry:retryOrder,prices:priceReview};
 async function transaction<T>(work:(c:any)=>Promise<T>){const c=await database().connect();try{await c.query('BEGIN READ WRITE');const r=await work(c);await c.query('COMMIT');return r;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
-async function recordResult(link:any,r:any){
+type ConversionDeps=typeof defaults & {prepareFiles?:typeof prepareOrderFiles;syncFiles?:typeof syncOrderFiles};
+async function recordResult(link:any,r:any,syncFiles=syncOrderFiles){
  await transaction(async c=>{
  const current=(await c.query('SELECT state,order_id FROM crm_order_links WHERE id=$1 FOR UPDATE',[link.id])).rows[0];
  const persisted=(await c.query('SELECT state,m8_id,message FROM service_order_submissions WHERE id=$1 FOR SHARE',[link.submission_id])).rows[0];
@@ -23,10 +25,11 @@ async function recordResult(link:any,r:any){
   if(p){await assignOrderSeparation(c,link.proposal_id,link.actor,String(r.m8Id));await c.query("UPDATE crm_opportunities SET status='won',version=version+1,updated_by=$2,updated_at=now() WHERE id=$1 AND status<>'won'",[p.opportunity_id,link.actor]);await c.query(`INSERT INTO crm_events(opportunity_id,proposal_id,actor,action,details) VALUES($1,$2,$3,'proposal_converted',$4::jsonb)`,[p.opportunity_id,link.proposal_id,link.actor,JSON.stringify({company:link.company_id,order:r.m8Id})]);}
  }
  });
- return {...r,linkId:link.id};
+ const files=r.state==='complete'&&r.m8Id?await syncFiles(link,String(r.m8Id)):{};
+ return {...r,...files,linkId:link.id};
 }
 /** Reserve locally before any ERP write. Every retry uses the same persisted submission. */
-export async function beginConversion(raw:any,actor:string,deps=defaults){
+export async function beginConversion(raw:any,actor:string,deps:ConversionDeps=defaults){
  const id=uuid(raw.id),proposal=uuid(raw.proposalId),expected=version(raw.version);
  const review=await (deps.prices||priceReview)(proposal,raw.orderType||'');
  if(review.items.length&&!review.approved)throw new CrmError('Existem produtos abaixo do mínimo sem aprovação. Aprove os itens ou solicite a revisão da proposta antes de gerar a OS.');
@@ -60,8 +63,9 @@ export async function beginConversion(raw:any,actor:string,deps=defaults){
   draft.commercial={...draft.commercial,paymentName:payment.name};
   paymentDocument={...p.document,payment:draft.payment,commercial:{...p.document.commercial,paymentName:payment.name}};
  }
- const confirmationNotes=`Pedido aprovado por: ${confirmation.approver}\nCondição de pagamento confirmada: ${draft.commercial?.paymentName || draft.payment}${confirmation.notes ? '\nObservações adicionais do pedido: '+confirmation.notes : ''}`;
- draft.internalNotes=[draft.internalNotes,confirmationNotes].filter(Boolean).join('\n\n');
+ const confirmedAt=new Date();
+ const confirmedBy=(await c.query('SELECT display_name FROM web_user_access WHERE email=$1',[actor])).rows[0]?.display_name||actor;
+ draft.internalNotes=confirmationInternalNotes(p.document.internalNotes||draft.internalNotes,confirmation,confirmedBy,confirmedAt,draft.commercial?.paymentName||draft.payment);
  if(draft.internalNotes.length>20000)throw new CrmError('As observações internas do pedido excedem 20.000 caracteres.');
  draft.flowStatus=proposalFlowStatus;
  if(!draft.origin)throw new CrmError('Preencha a Origem Atendimento antes de gerar a OS.');
@@ -78,10 +82,11 @@ export async function beginConversion(raw:any,actor:string,deps=defaults){
  }
  const created=(await c.query('INSERT INTO crm_order_links(id,proposal_id,company_id,submission_id,document,actor) VALUES($1,$2,$3,$1,$4::jsonb,$5) RETURNING *',[id,proposal,draft.company,JSON.stringify(draft),actor])).rows[0];
  await c.query("UPDATE crm_proposals SET status='converting',version=version+1,updated_by=$2,updated_at=now() WHERE id=$1",[proposal,actor]);
- await c.query(`INSERT INTO crm_events(opportunity_id,proposal_id,actor,action,details) VALUES($1,$2,$3,'conversion_requested',$4::jsonb)`,[p.opportunity_id,proposal,actor,JSON.stringify({link:id,type:draft.type,confirmation})]);
+ await c.query(`INSERT INTO crm_events(opportunity_id,proposal_id,actor,action,details) VALUES($1,$2,$3,'conversion_requested',$4::jsonb)`,[p.opportunity_id,proposal,actor,JSON.stringify({link:id,type:draft.type,confirmation:{...confirmation,confirmedBy,confirmedAt:confirmedAt.toISOString()}})]);
+ await (deps.prepareFiles||prepareOrderFiles)(c,id,p,workflow,confirmation.purchaseAttachmentId);
  return {...created,proposal_equipment_optional:mapping.equipment_required === false};
  });
- try{return await recordResult(link,await deps.prepare(actor,link.submission_id,proposalOrderDraft(link.document),undefined,{proposalEquipmentOptional:link.proposal_equipment_optional}));}
+ try{return await recordResult(link,await deps.prepare(actor,link.submission_id,proposalOrderDraft(link.document),undefined,{proposalEquipmentOptional:link.proposal_equipment_optional}),deps.syncFiles);}
  catch(e){
  if(e instanceof OrderInputError){
  await transaction(async c=>{
@@ -92,9 +97,10 @@ export async function beginConversion(raw:any,actor:string,deps=defaults){
  throw e;
  }
 }
-export async function continueConversion(raw:any,actor:string,deps=defaults){
+export async function continueConversion(raw:any,actor:string,deps:ConversionDeps=defaults){
  const id=uuid(raw.id),link=(await database().query('SELECT l.*,t.equipment_required FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id JOIN crm_proposal_types t ON t.id=p.type_id WHERE l.id=$1',[id])).rows[0];
  if(!link||link.actor!==actor)throw new CrmError('Somente o usuário que iniciou o envio pode continuar esta integração.');
+ if(link.state==='complete'&&link.order_id)return {state:'complete',m8Id:link.order_id,linkId:link.id,...await (deps.syncFiles||syncOrderFiles)(link,String(link.order_id))};
  if(link.state==='validation_failed')throw new CrmError('Corrija e salve a proposta antes de iniciar novamente.');
  const workflow=(await database().query('SELECT state FROM crm_proposal_workflows WHERE proposal_id=$1',[link.proposal_id])).rows[0];
  if(workflow?.state==='in_review')throw new CrmError('Conclua a revisão da proposta antes de continuar a OS.');
@@ -103,8 +109,8 @@ export async function continueConversion(raw:any,actor:string,deps=defaults){
  await warehouseResponsible(database());
  if(raw.action==='retry'){
  if(raw.confirmed!==true)throw new CrmError('Confira o resultado no M8 antes de reenviar.');
- return recordResult(link,await deps.retry(actor,link.submission_id,raw.updatedAt,true));
+ return recordResult(link,await deps.retry(actor,link.submission_id,raw.updatedAt,true),deps.syncFiles);
  }
- if(link.state==='preparing')return recordResult(link,await deps.prepare(actor,link.submission_id,proposalOrderDraft(link.document),undefined,{proposalEquipmentOptional:link.equipment_required === false}));
- return recordResult(link,await deps.advance(actor,link.submission_id));
+ if(link.state==='preparing')return recordResult(link,await deps.prepare(actor,link.submission_id,proposalOrderDraft(link.document),undefined,{proposalEquipmentOptional:link.equipment_required === false}),deps.syncFiles);
+ return recordResult(link,await deps.advance(actor,link.submission_id),deps.syncFiles);
 }

@@ -765,10 +765,7 @@ export default function NewServiceOrder({
                   </div>
                   {proposal&&<label data-proposal-required-empty={!(meta?.users||[]).some((u:any)=>u.email===form.commercial?.sellerEmail) ? "true" : undefined}>
                     <span className="os-field-title">Vendedor responsável no portal <b>*</b></span>
-                    <select value={form.commercial?.sellerEmail||""} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,sellerEmail:e.target.value}}))}>
-                      <option value="">Selecione o usuário do vendedor</option>
-                      {(meta?.users||[]).map((u:any)=><option key={u.email} value={u.email}>{u.name}</option>)}
-                    </select>
+                    <OrderSearchSelect label="Vendedor responsável no portal" hideId searchPlaceholder="Pesquisar pelo nome do vendedor" placeholder="Selecione o usuário do vendedor" value={form.commercial?.sellerEmail||""} options={(meta?.users||[]).map((u:any)=>({id:u.email,name:u.name||u.email}))} onChange={u=>setForm(f=>({...f,commercial:{...f.commercial,sellerEmail:u.id}}))}/>
                     <small>Vinculado automaticamente pelo ID M8 quando houver um único usuário ativo correspondente. Receberá a tarefa e o WhatsApp após a revisão.</small>
                   </label>}
                   {select(

@@ -396,9 +396,9 @@ export default function Crm() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder={
-                  directory
-                    ? "Nome, documento, telefone ou e-mail"
-                    : "Número, título ou cliente"
+                  kind === "customers" ? "Razão social, nome fantasia, CNPJ ou ID M8"
+                    : directory ? "Nome, documento, telefone ou e-mail"
+                    : "Pesquisar em todas as colunas"
                 }
               />
             </label>
@@ -457,7 +457,7 @@ export default function Crm() {
           ) : (
             <>
               {kanban ? <CrmKanban kind={kind} rows={result?.rows || []} open={open}/> : <>
-              <div className={`table-scroll crm-records${kind === "proposals" ? " crm-proposals-list" : ""}`}>
+              <div className={`table-scroll crm-records${kind === "proposals" ? " crm-proposals-list" : kind === "customers" ? " crm-customers-list" : kind === "contacts" ? " crm-contacts-list" : ""}`}>
                 <table>
                   <thead>
                     <tr>
@@ -492,6 +492,7 @@ export default function Crm() {
                             ? [
                                 "Pedido / OS",
                                 "Cliente",
+                                "CNPJ",
                                 "Empresa",
                                 "Proposta",
                                 "Oportunidade",
@@ -508,7 +509,7 @@ export default function Crm() {
                                   "Ações",
                                 ]
                               : [
-                                  "Nome",
+                                  ...(kind === "customers" ? ["Razão social"] : ["Nome"]),
                                   kind === "leads"
                                     ? "Responsável"
                                     : "CPF / CNPJ",
@@ -634,7 +635,8 @@ export default function Crm() {
                                 OS-{row.order_id}
                               </OrderDetailLink>
                             </td>
-                            <td>{row.customer_name}</td>
+                            <td>{row.customer_name}<small style={{display:"block",marginTop:4}}>{row.customer_trade_name || "Não informado"}</small></td>
+                            <td>{row.customer_document ? String(row.customer_document).replace(/\D/g, '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : "—"}</td>
                             <td>{companyName(String(row.company_id))}</td>
                             <td>
                               <Link
@@ -668,7 +670,7 @@ export default function Crm() {
                             <td>
                               <strong>{row.name}</strong><br/><small>{row.m8_id&&!row.sync_requested?"Migrado":"Pendente"}</small>
                             </td>
-                            <td>{row.customer_name}</td>
+                            <td>{row.customer_name}<small>{row.customer_trade_name || "Não informado"}</small></td>
                             <td>{contactJobLabel(row) || "—"}</td>
                             <td>{row.phone || "—"}</td>
                             <td>{row.email || "—"}</td>
@@ -690,6 +692,7 @@ export default function Crm() {
                           <>
                             <td>
                               <strong>{row.name}</strong>
+                              {kind === "customers" && <small>{row.tradeName || "Não informado"}</small>}
                             </td>
                             <td>
                               {kind === "leads"
@@ -705,7 +708,10 @@ export default function Crm() {
                                 ? row.address || "—"
                                 : row.phone || "—"}
                             </td>
-                            <td>{row.email || "—"}</td>
+                            <td>{kind === "customers" ? (() => {
+                              const emails = String(row.email || "").split(/[;,\s]+/).filter(Boolean);
+                              return emails.length ? emails.map((email,index)=><div className="crm-customer-email" key={index}>{email}</div>) : "—";
+                            })() : row.email || "—"}</td>
                           </>
                         )}
                       </tr>
@@ -1040,7 +1046,7 @@ function OpportunityDialog({
                 endpoint={accountKind==='lead' ? "/api/crm?kind=leads" : "/api/crm?kind=customers"}
                 customerIdentity={accountKind==='customer'}
                 hideId={accountKind==='lead'}
-                searchPlaceholder={accountKind==='lead'?'Pesquisar por nome ou cidade':'Pesquisar por ID ou descrição'}
+                searchPlaceholder={accountKind==='lead'?'Pesquisar por nome ou cidade':'Razão social, nome fantasia, CNPJ ou ID M8'}
                 value={accountKind==='lead'?form.leadId:form.customerId}
                 selectedLabel={form.customerName}
                 onChange={(row) =>
@@ -1098,7 +1104,7 @@ function OpportunityDialog({
                 ))}
               </select>
             </label>
-            <label>Vendedor responsável *<select required value={form.commercial.sellerEmail} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,sellerEmail:e.target.value}}))}><option value="">Selecione o vendedor</option>{catalog.users?.map((u:any)=><option key={u.email} value={u.email}>{u.display_name||u.email}</option>)}</select></label>
+            <label>Vendedor responsável *<OrderSearchSelect label="Vendedor responsável" required hideId searchPlaceholder="Pesquisar pelo nome do vendedor" placeholder="Selecione o vendedor" value={form.commercial.sellerEmail} options={(catalog.users||[]).map((u:any)=>({id:u.email,name:u.display_name||u.email}))} onChange={u=>setForm(f=>({...f,commercial:{...f.commercial,sellerEmail:u.id}}))}/></label>
             <label>Dias de alerta antes do fechamento<input type="number" min="0" max="365" step="1" value={form.commercial.alertDays??''} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,alertDays:e.target.value}}))}/><small>Alerta ao vendedor às 9h de Brasília. Em branco: sem alerta antecipado.</small></label>
             <label>
               Data prevista de fechamento

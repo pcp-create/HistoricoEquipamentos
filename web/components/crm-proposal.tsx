@@ -1,4 +1,6 @@
 "use client";
+import {uploadProposalAttachment} from '@/lib/crm/upload-attachment';
+import {taskAttachmentAccept} from '@/lib/tasks/attachment-types';
 import { proposalCode } from "@/lib/crm/proposal-code";
 
 import CrmProposalTiming from "./crm-proposal-timing";
@@ -26,7 +28,8 @@ export default function CrmProposal({ id }: { id: string }) {
     [proposalType,setProposalType]=useState("");
   const [conversionType,setConversionType]=useState("");
   const [paymentChoices,setPaymentChoices]=useState<any[]>([]);
-  const [orderConfirmation,setOrderConfirmation]=useState({approver:"",notes:"",paymentConfirmed:false,payment:""});
+  const [purchaseUploading,setPurchaseUploading]=useState(false),[purchaseFilename,setPurchaseFilename]=useState("");
+  const [orderConfirmation,setOrderConfirmation]=useState({approver:"",notes:"",purchaseOrder:"",purchaseAttachmentId:"",paymentConfirmed:false,payment:""});
   const [revisionsOpen,setRevisionsOpen]=useState(false);
   const [emailOpen,setEmailOpen]=useState(false);
   const [deliveryOpen,setDeliveryOpen]=useState(false);
@@ -109,7 +112,7 @@ export default function CrmProposal({ id }: { id: string }) {
       // Only explicit ready states advance. An uncertain result always needs human ERP verification.
       while (result.state === "ready")
         result = await crmApi("", { action: "advance", id: result.linkId });
-      if (result.state !== "complete")
+      if (result.state !== "complete" || result.attachmentsPending)
         setError(
           result.message ||
             "A criação da OS está pendente. Consulte o andamento da OS.",
@@ -164,9 +167,11 @@ export default function CrmProposal({ id }: { id: string }) {
         <label>Condição de pagamento<select aria-label="Condição de pagamento" value={orderConfirmation.payment} onChange={e=>setOrderConfirmation(value=>({...value,payment:e.target.value,paymentConfirmed:false}))}><option value="">Selecione a condição de pagamento</option>{paymentChoices.map((payment:any)=><option key={payment.id} value={String(payment.id)}>{payment.name}</option>)}</select><small>A condição selecionada será salva na proposta ao confirmar o pedido.</small></label>
         <button type="button" className="crm-order-payment-switch" role="switch" aria-checked={orderConfirmation.paymentConfirmed} onClick={()=>setOrderConfirmation(value=>({...value,paymentConfirmed:!value.paymentConfirmed}))}><span className="crm-order-payment-toggle" aria-hidden="true"><span/></span><span>Confirmo a condição de pagamento acordada com o cliente</span></button>
         <label>Nome de quem aprovou o pedido *<input maxLength={160} value={orderConfirmation.approver} onChange={e=>setOrderConfirmation(value=>({...value,approver:e.target.value}))} placeholder="Nome do aprovador no cliente" required/></label>
+        <label>Pedido de Compras<input maxLength={200} value={orderConfirmation.purchaseOrder} onChange={e=>setOrderConfirmation(value=>({...value,purchaseOrder:e.target.value}))}/></label>
+        <label>Anexo do Pedido de Compras<input type="file" accept={taskAttachmentAccept} disabled={busy||purchaseUploading} onChange={async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;setPurchaseUploading(true);setError('');try{const attachmentId=await uploadProposalAttachment(id,file);setOrderConfirmation(value=>({...value,purchaseAttachmentId:attachmentId}));setPurchaseFilename(file.name);}catch(error){setError((error as Error).message);}finally{setPurchaseUploading(false);}}}/><small>{purchaseUploading?'Enviando…':orderConfirmation.purchaseAttachmentId?purchaseFilename:'Até 10 MB. Será anexado à OS junto com o PDF da proposta.'}</small></label>
         <label>Observações adicionais (opcional)<textarea rows={3} maxLength={2000} value={orderConfirmation.notes} onChange={e=>setOrderConfirmation(value=>({...value,notes:e.target.value}))}/></label>
       </div>
-      <div className="crm-actions"><button type="button" className="button" onClick={()=>setChoosingType(false)}><CircleX size={16} aria-hidden="true"/>Cancelar</button><button type="button" className="button primary" disabled={cannotConvert||!orderConfirmation.paymentConfirmed||!orderConfirmation.approver.trim()||!paymentChoices.some((p:any)=>String(p.id)===orderConfirmation.payment)||!orderChoices.some((t:any)=>String(t.id)===conversionType)} onClick={()=>{setChoosingType(false);void convert(undefined,false,conversionType);}}><ClipboardList size={16} aria-hidden="true"/>Confirmar e gerar OS</button></div>
+      <div className="crm-actions"><button type="button" className="button" onClick={()=>setChoosingType(false)}><CircleX size={16} aria-hidden="true"/>Cancelar</button><button type="button" className="button primary" disabled={purchaseUploading||cannotConvert||!orderConfirmation.paymentConfirmed||!orderConfirmation.approver.trim()||!paymentChoices.some((p:any)=>String(p.id)===orderConfirmation.payment)||!orderChoices.some((t:any)=>String(t.id)===conversionType)} onClick={()=>{setChoosingType(false);void convert(undefined,false,conversionType);}}><ClipboardList size={16} aria-hidden="true"/>Confirmar e gerar OS</button></div>
     </dialog>}
   </div>;
   async function openApproval(){
@@ -201,7 +206,7 @@ export default function CrmProposal({ id }: { id: string }) {
         const metadata=await response.json();
         if(!response.ok)throw Error(metadata.error||'Não foi possível carregar as condições de pagamento.');
         setPaymentChoices((metadata.registries||[]).filter((r:any)=>r.kind==='payment-terms'));
-        setOrderConfirmation({approver:"",notes:"",paymentConfirmed:false,payment:String(data.document.payment||'')});
+        setOrderConfirmation({approver:"",notes:"",purchaseOrder:"",purchaseAttachmentId:"",paymentConfirmed:false,payment:String(data.document.payment||'')});
         setConversionType(orderChoices.length===1?String(orderChoices[0].id):orderType);
         setChoosingType(true);
       }catch(e){setError((e as Error).message);}finally{setBusy(false);}
@@ -247,9 +252,7 @@ export default function CrmProposal({ id }: { id: string }) {
                 {crmDate(l.created_at)} · {l.actor_name || l.actor}
               </p>
               {l.message && <p>{l.message}</p>}
-              {["preparing", "ready", "partial", "sending"].includes(
-                l.state,
-              ) && (
+              {(["preparing", "ready", "partial", "sending"].includes(l.state) || l.attachments_pending) && (
                 <button
                   className="button"
                   type="button"

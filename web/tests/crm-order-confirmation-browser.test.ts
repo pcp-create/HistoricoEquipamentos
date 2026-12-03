@@ -23,6 +23,7 @@ test('order dialog selects proposal payment, locks a single type and submits the
    const page=await browser.newPage({viewport:{width:390,height:844}});
    await page.route('http://crm.test/**',r=>r.fulfill({contentType:'text/html',body:'<div id="root"></div>'}));
    await page.route('**/api/service-orders?lookup=metadata',r=>r.fulfill({json:{registries:[{kind:'payment-terms',id:'1',name:'À vista'},{kind:'payment-terms',id:'2',name:'Boleto 28 dias'}]}}));
+   await page.route('**/api/crm/attachments',r=>r.fulfill({json:{complete:true,id:'00000000-0000-4000-8000-000000000002'}}));
    await page.goto('http://crm.test/');
    await page.evaluate("Object.defineProperty(window.crypto,'randomUUID',{value:()=> '00000000-0000-4000-8000-000000000001'})");
    await page.evaluate(`window.types=${JSON.stringify([{id:41,name:'Partida técnica',active:true},...(count===2?[{id:42,name:'Oficina',active:true}]:[])])}`);
@@ -38,12 +39,17 @@ test('order dialog selects proposal payment, locks a single type and submits the
    assert.equal(await dialog.getByRole('switch').getAttribute('aria-checked'),'false');
    await dialog.getByRole('switch').click();
    await dialog.getByPlaceholder('Nome do aprovador no cliente').fill('Ana');
+   await dialog.getByLabel('Pedido de Compras',{exact:true}).fill('PC-123');
+   await dialog.locator('input[type=file]').setInputFiles({name:'pedido.pdf',mimeType:'application/pdf',buffer:Buffer.from('pedido')});
+   await dialog.getByText('pedido.pdf',{exact:true}).waitFor();
    assert.equal(await dialog.getByRole('button',{name:'Cancelar',exact:true}).locator('svg').count(),1);
    assert.equal(await dialog.getByRole('button',{name:'Confirmar e gerar OS'}).locator('svg').count(),1);
    await page.screenshot({path:`/tmp/crm-order-confirmation-${count}.png`});
    await dialog.getByRole('button',{name:'Confirmar e gerar OS'}).click();
    await page.waitForFunction('window.submitted');
    assert.equal(await page.evaluate('window.submitted.confirmation.payment'),'2');
+   assert.equal(await page.evaluate('window.submitted.confirmation.purchaseOrder'),'PC-123');
+   assert.equal(await page.evaluate('window.submitted.confirmation.purchaseAttachmentId'),'00000000-0000-4000-8000-000000000002');
    await page.close();
   }
  }finally{await browser.close();}

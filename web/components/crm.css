@@ -1072,3 +1072,32 @@ body .crm-workspace nav.app-section-tabs {
 .crm-summary-table .crm-summary-subproduct td:first-child{padding-left:32px}
 .crm-summary-subproduct-name{display:flex;gap:10px;align-items:flex-start;border-left:2px solid #cbdcee;padding-left:12px}
 .crm-summary-subproduct-name>span{color:#7289a2;font-size:16px;line-height:1}
+
+/* Medium-intensity proposal badges, with green for sales orders. */
+.crm-proposals-list .crm-status { font-weight:600; font-size:11px; }
+.crm-proposals-list .crm-status-creating { color:#475569; background:#e8edf2; }
+.crm-proposals-list .crm-status-in_review { color:#684580; background:#eadff2; }
+.crm-proposals-list .crm-status-reviewed { color:#786020; background:#f6edc9; }
+.crm-proposals-list .crm-status-sent { color:#315d8b; background:#dceaf7; }
+.crm-proposals-list .crm-status-negotiation { color:#8a522d; background:#f6e3d2; }
+.crm-proposals-list .crm-status-financial { color:#306b76; background:#d9eef0; }
+.crm-proposals-list .crm-status-order,
+.crm-proposals-list .crm-status-won { color:#25633d; background:#cfe9d7; }
+
+/* Follow the live overdue indicator already displayed in each proposal. */
+.crm-proposals-list tbody tr:has(.crm-stage-overdue) { background:#fff1f0; }
+.crm-proposals-list tbody tr:has(.crm-stage-overdue):hover { background:#ffe4e2; }
+
+.crm-customers-list table { table-layout:fixed; min-width:1050px; }
+.crm-customers-list th:first-child { width:35%; }
+.crm-customers-list th:nth-child(2) { width:14%; }
+.crm-customers-list th:nth-child(3) { width:13%; }
+.crm-customers-list th:nth-child(4) { width:13%; }
+.crm-customers-list th:nth-child(5) { width:25%; }
+.crm-customers-list td>strong { max-width:none; min-width:0; font-size:12px; }
+.crm-customers-list td { overflow-wrap:anywhere; font-size:12px; }
+.crm-customers-list td small { font-size:11px; }
+.crm-customer-email + .crm-customer-email { margin-top:5px; }
+
+.crm-contacts-list td, .crm-contacts-list td>strong { font-size:12px; }
+.crm-contacts-list td small { font-size:11px; }

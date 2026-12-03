@@ -21,13 +21,13 @@ export function attachmentErpName(value:string){
  const suffix='-'+createHash('sha256').update(name).digest('hex').slice(0,8);
  return name.slice(0,100-extension.length-suffix.length).trimEnd()+suffix+extension;
 }
-export function attachmentPayload(name:string,bytes:Buffer){
- if(!bytes.length||bytes.length>attachmentMaxBytes)throw new OrderInputError('Cada anexo deve ter entre 1 byte e 3 MB.');
+export function attachmentPayload(name:string,bytes:Buffer,maxBytes=attachmentMaxBytes){
+ if(!bytes.length||bytes.length>maxBytes)throw new OrderInputError(`Cada anexo deve ter entre 1 byte e ${maxBytes/1024/1024} MB.`);
  return {nome:attachmentErpName(name),arquivo:bytes.toString('base64')};
 }
 export function decodeAttachment(result:any){
  const encoded=result?.arquivo;
- if(typeof encoded!=='string'||!encoded.length||encoded.length>Math.ceil(attachmentMaxBytes/3)*4||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded))throw new OrderInputError('O anexo retornado pelo ERP é inválido ou excede 3 MB.');
+ if(typeof encoded!=='string'||!encoded.length||encoded.length>Math.ceil(10*1024*1024/3)*4||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded))throw new OrderInputError('O anexo retornado pelo ERP é inválido ou excede 10 MB.');
  return Buffer.from(encoded,'base64');
 }
 export async function listOrderAttachments(company:string,order:string){
@@ -74,8 +74,8 @@ async function confirmedAttachment(m8:Awaited<ReturnType<typeof m8Session>>,path
  return null;
 }
 function validAttachmentId(id:unknown){return /^[1-9]\d*$/.test(String(id))&&Number(id)<=2147483647;}
-export async function uploadOrderAttachment(company:string,order:string,name:string,bytes:Buffer,actor:string,identity?:string):Promise<{id:string;alreadySent?:boolean}>{
- const filename=attachmentName(name),path=attachmentTarget(company,order),payload=attachmentPayload(filename,bytes);
+export async function uploadOrderAttachment(company:string,order:string,name:string,bytes:Buffer,actor:string,identity?:string,maxBytes=attachmentMaxBytes):Promise<{id:string;alreadySent?:boolean}>{
+ const filename=attachmentName(name),path=attachmentTarget(company,order),payload=attachmentPayload(filename,bytes,maxBytes);
  const m8=await m8Session(Number(company));
  const digest=createHash('sha256').update(identity?'generated-report:'+identity:bytes).digest('hex');
  const db=database(),c=await db.connect();

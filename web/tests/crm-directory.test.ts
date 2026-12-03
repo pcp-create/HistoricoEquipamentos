@@ -19,3 +19,21 @@ test('CRM lists all leads for active users independently of visits permissions',
  await assert.rejects(()=>crmDirectory('contacts','',1,'missing'));
  }finally{g.historyPool=old;await db.close()}
 });
+
+test('customer directory searches legal/trade names, M8 ID and formatted CNPJ before pagination',async()=>{
+ const db=new PGlite();
+ try{
+ await db.exec(`CREATE TABLE web_user_access(email text,enabled boolean,role text);INSERT INTO web_user_access VALUES('seller',true,'user');
+ CREATE TABLE m8_customer_directory(person_id bigint,name text,document text,payload jsonb,collected_at timestamptz,company_id int);
+ INSERT INTO m8_customer_directory VALUES(27976,'RAZAO SOCIAL LTDA','12345678000190','{"nomeFantasia":"Loja Exemplo"}',now(),1),
+ (27976,'Registro antigo','00000000000000','{}',now()-interval '1 day',2),
+ (42,'Empresa Alternativa','98.765.432/0001-10','{"nomeFantasia":" ","fantasia":"Outra Marca"}',now(),1);
+ INSERT INTO m8_customer_directory SELECT n,'Empresa '||n,'','{"apelido":"Marca comum"}',now(),1 FROM generate_series(100,134) n;`);
+ for(const q of ['razao social','loja exemplo','27976','12345678000190','12.345.678/0001-90']){
+  const found=await crmDirectory('customers',q,1,'seller',db);assert.equal(found.total,1,q);assert.equal(found.rows[0].id,'27976');assert.equal(found.rows[0].name,'RAZAO SOCIAL LTDA');assert.equal(found.rows[0].tradeName,'Loja Exemplo');
+ }
+ for(const q of ['Outra Marca','98765432000110','98.765.432/0001-10'])assert.equal((await crmDirectory('customers',q,1,'seller',db)).rows[0].id,'42');
+ const second=await crmDirectory('customers','Marca comum',2,'seller',db);assert.equal(second.total,35);assert.equal(second.rows.length,5);
+ assert.equal((await crmDirectory('customers','%',1,'seller',db)).total,0);
+ }finally{await db.close();}
+});

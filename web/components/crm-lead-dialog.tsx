@@ -30,7 +30,7 @@ export default function CrmLeadDialog({users=[],initialOwner='',onClose,onCreate
   <form onSubmit={save} className="sales-dialog crm-lead-form">
    {error&&<ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>}
    <fieldset disabled={busy}>
-   {visitManager&&<label>Vendedor responsável<OrderSearchSelect label="Vendedor responsável pelo Lead" value={form.owner} placeholder="Usuário que está cadastrando" options={users.map(u=>({id:u.email,name:u.display_name||u.email}))} onChange={u=>setForm(f=>({...f,owner:u.id}))}/></label>}
+   {visitManager&&<label>Vendedor responsável<OrderSearchSelect label="Vendedor responsável pelo Lead" hideId searchPlaceholder="Pesquisar pelo nome do vendedor" value={form.owner} placeholder="Usuário que está cadastrando" options={users.map(u=>({id:u.email,name:u.display_name||u.email}))} onChange={u=>setForm(f=>({...f,owner:u.id}))}/></label>}
    <label>Nome do Lead *<input required maxLength={180} value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))}/></label>
    <SalesCustomerLocation draft onSaved={async()=>{}} onPoint={value=>void selectPoint(value)} customer={{key:'lead:'+id.current,name:form.name,document:'',city:form.city,uf:form.uf,address:form.address,lead:true,latitude:null,longitude:null,lastVisit:null,health:'overdue'}}>
     {locationStatus&&<p role="status">{locationStatus}</p>}
