@@ -1,3 +1,4 @@
+import {scopedCrmDatabase} from './visibility';
 import {personName} from '../person-name';
 import "server-only";
 import { database } from "../db";
@@ -17,6 +18,7 @@ export async function crmAnalytics(
   type = "",
   status = "",
   estimator = "",
+  sellerScope = "",
 ) {
   if (
     ![30, 90, 365].includes(days) ||
@@ -28,7 +30,7 @@ export async function crmAnalytics(
     throw new CrmError("Filtro de indicadores inválido.");
   const now = new Date(),
     range = analyticsRange(days, now),
-    db = database();
+    db = scopedCrmDatabase(sellerScope);
   const [opportunities, proposals, settings] = await Promise.all([
     db.query<AnalyticsOpportunity>(
       `SELECT o.id,(o.created_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS day,o.type_id::text,t.name type_name,${opportunitySellerIdSql} seller,${opportunitySellerNameSql} seller_name,
@@ -37,7 +39,7 @@ export async function crmAnalytics(
  WHERE o.created_at >= ($1::date::timestamp AT TIME ZONE 'America/Sao_Paulo') AND o.created_at < (($2::date+1)::timestamp AT TIME ZONE 'America/Sao_Paulo')`,
       [range.start, range.end],
     ),
-    db.query<AnalyticsProposal>(
+    scopedCrmDatabase(sellerScope,'proposals').query<AnalyticsProposal>(
       `SELECT p.id,p.opportunity_id,p.number::text,p.title,(p.created_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS day,o.type_id::text,t.name type_name,${proposalSellerIdSql} seller,${proposalSellerNameSql} seller_name,${proposalEstimatorIdSql} estimator,${proposalEstimatorNameSql} estimator_name,${proposalDisplayStatusSql} status,p.total_cents,${proposalStageSinceSql} stage_since,pt.creation_limit_minutes,o.status opportunity_status
  FROM crm_proposals p JOIN crm_opportunities o ON o.id=p.opportunity_id JOIN crm_opportunity_types t ON t.id=o.type_id JOIN crm_proposal_types pt ON pt.id=p.type_id LEFT JOIN crm_proposal_workflows w ON w.proposal_id=p.id
  WHERE p.created_at >= ($1::date::timestamp AT TIME ZONE 'America/Sao_Paulo') OR o.created_at >= ($1::date::timestamp AT TIME ZONE 'America/Sao_Paulo') OR (o.status='open' AND p.status IN ('pending','converting'))`,

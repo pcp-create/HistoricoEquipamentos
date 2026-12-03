@@ -37,10 +37,19 @@ test("analytics queries full cohorts with distinct OS conversion, effective work
       UPDATE crm_proposals SET document='{"seller":"42","commercial":{"sellerName":"Vendedor real","estimatorEmail":"budget@test"}}' WHERE id='p1'`);
     const separated=await crmAnalytics(30,'m8:42','','','budget@test');
     assert.equal(separated.summary.proposals,1);
-    assert.equal(separated.bySeller[0].name,'Vendedor real');
+    assert.equal(separated.bySeller[0].name,'Vendedor Real');
     assert.equal(separated.byEstimator[0].name,'Orçamentista');
     assert.equal((await crmAnalytics(30,'m8:43')).summary.proposals,0);
     assert.equal((await crmAnalytics(30,'m8:42','','','unassigned')).summary.proposals,0);
+
+    const own=await crmAnalytics(30,'','','','','seller@test');
+    assert.equal(own.summary.proposals,1);
+    assert.equal(own.summary.opportunities,0);
+    const ana=await crmAnalytics(30,'','','','','ana@test');
+    assert.equal(ana.summary.proposals,34);
+    assert.equal(ana.summary.opportunities,1);
+    assert.equal((await crmAnalytics(30,'','','','','nobody@test')).summary.proposals,0);
+    assert.equal((await crmAnalytics(30)).summary.proposals,35);
 
     assert.equal((await crmAnalytics(30, "missing")).summary.proposals, 0);
     await assert.rejects(crmAnalytics(10000), /Filtro/);

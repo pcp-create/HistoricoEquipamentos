@@ -1,7 +1,8 @@
+import {crmSellerScope,assertCrmVisibility} from '@/lib/crm/visibility';
 import { crmProposalFilename } from "@/lib/crm/proposal-filename-store";
 import { proposalPdfDisposition } from "@/lib/crm/proposal-filename";
 import {hydratePdfProductTaxes} from '@/lib/crm/product-taxes';
-import {requireUser,Unauthorized} from '@/lib/auth';
+import {requireUser,Unauthorized,Forbidden} from '@/lib/auth';
 import {getProposal} from '@/lib/crm/store';
 import {proposalPdf} from '@/lib/crm/pdf';
 import {CrmError} from '@/lib/crm/model';
@@ -10,7 +11,7 @@ export const runtime='nodejs';
 export const maxDuration=120;
 export async function GET(request:Request){
  try{
-  await requireUser();const params=new URL(request.url).searchParams,includeTaxes=params.get('taxes')!=='0';const proposal=await getProposal(params.get('id')||'');
+  const user=await requireUser();const params=new URL(request.url).searchParams,includeTaxes=params.get('taxes')!=='0';await assertCrmVisibility('proposal',params.get('id')||'',await crmSellerScope(user.email));const proposal=await getProposal(params.get('id')||'');
   const db=database(),draft=proposal.document;
   const requestedRevision=params.get('revision');
   if(requestedRevision!==null&&!/^\d{1,9}$/.test(requestedRevision))throw new CrmError('Revisão inválida.');
@@ -26,5 +27,5 @@ export async function GET(request:Request){
   const ncms=Object.fromEntries(products.map((product:any)=>[product.code,product.ncm]));
   const bytes=await proposalPdf(proposal,client.rows[0]||{},equipment.rows[0]||{},ncms,{includeTaxes});
   return new Response(Buffer.from(bytes),{headers:{'Content-Type':'application/pdf','Content-Disposition':proposalPdfDisposition(await crmProposalFilename(proposal)),'Cache-Control':'private, no-store'}});
- }catch(e){return Response.json({error:e instanceof Unauthorized?'Sessão expirada.':e instanceof CrmError?e.message:'Não foi possível gerar o PDF da proposta.'},{status:e instanceof Unauthorized?401:e instanceof CrmError?400:503});}
+ }catch(e){return Response.json({error:e instanceof Unauthorized?'Sessão expirada.':e instanceof Forbidden?'Acesso não permitido.':e instanceof CrmError?e.message:'Não foi possível gerar o PDF da proposta.'},{status:e instanceof Unauthorized?401:e instanceof Forbidden?403:e instanceof CrmError?400:503});}
 }

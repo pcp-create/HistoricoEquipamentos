@@ -1,3 +1,4 @@
+import {crmSellerScope,assertCrmVisibility} from '@/lib/crm/visibility';
 export const maxDuration = 60;
 import { requireUser, sameOrigin, Unauthorized, Forbidden } from '@/lib/auth';
 import { database } from '@/lib/db';
@@ -16,6 +17,7 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 async function proposalCustomer(request: Request, actor: string) {
   const id = new URL(request.url).searchParams.get('proposal') || '';
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new EquipmentRegistrationError('Selecione uma proposta válida.');
+  await assertCrmVisibility('proposal',id,await crmSellerScope(actor));
   const row = (await database().query(`SELECT p.status,o.customer_id,o.lead_id,w.state,w.reviewer,w.review_requested_by,
     EXISTS(SELECT 1 FROM crm_order_links l WHERE l.proposal_id=p.id AND l.state NOT IN ('complete','validation_failed')) pending_order,
     EXISTS(SELECT 1 FROM crm_proposal_email_attempts a WHERE a.proposal_id=p.id AND a.state IN ('sending','uncertain')) pending_email
