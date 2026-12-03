@@ -225,9 +225,9 @@ test("packaged interface persists to SQLite and opens with suspended server", as
     assert.ok(await page.locator(".leaflet-tile-loaded").first().evaluate((img:HTMLImageElement) => img.naturalWidth > 0));
     assert.equal(automaticLocationPosts,0,"APK must leave automatic location to the Android service");
     await page.getByRole("button",{name:"Calendário",exact:true}).click();
-    const calendar=page.getByRole('region',{name:'Calendário integrado'});
-    await expect(calendar.getByRole('article')).toHaveCount(2);
-    await expect(calendar).toContainText('Lead do técnico vendedor');
+    const calendar=page.getByRole('region',{name:'Calendário da programação'});
+    await expect(calendar.getByRole('button',{name:row.date.split('-').reverse().join('/')+': 1 OSs',exact:true})).toBeVisible();
+    await page.evaluate(async day=>{await fetch('/api/calendar?appointments=1&start='+day+'&end='+day);},row.date);
     const calendarSnapshot=sqlite.prepare("SELECT key,value FROM records WHERE key LIKE 'tech:cache:/api/calendar?%' LIMIT 1").get()!;
     assert.ok(calendarSnapshot);
     calendarOwner='other';
@@ -235,7 +235,8 @@ test("packaged interface persists to SQLite and opens with suspended server", as
     assert.equal(sqlite.prepare('SELECT value FROM records WHERE key=?').get(calendarSnapshot.key)!.value,calendarSnapshot.value);
     calendarOwner='tech';
 
-    await calendar.getByRole('article').filter({hasText:'OS 15025'}).getByRole('button',{name:'Abrir',exact:true}).click();
+    await page.getByText('OS 15025',{exact:true}).click();
+    await page.getByRole('button',{name:/OP01/}).click();
     await expect(page.getByRole('dialog',{name:/OP01/})).toBeVisible();
     await page.getByRole('dialog',{name:/OP01/}).getByRole('button',{name:'Voltar',exact:true}).click();
     await page.getByRole("button",{name:"Lista",exact:true}).click();
@@ -247,7 +248,7 @@ test("packaged interface persists to SQLite and opens with suspended server", as
       .getByRole("button", { name: "Programação", exact: false })
       .click();
     await page.getByRole('button',{name:'Calendário',exact:true}).click();
-    await expect(page.getByRole('region',{name:'Calendário integrado'})).toContainText('Lead do técnico vendedor');
+    await expect(page.getByRole('region',{name:'Calendário da programação'}).getByRole('button',{name:row.date.split('-').reverse().join('/')+': 1 OSs',exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Lista',exact:true}).click();
     await page.getByText("OS 15025", { exact: true }).click();
     await page.getByRole("button", { name: /OP01/ }).click();

@@ -2,6 +2,14 @@
 
 ## Versão 2.2.36
 
+- Solicitar ajuste diretamente nos apontamentos, abaixo das horas, somente antes do envio da operação.
+- Botão de exportação alinhado e painel de sincronismo reorganizado.
+- Veículo opcional para confirmar a leitura das informações.
+- Atualização do estado de salvamento do relatório para habilitar o envio sem reabrir a operação.
+- Instalar sobre a versão existente, sem desinstalar nem limpar dados. Requer o backend atualizado.
+
+## Versão 2.2.35
+
 - Baixa os detalhes das operações abertas, mantendo o histórico resumido no calendário.
 - Reaproveita downloads concluídos e versões locais após falhas parciais, evitando reiniciar o calendário inteiro.
 - Instalar como atualização, sem desinstalar nem limpar os dados locais.
