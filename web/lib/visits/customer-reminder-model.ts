@@ -1,4 +1,4 @@
-export const defaultCustomerReminder="Olá, {pessoa_contato}! Tudo bem? 👋\n\n📅 Passando para lembrar que *{quando}* nosso consultor técnico *{nome_visitante}*, do Grupo RJ, visitará a empresa de vocês, {agendamento}.\n\n🕒 A visita está marcada para *{data_visita}*, às *{hora_visita}*.\n\nSerá um prazer visitá-los! Até {despedida}!\n\n📲 Precisa reagendar? Entre em contato com *{criador_visita}* pelo telefone *{telefone_criador_visita}*.";
+export const defaultCustomerReminder="Olá, *{pessoa_contato}*! Tudo bem? 👋\n\n📅 Passando para lembrar que *{quando}* nosso consultor técnico *{nome_visitante}*, do Grupo RJ, visitará a empresa de vocês, {agendamento}.\n\n🕒 A visita está marcada para *{data_visita}*, às *{hora_visita}*.\n\nSerá um prazer visitá-los! Até {despedida}!\n\n📲 Precisa reagendar? Entre em contato com *{criador_visita}* pelo telefone *{telefone_criador_visita}*.";
 export type CustomerReminder={enabled:boolean;days:number;message:string};
 export function reminderDate(visit:string|Date,days:number){
  return new Date(new Date(visit).getTime()-days*86400000);
