@@ -1,7 +1,8 @@
 import 'server-only';
+import {priceManager} from './price-manager';
 
-/** Check the current account, never a role supplied by the client. */
-export async function isReviewAdmin(db: {query: (sql:string, values:any[])=>Promise<any>}, actor:string) {
- const result=await db.query("SELECT 1 FROM web_user_access WHERE email=$1 AND enabled=true AND role='admin'",[actor]);
- return result.rows.length>0;
+/** Resolve review authority from the active account, never from client input. */
+export async function isReviewManager(db: {query: (sql:string, values:any[])=>Promise<any>}, actor:string) {
+ const result=await db.query('SELECT * FROM web_user_access WHERE email=$1 AND enabled=true',[actor]);
+ return priceManager(result.rows[0]);
 }

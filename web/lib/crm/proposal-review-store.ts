@@ -9,7 +9,7 @@ import {CrmError,text,uuid,version} from './model';
 import {missingProposalFields,proposalFieldNames} from './proposal-required';
 import {initialProposalWorkflow,transitionProposalWorkflow} from './proposal-workflow';
 import {canEditProposalReview} from './review-access';
-import {isReviewAdmin} from './review-admin';
+import {isReviewManager} from './review-admin';
 
 /** Atomically assign or complete a review; callers must also enforce CRM route access. */
 export async function changeProposalReview(input:any, actor:string,checkPrices=reviewItemPrices) {
@@ -29,7 +29,7 @@ export async function changeProposalReview(input:any, actor:string,checkPrices=r
   const row=(await c.query('SELECT * FROM crm_proposal_workflows WHERE proposal_id=$1 FOR UPDATE',[id])).rows[0];
   const current={state:row.state,revision:row.revision,lastSentRevision:row.last_sent_revision} as ReturnType<typeof initialProposalWorkflow>;
   if(approvalRequest){
-   if(!['creating','in_review'].includes(current.state)||(current.state==='in_review'&&!canEditProposalReview(row,actor)&&!await isReviewAdmin(c,actor)))throw new CrmError('Somente os responsáveis pela revisão podem solicitar aprovação nesta etapa.');
+   if(!['creating','in_review'].includes(current.state)||(current.state==='in_review'&&!canEditProposalReview(row,actor)&&!await isReviewManager(c,actor)))throw new CrmError('Somente os responsáveis pela revisão podem solicitar aprovação nesta etapa.');
    const prices=await checkPrices(c,id,proposal.document,proposal.lead_id||'');
    if(!prices.items.some(i=>!i.approved))throw new CrmError('Não há itens pendentes de aprovação.');
   }
@@ -41,7 +41,7 @@ export async function changeProposalReview(input:any, actor:string,checkPrices=r
   }
   if(input.action==='reopen_proposal'){
    if(proposal.status!=='pending'||(await c.query("SELECT 1 FROM crm_order_links WHERE proposal_id=$1 AND state NOT IN ('complete','validation_failed')",[id])).rows.length)throw new CrmError('Não é possível voltar à criação com uma OS em andamento.');
-   if(current.state==='in_review'&&!canEditProposalReview(row,actor)&&!await isReviewAdmin(c,actor))throw new CrmError('Somente o solicitante, o revisor ou um administrador pode interromper a revisão.');
+   if(current.state==='in_review'&&!canEditProposalReview(row,actor)&&!await isReviewManager(c,actor))throw new CrmError('Somente o solicitante, o revisor ou um gestor/administrador pode interromper a revisão.');
    await c.query("UPDATE crm_proposal_workflows SET customer_state='waiting',customer_state_at=NULL,state='creating',revision=$2,reviewer=NULL,review_requested_by=NULL,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE proposal_id=$1",[id,next.revision]);
    await c.query("UPDATE web_tasks SET status='completed',source_status='Revisão interrompida: proposta voltou à criação',source_resolved=true,completed_at=now(),updated_by=$2,updated_at=now(),version=version+1 WHERE id=$1",[row.review_task_id,actor]);
   } else if(input.action==='request_review'){
@@ -53,7 +53,7 @@ export async function changeProposalReview(input:any, actor:string,checkPrices=r
    await c.query('INSERT INTO web_task_notes(task_id,title,description,automatic,created_by,created_name) VALUES($1,$2,$3,false,$4,coalesce((SELECT display_name FROM web_user_access WHERE email=$4),$4))',[task.id,'Solicitação de revisão',comment||(approvalRequest?'Aprovação dos itens abaixo do mínimo solicitada.':'Revisão de proposta solicitada.'),actor]);
    await c.query("UPDATE crm_proposal_workflows SET customer_state='waiting',customer_state_at=NULL,state=$2,revision=$3,reviewer=$4,review_requested_by=$5,review_task_id=$6,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE proposal_id=$1",[id,next.state,next.revision,reviewer,actor,task.id]);
   } else {
-   if(current.state==='in_review'&&!canEditProposalReview(row,actor)&&!await isReviewAdmin(c,actor))throw new CrmError('Somente o solicitante, o revisor designado ou um administrador pode concluir esta revisão.');
+   if(current.state==='in_review'&&!canEditProposalReview(row,actor)&&!await isReviewManager(c,actor))throw new CrmError('Somente o solicitante, o revisor designado ou um gestor/administrador pode concluir esta revisão.');
    const prices=await checkPrices(c,id,proposal.document,proposal.lead_id||'');
    const pendingCount=prices.items.filter(i=>!i.approved).length;
    if(pendingCount){await c.query('ROLLBACK');return {...current,needsPriceApprovalConfirmation:true,requiresPriceApproval:true,pendingCount,version:proposal.version};}
@@ -82,7 +82,7 @@ export async function cancelProposal(input:any, actor:string) {
   if((await c.query("SELECT 1 FROM crm_order_links WHERE proposal_id=$1 AND (order_id IS NOT NULL OR state NOT IN ('complete','validation_failed'))",[id])).rows.length)throw new CrmError('Não é possível cancelar uma proposta com pedido criado ou em andamento.');
   if((await c.query("SELECT 1 FROM crm_proposal_email_attempts WHERE proposal_id=$1 AND state IN ('sending','uncertain')",[id])).rows.length)throw new CrmError('Há um envio de e-mail em andamento ou aguardando conferência.');
   const wf=(await c.query('SELECT * FROM crm_proposal_workflows WHERE proposal_id=$1 FOR UPDATE',[id])).rows[0];
-  if(wf?.state==='in_review'&&!canEditProposalReview(wf,actor)&&!await isReviewAdmin(c,actor))throw new CrmError('Somente o solicitante, o revisor ou um administrador pode cancelar durante a revisão.');
+  if(wf?.state==='in_review'&&!canEditProposalReview(wf,actor)&&!await isReviewManager(c,actor))throw new CrmError('Somente o solicitante, o revisor ou um gestor/administrador pode cancelar durante a revisão.');
   await c.query("UPDATE web_tasks SET status='completed',source_status='Proposta cancelada',source_resolved=true,completed_at=now(),updated_by=$2,updated_at=now(),version=version+1 WHERE id=$1 AND status<>'completed'",[wf?.review_task_id||null,actor]);
   const updated=(await c.query("UPDATE crm_proposals SET status='cancelled',version=version+1,updated_by=$2,updated_at=now() WHERE id=$1 RETURNING version",[id,actor])).rows[0];
   await c.query("INSERT INTO crm_events(opportunity_id,proposal_id,actor,action,details) VALUES($1,$2,$3,'cancel_proposal','{}'::jsonb)",[p.opportunity_id,id,actor]);

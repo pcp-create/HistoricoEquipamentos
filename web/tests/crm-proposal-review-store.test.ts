@@ -12,7 +12,7 @@ test('proposal review creates one task and records who completed it',async()=>{
  try {
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated;
    CREATE TABLE web_user_access(email text PRIMARY KEY,enabled boolean,role text,modules jsonb,display_name text,m8_employee_id bigint,phone text DEFAULT '5547999999999');
-   INSERT INTO web_user_access(email,enabled,role,modules,display_name,m8_employee_id) VALUES ('solicitante',true,'user','["crm"]','Solicitante',1),('revisor',true,'user','["crm"]','Revisor',2),('admin',true,'admin','["crm"]','Administrador',3);
+   INSERT INTO web_user_access(email,enabled,role,modules,display_name,m8_employee_id) VALUES ('solicitante',true,'user','["crm"]','Solicitante',1),('revisor',true,'user','["crm"]','Revisor',2),('admin',true,'admin','["crm"]','Administrador',3),('gestor',true,'manager','["crm"]','Gestor',4);
    CREATE TABLE crm_opportunities(id uuid PRIMARY KEY,customer_name text,lead_id uuid,status text DEFAULT 'open',updated_at timestamptz,version integer DEFAULT 1);
    CREATE TABLE crm_proposals(id uuid PRIMARY KEY,opportunity_id uuid,number int,status text,version int,names jsonb,document jsonb,updated_by text,updated_at timestamptz,type_id bigint DEFAULT 1);
    CREATE TABLE crm_proposal_types(id bigint PRIMARY KEY); INSERT INTO crm_proposal_types VALUES(1);
@@ -87,8 +87,8 @@ test('proposal review creates one task and records who completed it',async()=>{
   await assert.rejects(()=>sendProposalEmail(input,'solicitante',async()=>Response.json({id:'duplicate'}),deps),/alterada/);
   const next=await changeProposalReview({id,version:4,action:'request_review',reviewer:'revisor',comment:'Nova revisão'},'solicitante');
   assert.equal(next.revision,1);
-  await changeProposalReview({id,version:5,action:'complete_review'},'admin');
-  assert.equal((await query<any>('SELECT reviewed_by FROM crm_proposal_workflows WHERE proposal_id=$1',[id])).rows[0].reviewed_by,'admin');
+  await changeProposalReview({id,version:5,action:'complete_review'},'gestor');
+  assert.equal((await query<any>('SELECT reviewed_by FROM crm_proposal_workflows WHERE proposal_id=$1',[id])).rows[0].reviewed_by,'gestor');
   proposal.version=6;proposal.workflow={state:'reviewed',revision:1};
   const retryInput={...input,version:6};
   await assert.rejects(()=>sendProposalEmail(retryInput,'solicitante',async()=>{throw Error('rede indisponível')},deps),/confirmar o envio/);
