@@ -1,4 +1,5 @@
 "use client";
+import {TaskDrawer} from "./tasks-dashboard";
 import CrmAnalyticsPanel from "./crm-analytics";
 import { proposalCode } from "@/lib/crm/proposal-code";
 
@@ -854,7 +855,7 @@ function CrmKanban({kind, rows, open}: {kind: string; rows: any[]; open: (id: st
     })}
   </div></>;
 }
-function OpportunityDialog({
+export function OpportunityDialog({
   initial,
   catalog,
   close,
@@ -900,7 +901,8 @@ function OpportunityDialog({
     [error, setError] = useState(""),
     [proposalType, setProposalType] = useState(""),
     [proposalTitle, setProposalTitle] = useState(""),
-    [proposalOpen, setProposalOpen] = useState(false);
+    [proposalOpen, setProposalOpen] = useState(false),
+    [selectedTask, setSelectedTask] = useState<string | null>(null);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -924,11 +926,16 @@ function OpportunityDialog({
       setData(updated);
       setForm(f=>({...f,status:updated.status}));
       saved(updated);
+      if (!data.id && updated.task_id) setSelectedTask(String(updated.task_id));
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
+  }
+  async function refreshLinkedTasks() {
+    try {const updated = await crmApi("?opportunity=" + data.id); setData(updated); saved(updated);}
+    catch(e) {setError((e as Error).message);}
   }
   async function addProposal() {
     setBusy(true);
@@ -962,7 +969,7 @@ function OpportunityDialog({
       proposal_converted: "Proposta concretizada",
     })[s] || s;
   return createPortal(
-    <dialog
+    <><dialog
       ref={ref}
       className="crm-dialog crm-opportunity-dialog"
       aria-label={
@@ -985,7 +992,6 @@ function OpportunityDialog({
           <X size={20} />
         </button>
       </header>
-      {data.task_id&&<p><Link href={"/tarefas?task="+data.task_id}>Tarefa vinculada: TAR-{data.task_id}</Link></p>}
       <form className="crm-opportunity-form" id="crm-opportunity-form"
         onSubmit={(e) => {
           e.preventDefault();
@@ -1232,6 +1238,15 @@ function OpportunityDialog({
       )}
       {data.id && (
         <>
+          <section className="crm-opportunity-proposals crm-opportunity-tasks" aria-label="Tarefas vinculadas">
+            <div className="crm-opportunity-proposals-heading"><div><h3>Tarefas vinculadas <span>{data.tasks?.length || 0}</span></h3><p>Complemente as informações e os anexos do processo sem sair da oportunidade.</p></div></div>
+            <div className="crm-links">{data.tasks?.map((task:any)=><article key={task.id}>
+              <button type="button" className="crm-task-number" onClick={()=>setSelectedTask(String(task.id))} aria-label={`Abrir tarefa TAR-${task.id}`}>TAR-{task.id}</button>
+              <span>{task.title}<small className="crm-task-assignee">Responsável: {task.assignee_name || 'Não atribuído'}{task.due_date ? ` · Vencimento: ${day(task.due_date)}` : ''}</small></span>
+              <span>{({not_started:'Não iniciada',in_progress:'Em andamento',completed:'Concluída'} as Record<string,string>)[task.status] || task.status}</span>
+            </article>)}</div>
+            {!data.tasks?.length && <p>Nenhuma tarefa vinculada.</p>}
+          </section>
           <section className="crm-opportunity-proposals" aria-label="Propostas vinculadas">
           <div className="crm-opportunity-proposals-heading"><div><h3>Propostas vinculadas <span>{data.proposals?.length || 0}</span></h3><p>Acompanhe as propostas desta oportunidade.</p></div>
           {!proposalOpen && <button type="button" className="button crm-add-proposal" disabled={busy || data.status !== "open" || form.customerId!==String(data.customer_id||'') || form.leadId!==String(data.lead_id||'')} onClick={() => setProposalOpen(true)}><Plus size={16} /> Adicionar proposta</button>}</div>
@@ -1328,7 +1343,7 @@ function OpportunityDialog({
         </>
       )}
       {creatingLead&&<LeadDialog users={catalog.users} initialOwner={form.commercial.sellerEmail} onClose={()=>setCreatingLead(false)} onCreated={lead=>{setForm(f=>({...f,leadId:lead.id,customerId:'',customerName:lead.name,commercial:{...f.commercial,contact:lead.contact||f.commercial.contact}}));setCreatingLead(false);}}/>}
-    </dialog>,
+    </dialog>{selectedTask && <TaskDrawer key={selectedTask} id={selectedTask} onClose={()=>{setSelectedTask(null);void refreshLinkedTasks();}} onChanged={()=>void refreshLinkedTasks()}/>}</>,
     document.body,
   );
 }

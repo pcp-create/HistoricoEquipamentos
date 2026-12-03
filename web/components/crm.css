@@ -1101,3 +1101,9 @@ body .crm-workspace nav.app-section-tabs {
 
 .crm-contacts-list td, .crm-contacts-list td>strong { font-size:12px; }
 .crm-contacts-list td small { font-size:11px; }
+
+.crm-opportunity-tasks { margin-bottom:16px; }
+.crm-opportunity-tasks .crm-links article { grid-template-columns:auto minmax(0,1fr) auto; }
+.crm-task-number { padding:4px 0; border:0; background:transparent; color:#1761a1; font:inherit; font-weight:600; text-decoration:underline; cursor:pointer; }
+.crm-task-assignee { display:block; margin-top:5px; color:#71869e; }
+@media(max-width:480px) { .crm-opportunity-tasks .crm-links article { grid-template-columns:auto minmax(0,1fr); } }
