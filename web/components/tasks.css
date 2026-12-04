@@ -1025,7 +1025,7 @@
 .task-proposal-link:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .task-proposal-link:focus-visible { outline: 3px solid #2878bd; outline-offset: 2px; }
 
-.task-proposal-action { display: flex; justify-content: flex-end; margin: 14px 0 22px; }
+.task-proposal-action { display: flex; justify-content: flex-start; margin: 14px 0 22px; }
 .task-proposal-action .task-proposal-action-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 42px; padding: 10px 14px; border: 1px solid #bed4eb;
