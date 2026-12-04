@@ -353,7 +353,8 @@
 @media(max-width:1000px) { .new-os.crm-proposal-page .crm-proposal-header .os-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .new-os.crm-proposal-page .crm-proposal-commercial .crm-form-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .new-os.crm-proposal-page .crm-proposal-header .os-grid, .new-os.crm-proposal-page .crm-proposal-commercial .crm-form-grid { grid-template-columns:minmax(0,1fr); } .new-os.crm-proposal-page .crm-proposal-header .os-grid > .os-wide { grid-column:auto; } .new-os.crm-proposal-page .crm-proposal-header .crm-proposal-identity, .new-os.crm-proposal-page .crm-proposal-commercial { padding:14px; } }
 
-.crm-proposal-items .crm-item-financials { grid-template-columns:repeat(7,minmax(0,1fr)); gap:12px 18px; align-items:start; }
+.crm-proposal-items .crm-item-financials { grid-template-columns:repeat(5,minmax(0,1fr)) max-content max-content; gap:12px 24px; align-items:start; }
+.crm-proposal-items .crm-item-financials-service { grid-template-columns:repeat(3,minmax(0,1fr)) max-content max-content; }
 .crm-proposal-items .crm-item-financials > * { align-content:start; min-width:0; }
 .crm-proposal-items .crm-item-financials span { line-height:1.35; overflow-wrap:anywhere; }
 @media(max-width:1150px) { .crm-proposal-items .crm-item-financials { grid-template-columns:repeat(3,minmax(0,1fr)); } }

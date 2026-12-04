@@ -279,7 +279,7 @@ export default function CrmProposalItems({
                 <details className="crm-item-section">
                   <summary>Custos e margem</summary>
                 <div
-                  className="crm-item-financials"
+                  className={`crm-item-financials crm-item-financials-${kind}`}
                   aria-label={`Custos e margem: ${item.name}`}
                 >
                   {kind === "material" ? (
