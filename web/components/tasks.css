@@ -1009,3 +1009,18 @@
 .task-completion-footer { grid-column: 1 / -1; display: flex; justify-content: flex-end; border-top: 1px solid #dce6f0; padding-top: 18px; }
 .task-completion-footer .task-complete-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; }
 @media (max-width: 640px) { .task-completion-footer .task-complete-action { width: 100%; } }
+
+/* Proposal navigation must stand apart from the task's descriptive metadata. */
+.task-kanban-card .task-proposal-link {
+  display: flex; align-items: flex-start; gap: 9px; margin: 9px 0;
+  padding: 10px; min-height: 44px; border: 1px solid #bed4eb;
+  border-radius: 9px; background: #edf5ff; color: #205d99;
+  text-decoration: none; cursor: pointer; box-sizing: border-box;
+}
+.task-proposal-link > svg { flex-shrink: 0; margin-top: 2px; }
+.task-proposal-link-content { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.task-proposal-link-content strong { font-size: 13px; line-height: 1.4; }
+.task-proposal-link-content > span { font-size: 12px; line-height: 1.45; color: #476786; overflow-wrap: anywhere; }
+.task-kanban-card .task-proposal-link:hover { background: #deecfc; border-color: #6f9fcd; }
+.task-proposal-link:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.task-proposal-link:focus-visible { outline: 3px solid #2878bd; outline-offset: 2px; }

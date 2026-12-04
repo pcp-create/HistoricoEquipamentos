@@ -23,6 +23,8 @@ import TaskReminders from "./task-reminders";
 import TaskStageSelect from "./task-stage-select";
 import TaskCharts from "./task-charts";
 import {
+  FileText,
+  ArrowUpRight,
   Save,
   RotateCcw,
   Trash2,
@@ -62,6 +64,13 @@ import {
 import { useSearchParams } from "next/navigation";
 import SiteHeader from "./site-header";
 import TaskSettings from "./task-settings";
+function TaskProposalLink({href,title}:{href:string;title?:string}) {
+  return <a className="task-proposal-link" href={href} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
+    <FileText size={19} aria-hidden="true"/>
+    <span className="task-proposal-link-content"><strong>Abrir proposta</strong>{title&&<span>{title}</span>}</span>
+    <ArrowUpRight size={17} aria-hidden="true"/>
+  </a>;
+}
 function requestAssignmentReason(onError:(message:string)=>void): string | null {
   const value = window.prompt("Justifique a mudança de responsável:");
   if (value === null) return null;
@@ -1696,8 +1705,8 @@ export default function TasksDashboard() {
                               <p>{t.equipment_name}</p>
                               <small>{t.customer || "Não informado"}</small>
                               <small>{t.origin}</small>
-                              {!t.redacted&&t.linked_proposals?.map((p:any)=><a key={p.id} href={"/crm/propostas/"+p.id} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>Abrir proposta · {p.title}</a>)}
-                              {!t.redacted && crmReviewProposalPath(t.source_key) && <a href={crmReviewProposalPath(t.source_key)!} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>Abrir proposta</a>}
+                              {!t.redacted&&t.linked_proposals?.map((p:any)=><TaskProposalLink key={p.id} href={"/crm/propostas/"+p.id} title={p.title}/>)}
+                              {!t.redacted && crmReviewProposalPath(t.source_key) && <TaskProposalLink href={crmReviewProposalPath(t.source_key)!}/>}
                               <small>
                                 {t.assignee_name ||
                                   (t.assigned_to
