@@ -123,7 +123,7 @@ export default function ContactJobEditor({
         As alterações ficam disponíveis imediatamente no sistema. A sincronização com o M8 será conferida em segundo plano; pendências podem ser corrigidas na lista de sincronismos.
       </p>
       <form onSubmit={save}>
-        {creating && <><label>Cadastro<select value={accountKind} disabled={busy} onChange={e=>{setAccountKind(e.target.value);setCustomerKey('');setCustomerName('')}}><option value="customers">Cliente</option><option value="leads">Lead</option></select></label><OrderSearchSelect label="Cliente / Lead" endpoint={"/api/crm?kind="+accountKind} customerIdentity={accountKind==='customers'} value={customerKey.replace(/^(m8|lead):/,'')} selectedLabel={customerName} disabled={busy} onChange={row=>{setCustomerKey((accountKind==='customers'?'m8:':'lead:')+row.id);setCustomerName(row.name)}}/></>}
+        {creating && !customer && <><label>Cadastro<select value={accountKind} disabled={busy} onChange={e=>{setAccountKind(e.target.value);setCustomerKey('');setCustomerName('')}}><option value="customers">Cliente</option><option value="leads">Lead</option></select></label><OrderSearchSelect label="Cliente / Lead" endpoint={"/api/crm?kind="+accountKind} customerIdentity={accountKind==='customers'} value={customerKey.replace(/^(m8|lead):/,'')} selectedLabel={customerName} disabled={busy} onChange={row=>{setCustomerKey((accountKind==='customers'?'m8:':'lead:')+row.id);setCustomerName(row.name)}}/></>}
 
         <label>
           Nome do contato

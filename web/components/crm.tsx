@@ -890,7 +890,7 @@ export function OpportunityDialog({
         probability: 0,
         closeDate: "",
         sellerEmail: "",alertDays: "",
-        contact: "",
+        contact: "",contactId: "",
         origin: "",
         ...initial.commercial,
         amount: initial.commercial?.amount !== undefined && initial.commercial.amount !== "" ? Number(initial.commercial.amount).toFixed(2) : "",
@@ -908,6 +908,15 @@ export function OpportunityDialog({
     [proposalTitle, setProposalTitle] = useState(""),
     [proposalOpen, setProposalOpen] = useState(false),
     [selectedTask, setSelectedTask] = useState<string | null>(null);
+  const [contacts,setContacts]=useState<any[]>([]),[contactsError,setContactsError]=useState(''),[contactsLoading,setContactsLoading]=useState(false),[creatingContact,setCreatingContact]=useState(false);
+  const contactCustomer=accountKind==='lead'?(form.leadId?'lead:'+form.leadId:''):(form.customerId?'m8:'+form.customerId:'');
+  useEffect(()=>{
+    setContacts([]);setContactsError('');setCreatingContact(false);
+    if(!contactCustomer){setContactsLoading(false);return;}
+    const controller=new AbortController();setContactsLoading(true);
+    fetch('/api/customer-contacts?customer='+encodeURIComponent(contactCustomer),{signal:controller.signal}).then(async response=>{const result=await response.json();if(!response.ok)throw Error(result.error||'Não foi possível carregar os contatos.');if(!controller.signal.aborted)setContacts(result.contacts||[]);}).catch(error=>{if(!controller.signal.aborted)setContactsError(error.message);}).finally(()=>{if(!controller.signal.aborted)setContactsLoading(false)});
+    return()=>controller.abort();
+  },[contactCustomer]);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -1047,7 +1056,7 @@ export function OpportunityDialog({
               </select>
               {(!!data.customer_locked || Number(data.order_count) > 0) && <small>A empresa não pode ser alterada após a geração ou durante o envio da OS.</small>}
             </label>
-            <div className="crm-account-kind"><span>Cadastro *</span><div className="crm-account-kind-switch" role="group" aria-label="Tipo de cadastro">{([['customer','Cliente'],['lead','Lead']] as const).map(([kind,label])=><button key={kind} type="button" aria-pressed={accountKind===kind} disabled={!!data.customer_locked || won} onClick={()=>{if(accountKind===kind)return;setAccountKind(kind);setForm(f=>({...f,customerId:'',customerName:'',leadId:'',commercial:{...f.commercial,equipmentId:'',equipmentName:''}}));}}>{label}</button>)}</div></div>
+            <div className="crm-account-kind"><span>Cadastro *</span><div className="crm-account-kind-switch" role="group" aria-label="Tipo de cadastro">{([['customer','Cliente'],['lead','Lead']] as const).map(([kind,label])=><button key={kind} type="button" aria-pressed={accountKind===kind} disabled={!!data.customer_locked || won} onClick={()=>{if(accountKind===kind)return;setAccountKind(kind);setForm(f=>({...f,customerId:'',customerName:'',leadId:'',commercial:{...f.commercial,equipmentId:'',equipmentName:'',contact:'',contactId:''}}));}}>{label}</button>)}</div></div>
             <label className="crm-wide">
               {accountKind==='lead' ? 'Lead *' : 'Cliente *'}
               <div style={{display:'flex',gap:8,alignItems:'center'}}><div style={{flex:1,minWidth:0}}>
@@ -1066,7 +1075,7 @@ export function OpportunityDialog({
                     customerId: accountKind==='lead'?'':row.id,
                     leadId: accountKind==='lead'?row.id:'',
                     customerName: row.name,
-                    commercial:{...f.commercial,equipmentId:"",equipmentName:""},
+                    commercial:{...f.commercial,equipmentId:"",equipmentName:"",contact:"",contactId:""},
                   }))
                 }
               />
@@ -1184,19 +1193,7 @@ export function OpportunityDialog({
                 }
               />
             </label>
-            <label>
-              Contato
-              <input
-                maxLength={160}
-                value={form.commercial.contact}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    commercial: { ...f.commercial, contact: e.target.value },
-                  }))
-                }
-              />
-            </label>
+            <div><label>Contato</label><div style={{display:'flex',gap:8,alignItems:'center'}}><div style={{flex:1,minWidth:0}}><OrderSearchSelect label="Contato da oportunidade" value={form.commercial.contactId||(form.commercial.contact?'legacy':'')} selectedLabel={form.commercial.contact} disabled={!contactCustomer||busy||won||contactsLoading} placeholder={contactsLoading?'Carregando contatos…':'Selecione o contato'} searchPlaceholder="Nome, telefone ou e-mail" options={[...(form.commercial.contact&&!contacts.some(c=>String(c.id)===form.commercial.contactId)?[{id:form.commercial.contactId||'legacy',name:form.commercial.contact}]:[]),...contacts.map(c=>({id:String(c.id),name:c.name,detail:[c.phone,c.email].filter(Boolean).join(' · ')}))]} onChange={row=>setForm(f=>({...f,commercial:{...f.commercial,contact:row.name,contactId:row.id==='legacy'?'':row.id}}))}/></div><button type="button" className="button" aria-label="Adicionar contato" title="Adicionar contato" disabled={!contactCustomer||busy||won} onClick={()=>setCreatingContact(true)}><Plus size={18}/></button></div>{contactsError&&<small role="alert">{contactsError}</small>}</div>
             <section className="crm-customer-profile" aria-labelledby="crm-customer-profile-title">
               <h3 id="crm-customer-profile-title">Perfil do cliente e concorrência</h3>
               <p>Informações opcionais para orientar a abordagem e a oferta desta oportunidade.</p>
@@ -1349,7 +1346,8 @@ export function OpportunityDialog({
           </details>
         </>
       )}
-      {creatingLead&&<LeadDialog users={catalog.users} initialOwner={form.commercial.sellerEmail} onClose={()=>setCreatingLead(false)} onCreated={lead=>{setForm(f=>({...f,leadId:lead.id,customerId:'',customerName:lead.name,commercial:{...f.commercial,contact:lead.contact||f.commercial.contact}}));setCreatingLead(false);}}/>}
+      {creatingContact&&<ContactJobEditor customer={contactCustomer} contact={{}} onClose={()=>setCreatingContact(false)} onSaved={contact=>{setContacts(rows=>[...rows.filter(row=>String(row.id)!==String(contact.id)),contact]);setForm(f=>({...f,commercial:{...f.commercial,contact:contact.name,contactId:String(contact.id)}}));setCreatingContact(false);}}/>}
+      {creatingLead&&<LeadDialog users={catalog.users} initialOwner={form.commercial.sellerEmail} onClose={()=>setCreatingLead(false)} onCreated={lead=>{setForm(f=>({...f,leadId:lead.id,customerId:'',customerName:lead.name,commercial:{...f.commercial,contact:lead.contact||'',contactId:''}}));setCreatingLead(false);}}/>}
     </dialog>{selectedTask && <TaskDrawer key={selectedTask} id={selectedTask} onClose={()=>{setSelectedTask(null);void refreshLinkedTasks();}} onChanged={()=>void refreshLinkedTasks()}/>}</>,
     document.body,
   );

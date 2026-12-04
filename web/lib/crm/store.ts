@@ -130,6 +130,8 @@ export async function saveOpportunity(raw:any,actor:string){
  if(!details||typeof details!=='object'||Array.isArray(details))throw new CrmError('Informações comerciais inválidas.');
  const stage=details.stage??'prospecting',probability=Number(details.probability??0),amount=String(details.amount??'');
  const closeDate=text(details.closeDate??'',10,false,'Data de fechamento'),contact=text(details.contact??'',160,false,'Contato');
+ const contactId=details.contactId?uuid(details.contactId):'';
+ if(contactId&&!(await c.query("SELECT 1 FROM web_customer_contacts WHERE id=$1 AND customer_key=$2 AND deleted_at IS NULL",[contactId,lead?'lead:'+lead:'m8:'+customer])).rows.length)throw new CrmError('Selecione um contato do cliente ou lead da oportunidade.');
  const origin=text(details.origin??old?.commercial?.origin??'',40,false,'Origem');
  if(!['','visit','preventive','customer_contact'].includes(origin))throw new CrmError('Selecione uma origem válida para a oportunidade.');
  if(!stages.includes(stage)||!Number.isFinite(probability)||probability<0||probability>100||(amount&&!/^\d{1,10}(\.\d{1,2})?$/.test(amount))||(closeDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(closeDate)||!Number.isFinite(Date.parse(closeDate))||new Date(closeDate).toISOString().slice(0,10)!==closeDate)))throw new CrmError('Confira fase, probabilidade, valor e data de fechamento.');
@@ -146,7 +148,7 @@ export async function saveOpportunity(raw:any,actor:string){
  if(!(await c.query('SELECT 1 FROM web_user_access WHERE email=$1 AND enabled',[sellerEmail])).rows.length)throw new CrmError('Selecione um vendedor ativo.');
  const representation=representationDetails(details.representation??old?.commercial?.representation,t.code);
  const equipment=await selectedOpportunityEquipment(c,details.equipmentId??(accountChanged?'':old?.commercial?.equipmentId),customer,lead);
- const commercial={...equipment,stage,probability,amount,closeDate,contact,origin,sellerEmail,alertDays,representation,customerProfile:profile,...(cancellationReason?{cancellationReason}:{}),...(loss?{loss:{...old?.commercial?.loss,...loss}}:{})};
+ const commercial={...equipment,stage,probability,amount,closeDate,contact,contactId,origin,sellerEmail,alertDays,representation,customerProfile:profile,...(cancellationReason?{cancellationReason}:{}),...(loss?{loss:{...old?.commercial?.loss,...loss}}:{})};
  const originLead=lead || old?.lead_id || (accountChanged&&old?.customer_id?null:old?.origin_lead_id) || null;
  const args=[id,type,title,customer,client.name,company,raw.status??'open',text(raw.notes??'',10000,false,'Observações da oportunidade'),actor,JSON.stringify(commercial),lead,originLead];
  const row=(await c.query(old?`UPDATE crm_opportunities SET type_id=$2,title=$3,customer_id=$4,customer_name=$5,company_id=$6,status=$7,notes=$8,updated_by=$9,updated_at=now(),version=version+1,commercial=$10::jsonb,lead_id=$11,origin_lead_id=$12 WHERE id=$1 RETURNING *`:`INSERT INTO crm_opportunities(id,type_id,title,customer_id,customer_name,company_id,status,notes,created_by,updated_by,commercial,lead_id,origin_lead_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10::jsonb,$11,$12) RETURNING *`,args)).rows[0];
