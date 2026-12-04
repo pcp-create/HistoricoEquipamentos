@@ -491,14 +491,12 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
             <CheckCircle2 size={16} />
             Registrar realização
           </button>
-          <div className="sales-visit-direction-actions">
           {data?.canEditVisits && online && <VisitAdminActions inline visit={v} customer={customerMap.get(v.customer_key)?.name || v.customer_key} purposes={data.purposes || []} allowDelete={false} onSaved={async message=>{setMessage(message);await reload();}}/>}
-          <VisitTaskButton visit={v} customer={customerMap.get(v.customer_key)?.name||v.customer_key}/>
-          </div>
           <button className="sales-cancel-visit" disabled={busy || !online} onClick={() => void cancel(v)}>
             <X size={17} />
             Cancelar visita
           </button>
+          <div className="sales-visit-direction-actions"><VisitTaskButton visit={v} customer={customerMap.get(v.customer_key)?.name||v.customer_key}/></div>
         </div>
       )}
     </VisitListRow>
