@@ -24,12 +24,14 @@ export async function proposalEmailDetails(id:string,actor?:string,input?:any){
   if(emails.length!==1||(phone&&!/^[+()\d\s.-]+$/.test(phone)))throw new CrmError('Confira o e-mail e o telefone do contato.');
   const c=await db.connect();try{await c.query('BEGIN READ WRITE');saved=(await c.query(`INSERT INTO web_customer_contacts(id,customer_key,name,phone,email,job_title,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(customer_key,name,phone) WHERE m8_id IS NULL DO UPDATE SET email=EXCLUDED.email,job_title=EXCLUDED.job_title RETURNING id,name,phone,email,job_title`,[randomUUID(),customerKey,name,phone,emails[0],job,actor])).rows[0];await c.query('COMMIT');}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
- const [settings,contacts,customer]=await Promise.all([
+ const [settings,contacts,customer,responsible]=await Promise.all([
   db.query('SELECT document FROM crm_proposal_email_settings WHERE id=1'),
   db.query(`SELECT id,COALESCE(to_jsonb(c)->'field_overrides'->>'name',name) name,COALESCE(to_jsonb(c)->'field_overrides'->>'email',email) email,job_title FROM web_customer_contacts c WHERE customer_key=$1 AND to_jsonb(c)->>'deleted_at' IS NULL ORDER BY lower(name),id`,[customerKey]),
   db.query("SELECT payload->>'email' email FROM m8_customer_directory WHERE person_id=$1 AND company_id=$2 LIMIT 1",[proposal.document.customer||null,proposal.company_id]),
+  db.query("SELECT display_name FROM web_user_access WHERE lower(email)=lower($1) LIMIT 1",[actor||'']),
  ]);
- return {filename:await crmProposalFilename(proposal),config:validateCustomerEmail(settings.rows[0]?.document),contacts:contacts.rows,saved,canCreate:!!customerKey,defaultEmail:customer.rows[0]?.email||'',customer:proposal.customer_name,equipment:proposal.names?.equipment||'',number:proposal.number};
+ const responsibleName=String(responsible.rows[0]?.display_name||'').trim();
+ return {responsibleName:responsibleName&&!responsibleName.includes('@')?responsibleName:'Equipe RJ Compressores',filename:await crmProposalFilename(proposal),config:validateCustomerEmail(settings.rows[0]?.document),contacts:contacts.rows,saved,canCreate:!!customerKey,defaultEmail:customer.rows[0]?.email||'',customer:proposal.customer_name,equipment:proposal.names?.equipment||'',number:proposal.number};
 }
 export async function saveProposalEmailSettings(input:any,actor:string){
  const config=validateCustomerEmail(input);
