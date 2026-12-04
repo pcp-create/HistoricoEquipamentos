@@ -64,10 +64,10 @@ import {
 import { useSearchParams } from "next/navigation";
 import SiteHeader from "./site-header";
 import TaskSettings from "./task-settings";
-function TaskProposalLink({href,title}:{href:string;title?:string}) {
+function TaskProposalLink({href}:{href:string}) {
   return <a className="task-proposal-link" href={href} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
     <FileText size={19} aria-hidden="true"/>
-    <span className="task-proposal-link-content"><strong>Abrir proposta</strong>{title&&<span>{title}</span>}</span>
+    <span className="task-proposal-link-content"><strong>Abrir proposta</strong></span>
     <ArrowUpRight size={17} aria-hidden="true"/>
   </a>;
 }
@@ -1705,7 +1705,7 @@ export default function TasksDashboard() {
                               <p>{t.equipment_name}</p>
                               <small>{t.customer || "Não informado"}</small>
                               <small>{t.origin}</small>
-                              {!t.redacted&&t.linked_proposals?.map((p:any)=><TaskProposalLink key={p.id} href={"/crm/propostas/"+p.id} title={p.title}/>)}
+                              {!t.redacted&&t.linked_proposals?.map((p:any)=><TaskProposalLink key={p.id} href={"/crm/propostas/"+p.id}/>)}
                               {!t.redacted && crmReviewProposalPath(t.source_key) && <TaskProposalLink href={crmReviewProposalPath(t.source_key)!}/>}
                               <small>
                                 {t.assignee_name ||
