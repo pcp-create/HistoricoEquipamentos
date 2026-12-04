@@ -1,0 +1,64 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {PGlite} from '@electric-sql/pglite';
+import {readFileSync} from 'node:fs';
+import {commercialSource,processActions,nativeProcess,commercialStageName} from '../lib/tasks/process-flow';
+import {hydrateTaskProcesses,taskHasCommercialProcess} from '../lib/tasks/process-store';
+import {taskOpportunityContext,linkTaskOpportunity} from '../lib/crm/task-opportunity';
+const o='11111111-1111-4111-8111-111111111111',p='22222222-2222-4222-8222-222222222222';
+test('workflow actions guide review, sending and conversion without a synthetic transition',()=>{
+ assert.equal(commercialStageName('Orçamento'),true);assert.equal(commercialStageName('Contato'),false);
+ assert.deepEqual(processActions('in_review','proposal'),['Revisar proposta']);
+ assert.ok(processActions('reviewed','proposal').includes('Enviar ao cliente'));
+ assert.ok(processActions('sent','proposal').includes('Confirmar Pedido de Venda'));
+ assert.deepEqual(processActions('cancelled','proposal'),['Consultar processo']);
+ assert.equal(commercialSource(`manual:crm-review:${p}:revision`).proposalId,p);
+ assert.equal(nativeProcess({source_key:'manual:schedule-operation:'+o,source_status:'review',order_number:42})?.href,'/programacao?OS=42');
+});
+test('live process state, independent proposals, restricted tasks, and persistent opportunity linkage',async()=>{
+ const db=new PGlite(),g=globalThis as any,old=g.historyPool;
+ const c={query:db.query.bind(db)};g.historyPool=c;
+ try{
+ await db.exec(`CREATE ROLE anon;CREATE ROLE authenticated;
+ CREATE TABLE web_user_access(email text PRIMARY KEY,role text,enabled boolean,display_name text,updated_at timestamptz);
+ INSERT INTO web_user_access VALUES('manager','admin',true,'Gestor',now()),('other','user',true,'Outro',now());
+ ALTER TABLE web_user_access ADD COLUMN m8_employee_id bigint;ALTER TABLE web_user_access ADD COLUMN job_title text;UPDATE web_user_access SET job_title='Vendedor' WHERE email='other';
+ CREATE TABLE web_tasks(id bigint PRIMARY KEY,order_id bigint,order_company int,source_key text,source_status text,title text,customer text,equipment_name text,restricted boolean,assigned_to text,followers text[],task_type text,version int DEFAULT 1,updated_at timestamptz,updated_by text);
+ INSERT INTO web_tasks(id,source_key,title,assigned_to) VALUES(1,'manual:test','Orçar serviço','manager'),(2,'manual:crm-opportunity:${o}','Oportunidade','manager');
+ INSERT INTO web_tasks(id,source_key,title,assigned_to,restricted) VALUES(3,'manual:private','Restrita','other',true);
+ CREATE TABLE crm_opportunities(id uuid PRIMARY KEY,number int,status text,commercial jsonb);
+ INSERT INTO crm_opportunities VALUES('${o}',5,'open','{"stage":"proposal","sellerEmail":"manager"}');
+ CREATE TABLE crm_proposals(id uuid PRIMARY KEY,opportunity_id uuid,title text,proposal_code text,status text,document jsonb,created_at timestamptz);
+ INSERT INTO crm_proposals VALUES('${p}','${o}','Teste','MAN001','pending','{}',now());
+ CREATE TABLE crm_order_links(proposal_id uuid,order_id bigint,company_id int);
+ CREATE TABLE crm_proposal_workflows(proposal_id uuid,state text,customer_state text);
+ INSERT INTO crm_proposal_workflows VALUES('${p}','reviewed',NULL);
+ CREATE TABLE web_task_notes(task_id bigint,title text,description text,automatic boolean,created_by text,created_name text);
+ CREATE TABLE web_sales_visits(id uuid,status text);`);
+ await db.exec(readFileSync(new URL('../sql/144_task_process_opportunities.sql',import.meta.url),'utf8'));
+ const initial=await taskOpportunityContext('1','manager',c);
+ assert.equal(initial.initial&&'sourceTaskId' in initial.initial?initial.initial.sourceTaskId:undefined,'1');assert.equal(initial.initial?.title,'Orçar serviço');
+ await assert.rejects(taskOpportunityContext('3','manager-x',c));
+ await assert.rejects(taskOpportunityContext('0; SELECT 1','manager',c));
+ await linkTaskOpportunity(c,'1',o,'manager');
+ assert.equal((await taskOpportunityContext('1','manager',c)).opportunity_id,o);
+ await assert.rejects(linkTaskOpportunity(c,'1',o,'manager')); // unique relation prevents duplication
+ const rows=(await db.query<any>('SELECT * FROM web_tasks WHERE id IN (1,2)')).rows;
+ await hydrateTaskProcesses(c,rows,'manager');
+ assert.equal(rows[0].processes[1].stage,'reviewed');
+ assert.equal(await taskHasCommercialProcess(c,rows[0]),true);
+ assert.equal(await taskHasCommercialProcess(c,{id:3,source_key:'manual:private'}),false);
+ await db.exec("UPDATE crm_proposal_workflows SET state='sent',customer_state='negotiation'");
+ await hydrateTaskProcesses(c,rows,'manager');
+ assert.equal(rows[0].processes[1].stage,'negotiation');
+ assert.equal(rows[1].processes[1].stage,'negotiation');
+ await db.exec("INSERT INTO web_tasks(id,source_key,title,order_id,order_company) VALUES(4,'manual:order','OS',100,1);INSERT INTO crm_order_links VALUES('"+p+"',100,1)");
+ const orderTask=(await db.query<any>('SELECT * FROM web_tasks WHERE id=4')).rows[0];
+ await hydrateTaskProcesses(c,[orderTask],'manager');assert.equal(orderTask.processes[0].id,o);
+ assert.equal((await taskOpportunityContext('4','manager',c)).opportunity_id,o);
+ await hydrateTaskProcesses(c,rows,'other');assert.equal(rows[0].processes.length,0);assert.equal(rows[0].process_managed,true);
+ await assert.rejects(taskOpportunityContext('1','other',c));
+ const redacted:any={id:3,redacted:true};await hydrateTaskProcesses(c,[redacted],'manager');assert.equal(redacted.processes,undefined);
+ const original=(await db.query<any>('SELECT source_key,version FROM web_tasks WHERE id=1')).rows[0];assert.equal(original.source_key,'manual:test');assert.equal(original.version,2);
+ }finally{g.historyPool=old;await db.close();}
+});

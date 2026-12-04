@@ -206,6 +206,18 @@ export default function Crm() {
     window.history.replaceState(null, "", url);
     void open(linkedOpportunity);
   }, [linkedOpportunity]);
+  const sourceTask = params.get("taskOpportunity");
+  useEffect(() => {
+    if (!sourceTask) return;
+    let active = true;
+    crmApi("?taskOpportunity=" + encodeURIComponent(sourceTask)).then(result => {
+      if (!active) return;
+      setKind("opportunities");
+      if (result.opportunity_id) void open(result.opportunity_id);
+      else setOpportunity(result.initial);
+    }).catch(e => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [sourceTask]);
   const sourceVisit = params.get("visitOpportunity");
   useEffect(() => {
     if (!sourceVisit) return;
@@ -931,6 +943,7 @@ export function OpportunityDialog({
       const row = await crmApi("", {
         action: "save-opportunity",
         sourceVisitId: data.id ? undefined : initial.sourceVisitId,
+        sourceTaskId: data.id ? undefined : initial.sourceTaskId,
         ...form,
         status:form.status,
         id: request.current,

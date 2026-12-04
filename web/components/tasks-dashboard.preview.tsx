@@ -139,7 +139,7 @@ async function api(url: string, body?: unknown, signal?: AbortSignal) {
           body: JSON.stringify(body),
           signal,
         }
-      : { signal },
+      : { signal, ...(url.startsWith("/api/tasks")?{cache:"reload" as const}:{}) },
   );
   if (r.status === 401) {
     window.location.assign(
@@ -447,7 +447,7 @@ export function TaskDrawer({
                     ))}
                   </select>
                 </label>
-                <TaskStageSelect task={t} disabled={busy || t.status === "completed"} onChange={stageId=>void changeStage(stageId)} />
+                <TaskStageSelect task={t} disabled={busy || (!t.process_managed && t.status === "completed")} onChange={stageId=>void changeStage(stageId)} />
                 {t.source_key?.startsWith("manual:") && <div className="task-restriction-field"><label className="task-restriction-check task-switch"><input type="checkbox" role="switch" checked={restricted} onChange={e=>setRestricted(e.target.checked)} /> Tarefa restrita</label><small>Detalhes visíveis somente ao responsável, às pessoas em acompanhamento e aos administradores.</small></div>}
                 <label className="task-check task-switch">
                   <input
@@ -806,7 +806,7 @@ export default function TasksDashboard() {
     (t: any) =>
       matchesCreator(t) &&
       (!following || followsTask(t)) &&
-      (view!=="kanban" || kanbanView!=="stage" || !activeStageRole || !t.stage_id || stages.some(s=>s.id===t.stage_id&&s.job_title.trim().toLowerCase()===activeStageRole)) &&
+      (view!=="kanban" || kanbanView!=="stage" || !activeStageRole || t.process_managed || !t.stage_id || stages.some(s=>s.id===t.stage_id&&s.job_title.trim().toLowerCase()===activeStageRole)) &&
       (!mine ||
         t.is_mine === true ||
         (t.is_mine === undefined &&
@@ -878,7 +878,7 @@ export default function TasksDashboard() {
   }
   function boardColumn(t: any): string {
     if (kanbanView === "origin") return taskOriginGroup(t);
-    if(kanbanView === "stage")return t.stage_id || "no-stage";
+    if(kanbanView === "stage")return t.process_managed ? "linked-process" : t.stage_id || "no-stage";
     if (kanbanView === "responsible")
       return t.assigned_to?.toLowerCase() || "unassigned";
     if (t.status === "completed") return "completed";
@@ -913,7 +913,7 @@ export default function TasksDashboard() {
           ];
   if (kanbanView === "origin") boardColumns = [...new Set<string>(rows.map((t:any) => taskOriginGroup(t)))].sort((a,b)=>a.localeCompare(b,"pt-BR")).map(origin=>[origin,origin]);
   if(kanbanView === "stage"){
-    boardColumns=[["no-stage","Sem etapa"],...([...stages].filter(s=>!activeStageRole||s.job_title.trim().toLowerCase()===activeStageRole).sort((a,b)=>a.job_title.localeCompare(b.job_title,'pt-BR')||a.sort_order-b.sort_order).map(s=>[s.id,s.name] as [string,string]))];
+    boardColumns=[["linked-process","Processos vinculados"],["no-stage","Sem etapa"],...([...stages].filter(s=>!activeStageRole||s.job_title.trim().toLowerCase()===activeStageRole).sort((a,b)=>a.job_title.localeCompare(b.job_title,'pt-BR')||a.sort_order-b.sort_order).map(s=>[s.id,s.name] as [string,string]))];
     for(const task of rows)if(task.stage_id&&!boardColumns.some(([key])=>key===task.stage_id))boardColumns.push([task.stage_id,stagesLoading?"Carregando etapa…":"Etapa indisponível"]);
   }
   if (kanbanView === "responsible") {
@@ -950,6 +950,7 @@ export default function TasksDashboard() {
     )
       return;
     if(kanbanView === "stage"){
+      if(task.process_managed||column==="linked-process"){setError("Abra a tarefa para continuar a etapa no processo vinculado.");setDragging(null);return;}
       if(stagesLoading || (column!=="no-stage"&&!stages.some(s=>s.id===column)))return;
       const preview={...task,stage_id:column==="no-stage"?null:column,status:task.status==="not_started"?"in_progress":task.status,kanban_column:task.status==="not_started"?"in_progress":task.kanban_column};
       optimisticTask.current=preview;snapshotRevision.current++;setBusy(true);setError('');
@@ -1703,7 +1704,7 @@ export default function TasksDashboard() {
                                     ? "Funcionário sem nome cadastrado"
                                     : "Não atribuído")}
                               </small>
-                              {!t.redacted && <small>Etapa: {t.stage_id ? (stages.find(stage => stage.id === t.stage_id)?.name || (stagesLoading ? "Carregando…" : "Etapa indisponível")) : "Não definida"}</small>}
+                              {!t.redacted && <small>Etapa: {t.process_managed ? (t.process_label||"Processo vinculado") : t.stage_id ? (stages.find(stage => stage.id === t.stage_id)?.name || (stagesLoading ? "Carregando…" : "Etapa indisponível")) : "Não definida"}</small>}
                               <div className="task-card-date">
                                 <small>
                                   <CalendarDays size={13} />{" "}

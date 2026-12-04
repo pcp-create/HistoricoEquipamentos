@@ -1,3 +1,5 @@
+import {canViewTask,taskAdministrator} from '../tasks/privacy';
+import {taskOpportunityContext,linkTaskOpportunity} from './task-opportunity';
 import {selectedOpportunityEquipment} from './opportunity-equipment';
 import {scopedCrmDatabase} from './visibility';
 import {crmListSearchSql} from './list-search';
@@ -73,7 +75,7 @@ export async function listCrm(kind:string,q='',page=1,status='',mineActor='',sel
  const limits=kind==='orders'?{}:(await stageLimitSettings()).limits;
  return {sellerRestricted:!!sellerScope,rows:rows.rows.map(row=>({...row,...(kind!=='orders'?{seller_name:personName(row.seller_name),owner_name:personName(row.owner_name),creator_name:personName(row.creator_name)}:{}),stage_limit_minutes:kind==='orders'?null:stageLimit(kind==='proposals'?'proposal':'opportunity',row,limits)})),total:count.rows[0].total,page};
 }
-export async function getOpportunity(id:string,sellerScope=''){uuid(id);const db=scopedCrmDatabase(sellerScope);const row=(await db.query(`SELECT o.*,${opportunityStageSinceSql} stage_since,${opportunityValueSql} effective_amount,(SELECT count(*)::int FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id WHERE p.opportunity_id=o.id AND l.order_id IS NOT NULL) order_count,EXISTS(SELECT 1 FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id WHERE p.opportunity_id=o.id AND (l.order_id IS NOT NULL OR l.state NOT IN ('complete','validation_failed'))) customer_locked FROM crm_opportunities o WHERE o.id=$1`,[id])).rows[0];if(!row)throw new CrmError('Oportunidade não encontrada.');const tasks=(await db.query("SELECT t.id::text,t.title,t.status,t.due_date,COALESCE(u.display_name,t.assigned_to) assignee_name FROM web_tasks t LEFT JOIN web_user_access u ON u.email=t.assigned_to WHERE t.source_key=ANY($1::text[]) ORDER BY t.id",[[`manual:crm-opportunity:${id}`,`manual:crm-visit:${id}`]])).rows;return {...row,task_id:tasks[0]?.id||null,tasks,stage_limit_minutes:stageLimit('opportunity',row,(await stageLimitSettings()).limits),proposals:(await db.query(`SELECT p.id,p.number,p.proposal_code,p.title,${proposalDisplayStatusSql} status,p.total_cents,p.version,w.revision FROM crm_proposals p LEFT JOIN crm_proposal_workflows w ON w.proposal_id=p.id WHERE p.opportunity_id=$1 ORDER BY p.number`,[id])).rows,history:(await db.query('SELECT e.id,e.action,e.actor,e.created_at,COALESCE(u.display_name,e.actor) author FROM crm_events e LEFT JOIN web_user_access u ON u.email=e.actor WHERE opportunity_id=$1 ORDER BY e.id DESC LIMIT 100',[id])).rows};}
+export async function getOpportunity(id:string,sellerScope='',actor=''){uuid(id);const db=scopedCrmDatabase(sellerScope);const row=(await db.query(`SELECT o.*,${opportunityStageSinceSql} stage_since,${opportunityValueSql} effective_amount,(SELECT count(*)::int FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id WHERE p.opportunity_id=o.id AND l.order_id IS NOT NULL) order_count,EXISTS(SELECT 1 FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id WHERE p.opportunity_id=o.id AND (l.order_id IS NOT NULL OR l.state NOT IN ('complete','validation_failed'))) customer_locked FROM crm_opportunities o WHERE o.id=$1`,[id])).rows[0];if(!row)throw new CrmError('Oportunidade não encontrada.');const tasks=(await db.query("SELECT t.id::text,t.title,t.status,t.due_date,t.restricted,t.assigned_to,t.followers,COALESCE(u.display_name,t.assigned_to) assignee_name FROM web_tasks t LEFT JOIN web_user_access u ON u.email=t.assigned_to WHERE t.source_key=ANY($1::text[]) OR EXISTS(SELECT 1 FROM crm_task_opportunities link WHERE link.task_id=t.id AND link.opportunity_id=$2) ORDER BY t.id",[[`manual:crm-opportunity:${id}`,`manual:crm-visit:${id}`],id])).rows;const admin=await taskAdministrator(actor);const visibleTasks=tasks.filter(t=>canViewTask(t,actor,admin));return {...row,task_id:visibleTasks.find(t=>!t.restricted)?.id||visibleTasks[0]?.id||null,tasks:visibleTasks,stage_limit_minutes:stageLimit('opportunity',row,(await stageLimitSettings()).limits),proposals:(await db.query(`SELECT p.id,p.number,p.proposal_code,p.title,${proposalDisplayStatusSql} status,p.total_cents,p.version,w.revision FROM crm_proposals p LEFT JOIN crm_proposal_workflows w ON w.proposal_id=p.id WHERE p.opportunity_id=$1 ORDER BY p.number`,[id])).rows,history:(await db.query('SELECT e.id,e.action,e.actor,e.created_at,COALESCE(u.display_name,e.actor) author FROM crm_events e LEFT JOIN web_user_access u ON u.email=e.actor WHERE opportunity_id=$1 ORDER BY e.id DESC LIMIT 100',[id])).rows};}
 export async function getProposal(id:string){
  uuid(id);const db=database();
  const row=(await db.query(`SELECT p.*,(SELECT e.details->>'reason' FROM crm_events e WHERE e.proposal_id=p.id AND e.action='cancel_proposal' ORDER BY e.id DESC LIMIT 1) cancellation_reason,(SELECT pt.creation_limit_minutes FROM crm_proposal_types pt WHERE pt.id=p.type_id) creation_limit_minutes,${proposalStageSinceSql} stage_since,o.status opportunity_status,o.number opportunity_number,o.type_id opportunity_type_id,o.customer_name,o.company_id,o.lead_id,o.origin_lead_id FROM crm_proposals p JOIN crm_opportunities o ON o.id=p.opportunity_id LEFT JOIN crm_proposal_workflows w ON w.proposal_id=p.id WHERE p.id=$1`,[id])).rows[0];
@@ -97,6 +99,16 @@ export async function saveOpportunity(raw:any,actor:string){
  if(![1,2,27404,29164,29165].includes(company)||!['open','lost','cancelled','won'].includes(raw.status??'open'))throw new CrmError('Empresa ou situação inválida.');
  return write(async c=>{
  let sourceVisit:any=null;
+ if(raw.sourceTaskId){
+  if(raw.sourceVisitId)throw new CrmError('Informe apenas uma origem para a oportunidade.');
+  if(typeof raw.sourceTaskId!=='string'||!/^\d{1,18}$/.test(raw.sourceTaskId))throw new CrmError('Tarefa inválida.');
+  await c.query('SELECT id FROM web_tasks WHERE id=$1 FOR UPDATE',[raw.sourceTaskId]);
+  const context=await taskOpportunityContext(raw.sourceTaskId,actor,c);
+  if(context.opportunity_id)return (await c.query('SELECT * FROM crm_opportunities WHERE id=$1',[context.opportunity_id])).rows[0];
+  if(context.initial&&'sourceVisitId' in context.initial)throw new CrmError('Abra a oportunidade pela visita vinculada.');
+  if((await c.query('SELECT 1 FROM crm_opportunities WHERE id=$1',[id])).rows.length)throw new CrmError('Abra a oportunidade existente pelo processo vinculado.');
+ }
+
  if(raw.sourceVisitId){
   uuid(raw.sourceVisitId);
   await c.query('SELECT id FROM web_sales_visits WHERE id=$1 FOR UPDATE',[raw.sourceVisitId]);
@@ -152,6 +164,7 @@ export async function saveOpportunity(raw:any,actor:string){
  const originLead=lead || old?.lead_id || (accountChanged&&old?.customer_id?null:old?.origin_lead_id) || null;
  const args=[id,type,title,customer,client.name,company,raw.status??'open',text(raw.notes??'',10000,false,'Observações da oportunidade'),actor,JSON.stringify(commercial),lead,originLead];
  const row=(await c.query(old?`UPDATE crm_opportunities SET type_id=$2,title=$3,customer_id=$4,customer_name=$5,company_id=$6,status=$7,notes=$8,updated_by=$9,updated_at=now(),version=version+1,commercial=$10::jsonb,lead_id=$11,origin_lead_id=$12 WHERE id=$1 RETURNING *`:`INSERT INTO crm_opportunities(id,type_id,title,customer_id,customer_name,company_id,status,notes,created_by,updated_by,commercial,lead_id,origin_lead_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10::jsonb,$11,$12) RETURNING *`,args)).rows[0];
+ if(raw.sourceTaskId)await linkTaskOpportunity(c,raw.sourceTaskId,row.id,actor);
  if(sourceVisit)await transferVisitOpportunity(c,sourceVisit.visit,row,actor,sourceVisit.customer);
  else if(!old&&row.status==='open')await createOpportunityTask(c,row,actor);
  if(old||sourceVisit)await syncOpportunityTask(c,row,actor);

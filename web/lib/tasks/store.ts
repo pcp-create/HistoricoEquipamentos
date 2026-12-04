@@ -1,3 +1,5 @@
+import {commercialStageName} from './process-flow';
+import {hydrateTaskProcesses,taskHasCommercialProcess} from './process-store';
 import {taskProposalLinks} from './proposal-links';
 import {priceManager} from '../crm/price-manager';
 import {operationTask,proposalReviewTask} from './completion-policy';
@@ -258,6 +260,7 @@ export async function listTasks(p: URLSearchParams, user: AuthUser) {
   const rows = taskResult.rows, users = userResult.rows, sync = syncResult.rows[0];
   const visibleRows=administrator ? rows : rows.map(t => !canViewTask(t,user.email) ? restrictedTaskSummary(t) : t);
   await taskProposalLinks(db,visibleRows,user.email);
+  await hydrateTaskProcesses(db,visibleRows,user.email);
   return {
     tasks: visibleRows,
     users,
@@ -276,7 +279,7 @@ export async function taskDetail(id: string, user?: AuthUser) {
     )
   ).rows[0];
   if (!task) throw new TaskInputError("Tarefa não encontrada.");
-  if(user)await taskProposalLinks(db,[task],user.email);
+  if(user){await taskProposalLinks(db,[task],user.email);await hydrateTaskProcesses(db,[task],user.email);}
   const notes = (
     await db.query(
       "SELECT * FROM web_task_notes WHERE task_id=$1 ORDER BY created_at DESC,id DESC",
@@ -436,9 +439,13 @@ export async function updateTask(body: any, user: AuthUser, transaction?: PoolCl
         user,
       );
     } else if (body.action === "stage") {
-      if(t.status === "completed")throw new TaskInputError("Tarefas concluídas não podem mudar de etapa.");
       if(body.stageId !== null && (typeof body.stageId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.stageId)))throw new TaskInputError("Etapa inválida.");
       const stage=body.stageId ? (await c.query("SELECT * FROM web_task_stages WHERE id=$1 FOR SHARE",[body.stageId])).rows[0] : null;
+      const operationRelease=operationTask(t)&&stage&&['liberado para baixa interna','liberado para faturamento'].includes(stage.name.trim().toLowerCase());
+      if(operationRelease&&!(await c.query('SELECT 1 FROM web_service_operation_workflows WHERE task_id=$1',[id])).rows.length)throw new TaskInputError('Vínculo da operação indisponível. Abra a programação para conferir.');
+      if(await taskHasCommercialProcess(c,t)&&!operationRelease)throw new TaskInputError("A etapa acompanha o processo de origem. Abra a tarefa e continue pelo processo vinculado.");
+      if(t.status === "completed"&&!operationRelease)throw new TaskInputError("Tarefas concluídas não podem mudar de etapa.");
+      if(stage&&commercialStageName(stage.name))throw new TaskInputError("Para esta etapa, abra a tarefa e continue pelo CRM. É necessário vincular uma oportunidade.");
       if(body.stageId && !stage)throw new TaskInputError("Etapa removida. Atualize a lista de etapas.");
       if((t.stage_id || null) !== body.stageId){
         const old=t.stage_id?(await c.query("SELECT * FROM web_task_stages WHERE id=$1",[t.stage_id])).rows[0]:null;
@@ -704,6 +711,7 @@ export async function createTask(body: any, user: AuthUser, transaction?: PoolCl
       await c.query('SELECT pg_advisory_xact_lock(724026)');
       initialStage=(await c.query('SELECT * FROM web_task_stages WHERE id=$1 FOR SHARE',[body.stageId])).rows[0];
       if(!initialStage)throw new TaskInputError('Etapa removida. Atualize a lista.');
+      if(commercialStageName(initialStage.name))throw new TaskInputError('Crie a tarefa sem etapa comercial e use Proposta para vincular uma oportunidade no CRM.');
     }
     const context = await creationContext(c, body, true);
     if (assigned) {

@@ -1,4 +1,6 @@
 "use client";
+import {commercialStageName} from "@/lib/tasks/process-flow";
+import TaskProcessStage, {TaskStartProposal} from "./task-process-stage";
 import ActionNotice from "./action-notice";
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
@@ -30,8 +32,8 @@ export default function TaskStageSelect({
     }
   }
   useEffect(() => {
-    void load();
-  }, []);
+    if(!task.process_managed||task.source_key?.startsWith("manual:schedule-operation:"))void load();
+  }, [task.process_managed]);
   const groups = new Map<string, { name: string; stages: any[] }>();
   for (const stage of [...stages].sort(
     (a, b) =>
@@ -49,6 +51,23 @@ export default function TaskStageSelect({
       : [],
     index = same.findIndex((s) => s.id === task.stage_id),
     next = index >= 0 ? same[index + 1] : null;
+  function selectStage(id:string|null){
+    const stage=stages.find(s=>s.id===id);
+    if(stage&&commercialStageName(stage.name)){
+      if(window.confirm('Para geração da proposta é necessário uma oportunidade. Você deseja criar a oportunidade?'))window.location.assign(`/crm?tab=opportunities&taskOpportunity=${task.id}`);
+      return;
+    }
+    onChange(id);
+  }
+  if(task.process_managed)return <><TaskProcessStage task={task} disabled={disabled}/>
+    {task.source_key?.startsWith('manual:schedule-operation:')&&<label>Liberação da OS
+      <select aria-label="Liberação da OS" value="" disabled={disabled||loading} onChange={e=>{if(e.target.value)onChange(e.target.value);}}>
+        <option value="">Selecione a liberação</option>
+        {stages.filter(s=>['liberado para baixa interna','liberado para faturamento'].includes(s.name.trim().toLowerCase())).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+      </select><small>A liberação exige a revisão das operações e a conferência das pendências.</small>
+      {error&&<small role="alert">{error}</small>}
+    </label>}
+  </>;
   return (
     <div className="task-stage-field">
       <label>
@@ -58,7 +77,7 @@ export default function TaskStageSelect({
             aria-label="Etapa da tarefa"
             value={task.stage_id || ""}
             disabled={disabled || loading || !!error}
-            onChange={(e) => onChange(e.target.value || null)}
+            onChange={(e) => selectStage(e.target.value || null)}
           >
             <option value="">
               {loading ? "Carregando etapas…" : "Sem etapa"}
@@ -87,7 +106,7 @@ export default function TaskStageSelect({
                   : "Selecione uma etapa"
             }
             disabled={disabled || loading || !!error || !next}
-            onClick={() => next && onChange(next.id)}
+            onClick={() => next && selectStage(next.id)}
           >
             <ArrowRight size={18} />
           </button>
@@ -106,6 +125,7 @@ export default function TaskStageSelect({
             : "Selecione uma etapa entre os cargos configurados."}
         </small>
       )}
+      <TaskStartProposal task={task} disabled={disabled}/>
     </div>
   );
 }
