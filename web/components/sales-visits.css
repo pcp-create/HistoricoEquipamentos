@@ -1192,3 +1192,7 @@
 
 .sales-app .sales-scheduled-actions > .sales-visit-direction-actions { flex-basis:100%; padding-top:10px; margin-top:2px; }
 @media(max-width:600px) { .sales-app .sales-scheduled-actions > button,.sales-app .sales-scheduled-actions > .sales-visit-admin-inline > button { flex:1 1 auto; padding:10px 12px; font-size:13px; } }
+
+.sales-visit-actions .sales-visit-opportunity-button { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:10px 16px; min-height:42px; box-sizing:border-box; background:#2463a0; color:#fff; border:1px solid #2463a0; border-radius:8px; text-decoration:none; font-size:14px; font-weight:600; }
+.sales-visit-actions .sales-visit-opportunity-button:hover { background:#1e5286; }
+.sales-visit-actions .sales-visit-opportunity-button:focus-visible { outline:2px solid #2463a0; outline-offset:3px; }

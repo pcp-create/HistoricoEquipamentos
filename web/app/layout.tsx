@@ -1,3 +1,4 @@
+import TaskLinkDrawer from "@/components/task-link-drawer";
 import {redirect} from "next/navigation";
 import {planReturnPath} from "@/lib/plan-return-path";
 import {headers} from "next/headers";
@@ -66,6 +67,7 @@ export default async function Layout({
       <body className={access.cacheScope ? "operational-ui" : undefined}>
         <NumberInputGuard/>
         <SessionAccessProvider access={access}>
+          {access.cacheUser && !denied && <TaskLinkDrawer/>}
           {"mustChangePassword" in access && access.mustChangePassword ? <ChangePassword/> : denied ? <main><h1>Acesso ao módulo indisponível</h1><p>Confira os acessos do seu perfil ou tente novamente.</p><a href="/">Voltar aos módulos</a></main> : children}
         </SessionAccessProvider>
       </body>

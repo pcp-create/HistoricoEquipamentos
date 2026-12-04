@@ -1,6 +1,6 @@
 "use client";
 import ActionNotice from "./action-notice";
-import {ArrowRightLeft} from "lucide-react";
+import {ArrowRightLeft,Plus} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { SalesVisit } from "@/lib/visits/model";
 export default function VisitTaskButton({
@@ -36,6 +36,7 @@ export default function VisitTaskButton({
   const statusNames:Record<string,string>={not_started:"Não iniciada",in_progress:"Em andamento",completed:"Concluída"};
   return (
     <>
+      {visit.status==='completed'&&<div className="sales-visit-actions"><a className="sales-visit-opportunity-button" href={"/crm?tab=opportunities&visitOpportunity="+encodeURIComponent(visit.id)}><Plus size={16} aria-hidden="true"/>Gerar oportunidade</a></div>}
       <div className="visit-task-reference">
       {(created||visit.task_id)&&<a href={"/tarefas?task="+(created||visit.task_id)}>TAR-{created||visit.task_id}</a>}
       {taskStatus&&(created||visit.task_id)&&<span className="visit-task-separator" aria-hidden="true">•</span>}

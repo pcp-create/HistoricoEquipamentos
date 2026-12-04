@@ -243,10 +243,10 @@ export default function SalesVisitsManagement() {
         </p>
       )}
       {v.status === "completed" && <VisitTaskButton visit={v} customer={customerMap.get(v.customer_key)?.name || v.customer_key}/>}
-      {v.status!=='completed'&&<div className="sales-visit-actions sales-visit-management-actions">
+      <div className="sales-visit-actions sales-visit-management-actions">
       {v.status === "scheduled" && <VisitTaskButton visit={v} customer={customerMap.get(v.customer_key)?.name || v.customer_key}/>}
       {data?.canEditVisits && <VisitAdminActions inline visit={v} customer={customerMap.get(v.customer_key)?.name || v.customer_key} purposes={data.purposes || []} onSaved={async message=>{setMessage(message);await reload()}}/>}
-      </div>}
+      </div>
 
     </VisitListRow>
   );
