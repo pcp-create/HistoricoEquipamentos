@@ -33,6 +33,7 @@ export default function CrmProposal({ id }: { id: string }) {
   const [orderConfirmation,setOrderConfirmation]=useState({approver:"",notes:"",purchaseOrder:"",purchaseAttachmentId:"",paymentConfirmed:false,payment:""});
   const [revisionsOpen,setRevisionsOpen]=useState(false);
   const [emailOpen,setEmailOpen]=useState(false);
+  const [cancelOpen,setCancelOpen]=useState(false),[cancelReason,setCancelReason]=useState(""),[cancelError,setCancelError]=useState("");
   const [deliveryOpen,setDeliveryOpen]=useState(false);
   const [approvalRequest,setApprovalRequest]=useState(false);
   const [reviewOpen,setReviewOpen]=useState(false),[reviewer,setReviewer]=useState(''),[reviewComment,setReviewComment]=useState(''),[reviewUsers,setReviewUsers]=useState<any[]>([]);
@@ -149,13 +150,16 @@ export default function CrmProposal({ id }: { id: string }) {
   const orderChoices=catalog.orderTypes.filter((t:any)=>t.active&&type?.order_types?.includes(String(t.id)));
   const cannotConvert=busy||changed||pending||!!data.emailAttempt||data.workflow?.state==='in_review'||data.status!=='pending'||!orderChoices.length;
   async function cancel() {
-    if(!window.confirm('Cancelar esta proposta?'+(dirty?' As alterações não salvas serão descartadas.':'')))return;
+    if(busy||sending.current)return;
+    if(!cancelReason.trim()){setCancelError('Informe a justificativa do cancelamento.');return;}
+    sending.current=true;setCancelError('');
     setBusy(true);setError('');
-    try{await crmApi('',{action:'cancel-proposal',id,version:data.version});setDirty(false);await load();}
-    catch(e){setError((e as Error).message);}finally{setBusy(false);}
+    try{await crmApi('',{action:'cancel-proposal',id,version:data.version,reason:cancelReason});setCancelOpen(false);setDirty(false);await load();}
+    catch(e){setCancelError((e as Error).message);setError((e as Error).message);}finally{setBusy(false);sending.current=false;}
   }
   const headerActions=<div className="crm-actions crm-proposal-top-actions">
-    {data.status==='cancelled'&&<span className="crm-status">Proposta cancelada</span>}
+    {cancelOpen&&<ProposalDialog label="Cancelar proposta" onClose={()=>{if(!busy)setCancelOpen(false)}}><div><h2>Cancelar proposta</h2><label>Justificativa do cancelamento *<textarea autoFocus required maxLength={4000} rows={4} disabled={busy} value={cancelReason} onChange={e=>setCancelReason(e.target.value)}/></label>{dirty&&<p>As alterações não salvas serão descartadas.</p>}{cancelError&&<ActionNotice type="error" onClose={()=>setCancelError('')}>{cancelError}</ActionNotice>}<div className="crm-actions"><button type="button" className="button" disabled={busy} onClick={()=>setCancelOpen(false)}>Voltar</button><button type="button" className="button primary" onClick={()=>void cancel()} disabled={busy||!cancelReason.trim()}>{busy?'Cancelando…':'Confirmar cancelamento'}</button></div></div></ProposalDialog>}
+    {data.status==='cancelled'&&<div><span className="crm-status">Proposta cancelada</span>{data.cancellation_reason&&<p style={{whiteSpace:'pre-wrap'}}><strong>Justificativa do cancelamento:</strong> {data.cancellation_reason}</p>}</div>}
     {data.priceRestorations?.map((r:any)=><div role="alert" key={r.id}><p>Produto {r.product_id}: restauração do mínimo R$ {Number(r.original_price).toFixed(2)} pendente. Confira o item no M8 antes de reenviar.</p>{data.currentUserIsAdmin&&<button type="button" className="button" disabled={busy} onClick={async()=>{setBusy(true);try{if(!window.confirm('Confira que a operação no M8 já terminou. Restaurar o mínimo original sem reenviar o produto?'))return;await crmApi('',{action:'restore-minimum',restorationId:r.id});await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}>Restaurar mínimo do produto</button>}</div>)}
     {error&&<ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>}
     {data.emailAttempt&&<div role="alert"><p>{data.emailAttempt.can_resolve?'Envio sem confirmação. Confira a pasta Enviados do Gmail antes de continuar.':'Envio em andamento. Aguarde e atualize a proposta.'}</p>{data.emailAttempt.can_resolve&&data.emailAttempt.actor===data.currentUser&&<><button type="button" disabled={busy} onClick={async()=>{if(!window.confirm('Confirma que encontrou o e-mail enviado no Gmail?'))return;setBusy(true);try{await crmApi('',{action:'resolve-proposal-email',id,attemptId:data.emailAttempt.id,resolution:'sent',confirmed:true});await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}>Confirmei que foi enviado</button><button type="button" disabled={busy} onClick={async()=>{if(!window.confirm('Confirma que o e-mail não foi enviado? Isso permitirá uma nova tentativa.'))return;setBusy(true);try{await crmApi('',{action:'resolve-proposal-email',id,attemptId:data.emailAttempt.id,resolution:'not_sent',confirmed:true});await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}>Confirmei que não foi enviado</button></>}</div>}
@@ -334,7 +338,7 @@ export default function CrmProposal({ id }: { id: string }) {
         title: "Proposta comercial " + proposalCode(data) + (data.workflow?.state&&data.workflow.state!=='creating'?` · Rev.${data.workflow.revision}`:''),
         name: title,
         opportunityLink:<Link className="crm-proposal-origin-link" href={`/crm?tab=opportunities&opportunity=${encodeURIComponent(data.opportunity_id)}`} aria-label={`Abrir oportunidade OP-${data.opportunity_number}`}>Oportunidade OP-{data.opportunity_number}</Link>,
-        headerBottomActions:data.status==='pending'?<button type="button" className="button" disabled={busy||pending} onClick={()=>void cancel()}><CircleX size={16}/>Cancelar proposta</button>:null,
+        headerBottomActions:data.status==='pending'?<button type="button" className="button" disabled={busy||pending} onClick={()=>{setCancelReason("");setCancelError("");setCancelOpen(true)}}><CircleX size={16}/>Cancelar proposta</button>:null,
         createdAt: data.created_at,
         typeName: type ? `${type.code} · ${type.name}` : "",
         draft: data.document,

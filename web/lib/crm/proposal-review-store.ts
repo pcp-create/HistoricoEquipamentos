@@ -72,7 +72,7 @@ export async function changeProposalReview(input:any, actor:string,checkPrices=r
 }
 
 export async function cancelProposal(input:any, actor:string) {
- const id=uuid(input?.id), expected=version(input?.version);
+ const id=uuid(input?.id), expected=version(input?.version),reason=text(input?.reason,4000,true,'Justificativa do cancelamento');
  const c=await database().connect();
  try {
   await c.query('BEGIN READ WRITE');
@@ -85,7 +85,7 @@ export async function cancelProposal(input:any, actor:string) {
   if(wf?.state==='in_review'&&!canEditProposalReview(wf,actor)&&!await isReviewManager(c,actor))throw new CrmError('Somente o solicitante, o revisor ou um gestor/administrador pode cancelar durante a revisão.');
   await c.query("UPDATE web_tasks SET status='completed',source_status='Proposta cancelada',source_resolved=true,completed_at=now(),updated_by=$2,updated_at=now(),version=version+1 WHERE id=$1 AND status<>'completed'",[wf?.review_task_id||null,actor]);
   const updated=(await c.query("UPDATE crm_proposals SET status='cancelled',version=version+1,updated_by=$2,updated_at=now() WHERE id=$1 RETURNING version",[id,actor])).rows[0];
-  await c.query("INSERT INTO crm_events(opportunity_id,proposal_id,actor,action,details) VALUES($1,$2,$3,'cancel_proposal','{}'::jsonb)",[p.opportunity_id,id,actor]);
+  await c.query("INSERT INTO crm_events(opportunity_id,proposal_id,actor,action,details) VALUES($1,$2,$3,'cancel_proposal',$4::jsonb)",[p.opportunity_id,id,actor,JSON.stringify({reason})]);
   await c.query('COMMIT');return updated;
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }

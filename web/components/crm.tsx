@@ -918,7 +918,7 @@ export function OpportunityDialog({
     try {
       if(!form.commercial.sellerEmail?.trim())throw Error('Selecione o vendedor responsável.');
       if(accountKind==='lead'&&!form.leadId)throw Error('Selecione um lead cadastrado.');
-      if(form.status==='cancelled'&&!form.commercial.cancellationReason.trim())throw Error('Informe o motivo do cancelamento.');
+      if(form.status==='cancelled'&&!form.commercial.cancellationReason.trim())throw Error('Informe a justificativa do cancelamento.');
       const row = await crmApi("", {
         action: "save-opportunity",
         sourceVisitId: data.id ? undefined : initial.sourceVisitId,
@@ -1220,10 +1220,10 @@ export function OpportunityDialog({
             </section>
             {form.status==='lost'&&<fieldset className="crm-wide crm-opportunity-loss"><legend>Perda da oportunidade</legend><label>Justificativa da perda *<textarea required maxLength={4000} rows={3} readOnly={!!data.commercial?.loss?.taskId&&data.status==='lost'} value={form.commercial.loss.reason} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,loss:{...f.commercial.loss,reason:e.target.value}}}))}/></label><label>Plano de ação para evitar novas perdas *<textarea required maxLength={4000} rows={3} readOnly={!!data.commercial?.loss?.taskId&&data.status==='lost'} value={form.commercial.loss.actionPlan} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,loss:{...f.commercial.loss,actionPlan:e.target.value}}}))}/></label>{data.commercial?.loss?.taskId?<a href={'/tarefas?task='+data.commercial.loss.taskId}>Acompanhar aprovação · TAR-{data.commercial.loss.taskId}</a>:<small>Ao salvar, o gestor imediato receberá uma tarefa para aprovar e finalizar o plano de ação.</small>}</fieldset>}
             {form.status === 'cancelled' && <label className="crm-wide crm-opportunity-cancellation">
-              Motivo do cancelamento *
+              Justificativa do cancelamento *
               <textarea required maxLength={4000} rows={3} value={form.commercial.cancellationReason}
                 onChange={e => setForm(f => ({...f, commercial: {...f.commercial, cancellationReason: e.target.value}}))}/>
-              <small>Informe o motivo e salve a oportunidade para confirmar o cancelamento.</small>
+              <small>Informe a justificativa e salve a oportunidade para confirmar o cancelamento.</small>
             </label>}
             <label className="crm-wide crm-opportunity-notes">
               Observações
