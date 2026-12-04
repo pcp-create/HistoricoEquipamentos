@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatContactPhone } from "@/lib/contact-phone";
 import ContactDeleteButton from "./contact-delete-button";
-import { X } from "lucide-react";
+import "./contact-job-editor.css";
+import useModalScrollLock from "./use-modal-scroll-lock";
+import { X, UserRound, Save } from "lucide-react";
 export default function ContactJobEditor({
   customer,
   contact,
@@ -19,6 +21,7 @@ export default function ContactJobEditor({
   onSaved: (row: any) => void;
   onDeleted?: () => void;
 }) {
+  useModalScrollLock(true);
   const dialog = useRef<HTMLDialogElement>(null),
     sending = useRef(false);
   const [customerKey,setCustomerKey]=useState(customer || ""),[customerName,setCustomerName]=useState(""),[accountKind,setAccountKind]=useState("customers");
@@ -100,7 +103,7 @@ export default function ContactJobEditor({
   return createPortal(
     <dialog
       ref={dialog}
-      className="linked-task-dialog customer-contact-dialog"
+      className="contact-editor-dialog"
       aria-label={creating?"Adicionar contato":"Editar contato"}
       onCancel={(e) => {
         if (busy) e.preventDefault();
@@ -108,25 +111,23 @@ export default function ContactJobEditor({
       }}
     >
       <header>
-        <h2>{creating?"Adicionar contato":"Editar contato"}</h2>
+        <div className="contact-editor-heading"><span className="contact-editor-icon"><UserRound size={22}/></span><div><h2>{creating?"Adicionar contato":"Editar contato"}</h2><p>Dados de contato e vínculo com o cliente.</p></div></div>
         <button
           type="button"
-          aria-label="Fechar edição do contato"
+          className="contact-editor-close"
+          aria-label="Fechar cadastro do contato"
           disabled={busy}
           onClick={onClose}
         >
           <X size={18} />
         </button>
       </header>
-      <p>{contact.name}</p>
-      <p>
-        As alterações ficam disponíveis imediatamente no sistema. A sincronização com o M8 será conferida em segundo plano; pendências podem ser corrigidas na lista de sincronismos.
-      </p>
       <form onSubmit={save}>
-        {creating && !customer && <><label>Cadastro<select value={accountKind} disabled={busy} onChange={e=>{setAccountKind(e.target.value);setCustomerKey('');setCustomerName('')}}><option value="customers">Cliente</option><option value="leads">Lead</option></select></label><OrderSearchSelect label="Cliente / Lead" endpoint={"/api/crm?kind="+accountKind} customerIdentity={accountKind==='customers'} value={customerKey.replace(/^(m8|lead):/,'')} selectedLabel={customerName} disabled={busy} onChange={row=>{setCustomerKey((accountKind==='customers'?'m8:':'lead:')+row.id);setCustomerName(row.name)}}/></>}
+        <div className="contact-editor-fields">
+        {creating && !customer && <><label>Cadastro<select value={accountKind} disabled={busy} onChange={e=>{setAccountKind(e.target.value);setCustomerKey('');setCustomerName('')}}><option value="customers">Cliente</option><option value="leads">Lead</option></select></label><div className="contact-editor-account"><span>Cliente / Lead *</span><OrderSearchSelect label="Cliente / Lead" endpoint={"/api/crm?kind="+accountKind} customerIdentity={accountKind==='customers'} value={customerKey.replace(/^(m8|lead):/,'')} selectedLabel={customerName} disabled={busy} onChange={row=>{setCustomerKey((accountKind==='customers'?'m8:':'lead:')+row.id);setCustomerName(row.name)}}/></div></>}
 
         <label>
-          Nome do contato
+          Nome do contato *
           <input
             required
             maxLength={160}
@@ -211,16 +212,19 @@ export default function ContactJobEditor({
             onChange={(e) => setDraft({ ...draft, document: e.target.value })}
           />
         </label>
-        <label>
+        <label className="contact-editor-wide">
           Observação
           <textarea
+            rows={3}
             maxLength={2000}
             disabled={busy}
             value={draft.notes}
             onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
           />
         </label>
+        <p className="contact-editor-note">O contato ficará disponível para seleção após salvar.</p>
         {error && <ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>}
+        </div>
         <footer>
           {onDeleted && <ContactDeleteButton customer={customer} contact={contact} disabled={busy} onDeleted={onDeleted}/>}
           <button type="button" disabled={busy} onClick={onClose}>
@@ -230,7 +234,7 @@ export default function ContactJobEditor({
             type="submit"
             disabled={busy || loading || !draft.name.trim() || !customerKey}
           >
-            {busy ? "Salvando…" : "Salvar contato"}
+            <Save size={17} aria-hidden="true"/>{busy ? "Salvando…" : "Salvar contato"}
           </button>
         </footer>
       </form>
