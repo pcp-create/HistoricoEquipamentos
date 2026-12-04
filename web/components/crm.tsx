@@ -366,6 +366,7 @@ export default function Crm() {
               {!loading && <span>{count.toLocaleString("pt-BR")} registros</span>}
             </div>
 
+            {kind === "contacts" && <button type="button" className="button primary" onClick={()=>setContact({})}><Plus size={17}/> Adicionar contato</button>}
             {kind === "leads" && (
               <button type="button" className="button primary" onClick={() => setCreatingLead(true)}>
                 <Plus size={17} aria-hidden="true" /> Novo lead
@@ -515,6 +516,7 @@ export default function Crm() {
                                     ? "Responsável"
                                     : "CPF / CNPJ",
                                   "Cidade / UF",
+                                  ...(kind === "customers" ? ["Endereço"] : []),
                                   kind === "leads" ? "Endereço" : "Telefone",
                                   "E-mail",
                                 ]
@@ -704,6 +706,7 @@ export default function Crm() {
                               {[row.city, row.uf].filter(Boolean).join(" / ") ||
                                 "—"}
                             </td>
+                            {kind === "customers" && <td>{row.address || "—"}</td>}
                             <td>
                               {kind === "leads"
                                 ? row.address || "—"
@@ -776,7 +779,7 @@ export default function Crm() {
           customer={contact.customer_key}
           contact={contact}
           onClose={() => setContact(null)}
-          onDeleted={()=>{setContact(null); setRefresh(n=>n+1);}}
+          onDeleted={contact.id?()=>{setContact(null); setRefresh(n=>n+1);}:undefined}
           onSaved={() => {
             setContact(null);
             setRefresh((n) => n + 1);
@@ -846,6 +849,7 @@ function CrmKanban({kind, rows, open}: {kind: string; rows: any[]; open: (id: st
             <small>Vendedor: {row.seller_name || "Não informado"}</small>
             {proposals && <small>Criado por: {row.creator_name || "Não informado"}</small>}
             {!proposals && <small>{row.owner_name || row.created_by} · Previsão: {day(row.commercial?.closeDate)}</small>}
+            {proposals && <Link href={"/crm/propostas/"+row.id}>Abrir proposta</Link>}
             {proposals && <small>Oportunidade OP-{row.opportunity_number}</small>}
             {proposals && row.order_id && <span className="crm-kanban-secondary-link"><OrderDetailLink id={String(row.order_id)} company={row.order_company_id}>OS-{row.order_id}</OrderDetailLink></span>}
           </article>)}
@@ -881,6 +885,7 @@ export function OpportunityDialog({
       status: initial.status || "open",
       notes: initial.notes || "",
       commercial: {
+        equipmentId:"",equipmentName:"",
         stage: "prospecting",
         probability: 0,
         closeDate: "",
@@ -1042,7 +1047,7 @@ export function OpportunityDialog({
               </select>
               {(!!data.customer_locked || Number(data.order_count) > 0) && <small>A empresa não pode ser alterada após a geração ou durante o envio da OS.</small>}
             </label>
-            <div className="crm-account-kind"><span>Cadastro *</span><div className="crm-account-kind-switch" role="group" aria-label="Tipo de cadastro">{([['customer','Cliente'],['lead','Lead']] as const).map(([kind,label])=><button key={kind} type="button" aria-pressed={accountKind===kind} disabled={!!data.customer_locked || won} onClick={()=>{if(accountKind===kind)return;setAccountKind(kind);setForm(f=>({...f,customerId:'',customerName:'',leadId:''}));}}>{label}</button>)}</div></div>
+            <div className="crm-account-kind"><span>Cadastro *</span><div className="crm-account-kind-switch" role="group" aria-label="Tipo de cadastro">{([['customer','Cliente'],['lead','Lead']] as const).map(([kind,label])=><button key={kind} type="button" aria-pressed={accountKind===kind} disabled={!!data.customer_locked || won} onClick={()=>{if(accountKind===kind)return;setAccountKind(kind);setForm(f=>({...f,customerId:'',customerName:'',leadId:'',commercial:{...f.commercial,equipmentId:'',equipmentName:''}}));}}>{label}</button>)}</div></div>
             <label className="crm-wide">
               {accountKind==='lead' ? 'Lead *' : 'Cliente *'}
               <div style={{display:'flex',gap:8,alignItems:'center'}}><div style={{flex:1,minWidth:0}}>
@@ -1061,11 +1066,13 @@ export function OpportunityDialog({
                     customerId: accountKind==='lead'?'':row.id,
                     leadId: accountKind==='lead'?row.id:'',
                     customerName: row.name,
+                    commercial:{...f.commercial,equipmentId:"",equipmentName:""},
                   }))
                 }
               />
               </div>{accountKind==='lead'&&<button type="button" className="button" aria-label="Adicionar Lead" title="Adicionar Lead" disabled={busy||!!data.customer_locked||won} onClick={()=>setCreatingLead(true)}><Plus size={20}/></button>}</div>
             </label>
+            <div className="crm-wide"><label>Equipamento</label><OrderSearchSelect label="Equipamento da oportunidade" editEquipment value={form.commercial.equipmentId} selectedLabel={form.commercial.equipmentName} disabled={won||(!form.customerId&&!form.leadId)} endpoint={"/api/crm?"+new URLSearchParams({opportunityEquipment:'1',customer:form.customerId,lead:form.leadId})} onChange={row=>setForm(f=>({...f,commercial:{...f.commercial,equipmentId:row.id,equipmentName:row.name}}))}/>{form.commercial.equipmentId&&!won&&<button type="button" onClick={()=>setForm(f=>({...f,commercial:{...f.commercial,equipmentId:'',equipmentName:''}}))}>Remover equipamento</button>}</div>
             <label>
               Origem da oportunidade
               <select value={form.commercial.origin} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,origin:e.target.value}}))}>

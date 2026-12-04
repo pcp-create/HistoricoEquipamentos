@@ -5,7 +5,7 @@ import {proposalDraft,emptyDraft,requireServiceCosts} from '../lib/crm/model';
 import {parseOrder} from '../lib/service-orders/model';
 const item:any={kind:'material',code:'1',name:'Filtro',quantity:'2',price:'12.00',unitCost:'5.00'};
 test('CRM margins use sale as denominator, preserve missing costs and accept explicit zero costs',()=>{
- assert.deepEqual(itemFinancials(item),{sale:2400,cost:1000,profit:1400,margin:1400/2400*100});
+ assert.deepEqual(itemFinancials(item),{sale:2400,cost:1000,profit:1400,markup:2.4,margin:1400/2400*100});
  assert.equal(itemFinancials({...item,unitCost:''}).profit,null);
  assert.equal(itemFinancials({...item,unitCost:'0'}).profit,2400);
  assert.equal(itemFinancials({...item,price:'0'}).margin,null);
@@ -41,3 +41,5 @@ test('service costs are required while material costs remain automatic',()=>{
  }
  assert.doesNotThrow(()=>requireServiceCosts({...emptyDraft(),items:[{...item,unitCost:''}]}));
 });
+
+test('decimal markup uses discounted sale and does not divide by zero or missing cost',()=>{assert.equal(itemFinancials({...item,discountPercent:'10'}).markup,2.16);assert.equal(itemFinancials({...item,unitCost:'0'}).markup,null);assert.equal(itemFinancials({...item,unitCost:''}).markup,null);assert.equal(proposalFinancials([item]).markup,2.4);});

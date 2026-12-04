@@ -12,6 +12,7 @@ import {
 import type { OrderDraft } from "@/lib/service-orders/model";
 import { crmMoney } from "./crm-api";
 const cash = (v: number | null) => (v === null ? "Não informado" : crmMoney(v));
+const markup = (v:number|null)=>v===null?"—":v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const percent = (v: number | null) =>
   v === null
     ? "—"
@@ -40,6 +41,7 @@ export default function CrmProposalSummary({
           ["Total da proposta", cash(totals.sale)],
           ["Custo total", cash(totals.cost)],
           ["Lucro bruto estimado", cash(totals.profit)],
+          ["Markup", markup(totals.markup)],
           ["Margem bruta", percent(totals.margin)],
         ].map(([label, value]) => (
           <article key={label}>
@@ -57,7 +59,7 @@ export default function CrmProposalSummary({
         </p>
       )}
       <p className="data-note">
-        Lucro bruto estimado = venda − custo dos itens. Margem = lucro ÷ venda ×
+        Markup = venda ÷ custo. Lucro bruto estimado = venda − custo dos itens. Margem = lucro ÷ venda ×
         100. Os valores de venda já consideram os descontos. Impostos e despesas
         adicionais não estão incluídos neste cálculo.
       </p>
@@ -85,7 +87,7 @@ export default function CrmProposalSummary({
                   </th>
                   <th>Custo total</th>
                   <th>Lucro bruto</th>
-                  <th>Margem</th>
+                  <th>Markup</th><th>Margem</th>
                   <th>Ações</th>
                 </tr>
               </thead>
@@ -207,7 +209,7 @@ export default function CrmProposalSummary({
                         >
                           {cash(f.profit)}
                         </td>
-                        <td>{percent(f.margin)}</td>
+                        <td>{markup(f.markup)}</td><td>{percent(f.margin)}</td>
                         <td>
                           <button type="button" className="crm-summary-remove" disabled={disabled}
                             aria-label={`Remover item: ${item.name}`} title="Remover da proposta"
@@ -228,7 +230,7 @@ export default function CrmProposalSummary({
                           <td colSpan={3}><small>Incluso no produto principal</small></td>
                           <td>{cash(Number.isFinite(cost) && cost > 0 ? Math.round(cost * 100) : null)}</td>
                           <td>{cash(hasCost ? Math.round(quantity * cost * 100) : null)}</td>
-                          <td colSpan={3}>—</td>
+                          <td colSpan={4}>—</td>
                         </tr>;
                       })}
                       </Fragment>

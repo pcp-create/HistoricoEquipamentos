@@ -354,6 +354,7 @@ export function TaskDrawer({
             Recarregar tarefa
           </button></>} onClose={()=>setError('')}>{error}</ActionNotice>
       )}
+      {t?.task_type === "approval" && crmReviewProposalPath(t.source_key) && <a href={crmReviewProposalPath(t.source_key)!}>Abrir proposta vinculada</a>}
       {t?.task_type === "approval" && <TaskApproval data={data} onChanged={()=>{void reload();onChanged?.()}}/>}
       {t && t.task_type !== "approval" && (
         <div className="task-blocks">
@@ -364,6 +365,7 @@ export function TaskDrawer({
                 <dt>Origem</dt>
                 <dd>{t.origin}</dd>
                 {crmOpportunityPath(t.source_key)&&<><dt>Oportunidade vinculada</dt><dd><a href={crmOpportunityPath(t.source_key)!}>Abrir oportunidade</a></dd></>}
+                {t.linked_proposals?.map((p:any)=><div key={p.id}><dt>Proposta vinculada</dt><dd><a href={"/crm/propostas/"+p.id}>{p.title || "Abrir proposta"}</a></dd></div>)}
                 {crmReviewProposalPath(t.source_key)&&<><dt>Proposta vinculada</dt><dd><a href={crmReviewProposalPath(t.source_key)!}>Abrir proposta</a></dd></>}
                 {t.source_key?.startsWith("inspection:")&&<><dt>Plano de inspeção</dt><dd><a href={"/equipamentos/inspecoes?plan="+t.plan_id}>Abrir plano do cliente</a></dd></>}
                 {t.order_id && (
@@ -1693,6 +1695,8 @@ export default function TasksDashboard() {
                               <p>{t.equipment_name}</p>
                               <small>{t.customer || "Não informado"}</small>
                               <small>{t.origin}</small>
+                              {!t.redacted&&t.linked_proposals?.map((p:any)=><a key={p.id} href={"/crm/propostas/"+p.id} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>Abrir proposta · {p.title}</a>)}
+                              {!t.redacted && crmReviewProposalPath(t.source_key) && <a href={crmReviewProposalPath(t.source_key)!} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>Abrir proposta</a>}
                               <small>
                                 {t.assignee_name ||
                                   (t.assigned_to

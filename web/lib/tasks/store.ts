@@ -1,3 +1,4 @@
+import {taskProposalLinks} from './proposal-links';
 import {priceManager} from '../crm/price-manager';
 import {operationTask,proposalReviewTask} from './completion-policy';
 import {releaseSchedule} from '../service-scheduling/release';
@@ -255,8 +256,10 @@ export async function listTasks(p: URLSearchParams, user: AuthUser) {
     taskAdministrator(user.email),
   ]);
   const rows = taskResult.rows, users = userResult.rows, sync = syncResult.rows[0];
+  const visibleRows=administrator ? rows : rows.map(t => !canViewTask(t,user.email) ? restrictedTaskSummary(t) : t);
+  await taskProposalLinks(db,visibleRows,user.email);
   return {
-    tasks: administrator ? rows : rows.map(t => !canViewTask(t,user.email) ? restrictedTaskSummary(t) : t),
+    tasks: visibleRows,
     users,
     email: user.email,
     syncedAt: sync?.synced_at || null,
@@ -273,6 +276,7 @@ export async function taskDetail(id: string, user?: AuthUser) {
     )
   ).rows[0];
   if (!task) throw new TaskInputError("Tarefa não encontrada.");
+  if(user)await taskProposalLinks(db,[task],user.email);
   const notes = (
     await db.query(
       "SELECT * FROM web_task_notes WHERE task_id=$1 ORDER BY created_at DESC,id DESC",

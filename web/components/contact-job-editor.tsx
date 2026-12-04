@@ -1,4 +1,5 @@
 "use client";
+import OrderSearchSelect from "./order-search-select";
 import ActionNotice from "./action-notice";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -20,6 +21,8 @@ export default function ContactJobEditor({
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     sending = useRef(false);
+  const [customerKey,setCustomerKey]=useState(customer || ""),[customerName,setCustomerName]=useState(""),[accountKind,setAccountKind]=useState("customers");
+  const creating=!contact.id;
   const [draft, setDraft] = useState({
     name: contact.name || "",
     phone: contact.phone || "",
@@ -67,16 +70,17 @@ export default function ContactJobEditor({
   async function save(e: React.FormEvent) {
     e.preventDefault();
     e.stopPropagation();
-    if (sending.current || !draft.name.trim()) return;
+    if (sending.current || !draft.name.trim() || !customerKey) return;
     sending.current = true;
     setBusy(true);
     setError("");
     try {
       const r = await fetch("/api/customer-contacts", {
-        method: "PATCH",
+        method: creating ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          customer,
+          customer:customerKey,
+          job_type_id:selected,
           ...draft,
           contactId: contact.id,
           jobTypeId: selected,
@@ -97,14 +101,14 @@ export default function ContactJobEditor({
     <dialog
       ref={dialog}
       className="linked-task-dialog customer-contact-dialog"
-      aria-label="Editar contato"
+      aria-label={creating?"Adicionar contato":"Editar contato"}
       onCancel={(e) => {
         if (busy) e.preventDefault();
         else onClose();
       }}
     >
       <header>
-        <h2>Editar contato</h2>
+        <h2>{creating?"Adicionar contato":"Editar contato"}</h2>
         <button
           type="button"
           aria-label="Fechar edição do contato"
@@ -119,6 +123,8 @@ export default function ContactJobEditor({
         As alterações ficam disponíveis imediatamente no sistema. A sincronização com o M8 será conferida em segundo plano; pendências podem ser corrigidas na lista de sincronismos.
       </p>
       <form onSubmit={save}>
+        {creating && <><label>Cadastro<select value={accountKind} disabled={busy} onChange={e=>{setAccountKind(e.target.value);setCustomerKey('');setCustomerName('')}}><option value="customers">Cliente</option><option value="leads">Lead</option></select></label><OrderSearchSelect label="Cliente / Lead" endpoint={"/api/crm?kind="+accountKind} customerIdentity={accountKind==='customers'} value={customerKey.replace(/^(m8|lead):/,'')} selectedLabel={customerName} disabled={busy} onChange={row=>{setCustomerKey((accountKind==='customers'?'m8:':'lead:')+row.id);setCustomerName(row.name)}}/></>}
+
         <label>
           Nome do contato
           <input
@@ -222,7 +228,7 @@ export default function ContactJobEditor({
           </button>
           <button
             type="submit"
-            disabled={busy || loading || !draft.name.trim()}
+            disabled={busy || loading || !draft.name.trim() || !customerKey}
           >
             {busy ? "Salvando…" : "Salvar contato"}
           </button>

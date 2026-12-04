@@ -31,6 +31,7 @@ export function itemFinancials(item: OrderItem) {
     sale,
     cost,
     profit,
+    markup: cost === null || cost === 0 ? null : sale / cost,
     margin: profit === null || sale === 0 ? null : (profit / sale) * 100,
   };
 }
@@ -46,6 +47,7 @@ export function proposalFinancials(items: OrderItem[]) {
     cost,
     knownCost,
     profit,
+    markup: cost === null || cost === 0 ? null : sale / cost,
     margin: profit === null || sale === 0 ? null : (profit / sale) * 100,
     missing,
     materials: items

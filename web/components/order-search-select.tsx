@@ -245,7 +245,8 @@ export default function OrderSearchSelect({
                     <strong>{row.name.startsWith(`${row.id} · `) ? row.name.slice(row.id.length + 3) : row.name}</strong>
                   </span>
                   {row.tradeName && <small className="order-choice-trade-name">{customerIdentity ? 'Nome fantasia: ' : ''}{row.tradeName}</small>}
-                  {customerIdentity && row.document && <small>{row.document.replace(/\D/g,'').length === 14 ? 'CNPJ' : 'CPF / CNPJ'}: {row.document.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}</small>}
+                  {customerIdentity && [row.city,row.uf].filter(Boolean).length>0 && <small>{[row.city,row.uf].filter(Boolean).join(' / ')}</small>}
+                {customerIdentity && row.document && <small>{row.document.replace(/\D/g,'').length === 14 ? 'CNPJ' : 'CPF / CNPJ'}: {row.document.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}</small>}
                   {row.detail && row.detail !== row.id && row.detail !== `ID ${row.id}` && (
                     <small>{customerIdentity && row.document ? row.detail.split(" · ").filter(part=>part!==row.document).join(" · ") : row.detail.startsWith(`ID ${row.id} · `) ? row.detail.slice(`ID ${row.id} · `.length) : row.detail}</small>
                   )}

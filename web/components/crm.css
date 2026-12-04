@@ -1088,12 +1088,13 @@ body .crm-workspace nav.app-section-tabs {
 .crm-proposals-list tbody tr:has(.crm-stage-overdue) { background:#fff1f0; }
 .crm-proposals-list tbody tr:has(.crm-stage-overdue):hover { background:#ffe4e2; }
 
-.crm-customers-list table { table-layout:fixed; min-width:1050px; }
-.crm-customers-list th:first-child { width:35%; }
-.crm-customers-list th:nth-child(2) { width:14%; }
-.crm-customers-list th:nth-child(3) { width:13%; }
-.crm-customers-list th:nth-child(4) { width:13%; }
-.crm-customers-list th:nth-child(5) { width:25%; }
+.crm-customers-list table { table-layout:fixed; min-width:1200px; }
+.crm-customers-list th:first-child { width:28%; }
+.crm-customers-list th:nth-child(2) { width:12%; }
+.crm-customers-list th:nth-child(3) { width:11%; }
+.crm-customers-list th:nth-child(4) { width:20%; }
+.crm-customers-list th:nth-child(5) { width:11%; }
+.crm-customers-list th:nth-child(6) { width:18%; }
 .crm-customers-list td>strong { max-width:none; min-width:0; font-size:12px; }
 .crm-customers-list td { overflow-wrap:anywhere; font-size:12px; }
 .crm-customers-list td small { font-size:11px; }

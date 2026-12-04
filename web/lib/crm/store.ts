@@ -1,3 +1,4 @@
+import {selectedOpportunityEquipment} from './opportunity-equipment';
 import {scopedCrmDatabase} from './visibility';
 import {crmListSearchSql} from './list-search';
 import {personName} from '../person-name';
@@ -144,7 +145,8 @@ export async function saveOpportunity(raw:any,actor:string){
  if(alertDays!==null&&(!Number.isInteger(alertDays)||alertDays<0||alertDays>365))throw new CrmError('Dias de alerta: informe um número inteiro entre 0 e 365.');
  if(!(await c.query('SELECT 1 FROM web_user_access WHERE email=$1 AND enabled',[sellerEmail])).rows.length)throw new CrmError('Selecione um vendedor ativo.');
  const representation=representationDetails(details.representation??old?.commercial?.representation,t.code);
- const commercial={stage,probability,amount,closeDate,contact,origin,sellerEmail,alertDays,representation,customerProfile:profile,...(cancellationReason?{cancellationReason}:{}),...(loss?{loss:{...old?.commercial?.loss,...loss}}:{})};
+ const equipment=await selectedOpportunityEquipment(c,details.equipmentId??(accountChanged?'':old?.commercial?.equipmentId),customer,lead);
+ const commercial={...equipment,stage,probability,amount,closeDate,contact,origin,sellerEmail,alertDays,representation,customerProfile:profile,...(cancellationReason?{cancellationReason}:{}),...(loss?{loss:{...old?.commercial?.loss,...loss}}:{})};
  const originLead=lead || old?.lead_id || (accountChanged&&old?.customer_id?null:old?.origin_lead_id) || null;
  const args=[id,type,title,customer,client.name,company,raw.status??'open',text(raw.notes??'',10000,false,'Observações da oportunidade'),actor,JSON.stringify(commercial),lead,originLead];
  const row=(await c.query(old?`UPDATE crm_opportunities SET type_id=$2,title=$3,customer_id=$4,customer_name=$5,company_id=$6,status=$7,notes=$8,updated_by=$9,updated_at=now(),version=version+1,commercial=$10::jsonb,lead_id=$11,origin_lead_id=$12 WHERE id=$1 RETURNING *`:`INSERT INTO crm_opportunities(id,type_id,title,customer_id,customer_name,company_id,status,notes,created_by,updated_by,commercial,lead_id,origin_lead_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10::jsonb,$11,$12) RETURNING *`,args)).rows[0];

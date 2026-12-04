@@ -20,9 +20,9 @@ export default function VisitAdminActions({visit,customer,purposes,onSaved,allow
      setEditing(false);await onSaved(remove?'Visita excluída.':'Visita atualizada.');
    }catch(e){setError((e as Error).message)}finally{setBusy(false)}
  }
- if(visit.status==='completed')return null;
+
  return <>
- <div className={inline?"sales-visit-admin-inline":"sales-visit-actions"}><button disabled={busy} onClick={open}><Pencil size={16}/>Editar</button>{allowDelete&&<button disabled={busy} onClick={()=>void submit(true)}><Trash2 size={16}/>Excluir</button>}</div>
+ <div className={inline?"sales-visit-admin-inline":"sales-visit-actions"}><button disabled={busy} onClick={open}><Pencil size={16}/>Editar</button>{allowDelete&&visit.status!=='completed'&&<button disabled={busy} onClick={()=>void submit(true)}><Trash2 size={16}/>Excluir</button>}</div>
  {error&&!editing&&<ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>}
  {editing&&<div className="sales-overlay"><form className="sales-dialog" role="dialog" aria-modal="true" aria-label="Editar visita" onSubmit={e=>{e.preventDefault();void submit()}}>
  <div className="sales-between"><h2>Editar visita</h2><button type="button" disabled={busy} aria-label="Fechar edição" onClick={()=>setEditing(false)}><X/></button></div><p>{customer}</p>
@@ -34,7 +34,8 @@ export default function VisitAdminActions({visit,customer,purposes,onSaved,allow
  <label>Telefone de contato<input required maxLength={40} value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label>
  </div>
  <label>Descrição / objetivo da visita<textarea rows={4} maxLength={10000} value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label>
- <VisitCustomerReminder value={form.customerReminder} phone={form.phone} onChange={customerReminder=>setForm({...form,customerReminder})}/>
+ {visit.status==='completed' && <><label>Data e hora da realização<DateTimePicker label="Data e hora da realização" required value={form.completed_at} onChange={value=>setForm({...form,completed_at:value})}/></label><label>Resultado da visita<textarea required rows={4} maxLength={10000} value={form.outcome} onChange={e=>setForm({...form,outcome:e.target.value})}/></label></>}
+ {visit.status!=='completed' && <VisitCustomerReminder value={form.customerReminder} phone={form.phone} onChange={customerReminder=>setForm({...form,customerReminder})}/>}
  <div className="sales-actions"><button type="button" disabled={busy} onClick={()=>setEditing(false)}>Cancelar</button><button className="sales-primary" disabled={busy}><Save size={16}/>{busy?'Salvando…':'Salvar alterações'}</button></div>
  </form></div>}
  </>;

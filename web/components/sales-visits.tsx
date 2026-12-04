@@ -478,7 +478,7 @@ export default function SalesVisits({scheduleOnly=false,onClose,onScheduled,init
         </p>
       )}
       {v.status==='completed'&&<VisitTaskButton visit={v} customer={customerMap.get(v.customer_key)?.name||v.customer_key}/> }
-      {v.status==="cancelled" && data?.canEditVisits && online && <VisitAdminActions visit={v} customer={customerMap.get(v.customer_key)?.name || v.customer_key} purposes={data.purposes || []} allowDelete={false} onSaved={async message=>{setMessage(message);await reload();}}/>}
+      {v.status!=="scheduled" && data?.canEditVisits && online && <VisitAdminActions visit={v} customer={customerMap.get(v.customer_key)?.name || v.customer_key} purposes={data.purposes || []} allowDelete={false} onSaved={async message=>{setMessage(message);await reload();}}/>}
       {v.status === "scheduled" && (
         <div className="sales-visit-actions sales-scheduled-actions">
           <button
