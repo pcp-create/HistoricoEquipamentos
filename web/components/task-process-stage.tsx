@@ -21,7 +21,7 @@ export default function TaskProcessStage({task,disabled}:{task:any;disabled:bool
 }
 export function TaskStartProposal({task,disabled}:{task:any;disabled:boolean}){
  if(task.task_type==='approval')return null;
- return <button type="button" className="button" disabled={disabled} onClick={()=>{
+ return <div className="task-proposal-action"><button type="button" className="button task-proposal-action-button" disabled={disabled} onClick={()=>{
   if(window.confirm('Para geração da proposta é necessário uma oportunidade. Você deseja criar a oportunidade?'))window.location.assign(`/crm?tab=opportunities&taskOpportunity=${task.id}`);
- }}>Proposta · continuar no CRM <ArrowUpRight size={14}/></button>;
+ }}>Proposta · continuar no CRM <ArrowUpRight size={16} aria-hidden="true"/></button></div>;
 }

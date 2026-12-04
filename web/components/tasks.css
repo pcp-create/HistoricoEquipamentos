@@ -1024,3 +1024,14 @@
 .task-kanban-card .task-proposal-link:hover { background: #deecfc; border-color: #6f9fcd; }
 .task-proposal-link:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .task-proposal-link:focus-visible { outline: 3px solid #2878bd; outline-offset: 2px; }
+
+.task-proposal-action { display: flex; justify-content: flex-end; margin: 14px 0 22px; }
+.task-proposal-action .task-proposal-action-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 10px 14px; border: 1px solid #bed4eb;
+  border-radius: 8px; background: #edf5ff; color: #205d99; font-size: 13px; font-weight: 600;
+}
+.task-proposal-action-button svg { flex-shrink: 0; }
+.task-proposal-action .task-proposal-action-button:hover:not(:disabled) { background: #deecfc; border-color: #6f9fcd; }
+.task-proposal-action-button:focus-visible { outline: 3px solid #2878bd; outline-offset: 2px; }
+@media (max-width: 480px) { .task-proposal-action .task-proposal-action-button { width: 100%; } }
