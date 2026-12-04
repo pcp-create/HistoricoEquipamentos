@@ -346,6 +346,17 @@ export default function CrmProposalItems({
                           ) + "%"}
                     </strong>
                   </div>
+                  <div title="Valor de venda líquido ÷ custo total">
+                    <span>Markup</span>
+                    <strong>
+                      {itemFinancials(saved).markup === null
+                        ? "—"
+                        : itemFinancials(saved).markup!.toLocaleString("pt-BR", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                    </strong>
+                  </div>
                 </div>
                 </details>
               )}
