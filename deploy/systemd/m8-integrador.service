@@ -9,8 +9,10 @@ User=m8-integrador
 Group=m8-integrador
 WorkingDirectory=/opt/m8-integrador
 ExecStart=/usr/bin/node /opt/m8-integrador/dist/scripts/syncCycle.js --resume --max-orders=100
-TimeoutStartSec=infinity
-TimeoutStopSec=300
+TimeoutStartSec=30min
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=30
 KillSignal=SIGTERM
 UMask=0077
 NoNewPrivileges=true

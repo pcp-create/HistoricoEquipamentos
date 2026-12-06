@@ -18,6 +18,8 @@ export async function connectDatabase(env: Env = process.env): Promise<pg.Client
   if (env.DATABASE_SSL_DISABLED === 'true' && !local) throw new SafeError('TLS só pode ser desabilitado em PostgreSQL local');
   const client = new pg.Client({
     connectionString, connectionTimeoutMillis: 15000, statement_timeout: 120000,
+    // Bound client-side waits too: server timeouts cannot detect a lost response.
+    query_timeout: 150000, keepAlive: true, keepAliveInitialDelayMillis: 10000,
     ssl: env.DATABASE_SSL_DISABLED === 'true' ? false : {
       rejectUnauthorized: true,
       ...(env.DATABASE_SSL_CA_FILE ? { ca: readFileSync(env.DATABASE_SSL_CA_FILE, 'utf8') } : {}),
