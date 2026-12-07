@@ -101,7 +101,14 @@ export async function beginConversion(raw:any,actor:string,deps:ConversionDeps=d
 }
 export async function continueConversion(raw:any,actor:string,deps:ConversionDeps=defaults){
  const id=uuid(raw.id),link=(await database().query('SELECT l.*,t.equipment_required FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id JOIN crm_proposal_types t ON t.id=p.type_id WHERE l.id=$1',[id])).rows[0];
- if(!link||link.actor!==actor)throw new CrmError('Somente o usuário que iniciou o envio pode continuar esta integração.');
+ if(!link)throw new CrmError('Envio não encontrado.');
+ if(link.actor!==actor){
+  const user=(await database().query('SELECT role FROM web_user_access WHERE lower(email)=lower($1) AND enabled=true',[actor])).rows[0];
+  if(user?.role!=='admin')throw new CrmError('Somente o usuário que iniciou o envio ou um administrador pode continuar esta integração.');
+  await transaction(async c=>{await c.query(`INSERT INTO crm_events(opportunity_id,proposal_id,actor,action,details) SELECT opportunity_id,id,$2,'conversion_admin_continued',$3::jsonb FROM crm_proposals WHERE id=$1`,[link.proposal_id,actor,JSON.stringify({link:link.id,submission:link.submission_id,initiatedBy:link.actor,action:raw.action})]);});
+ }
+ // Keep the original submission identity: its owner and idempotency key must not change.
+ const submissionActor=link.actor;
  if(link.state==='complete'&&link.order_id)return {state:'complete',m8Id:link.order_id,linkId:link.id,...await (deps.syncFiles||syncOrderFiles)(link,String(link.order_id))};
  if(link.state==='validation_failed')throw new CrmError('Corrija e salve a proposta antes de iniciar novamente.');
  const workflow=(await database().query('SELECT state FROM crm_proposal_workflows WHERE proposal_id=$1',[link.proposal_id])).rows[0];
@@ -111,8 +118,8 @@ export async function continueConversion(raw:any,actor:string,deps:ConversionDep
  await warehouseResponsible(database());
  if(raw.action==='retry'){
  if(raw.confirmed!==true)throw new CrmError('Confira o resultado no M8 antes de reenviar.');
- return recordResult(link,await deps.retry(actor,link.submission_id,raw.updatedAt,true),deps.syncFiles);
+ return recordResult(link,await deps.retry(submissionActor,link.submission_id,raw.updatedAt,true),deps.syncFiles);
  }
- if(link.state==='preparing')return recordResult(link,await deps.prepare(actor,link.submission_id,proposalOrderDraft(link.document),undefined,{proposalEquipmentOptional:link.equipment_required === false}),deps.syncFiles);
- return recordResult(link,await deps.advance(actor,link.submission_id),deps.syncFiles);
+ if(link.state==='preparing')return recordResult(link,await deps.prepare(submissionActor,link.submission_id,proposalOrderDraft(link.document),undefined,{proposalEquipmentOptional:link.equipment_required === false}),deps.syncFiles);
+ return recordResult(link,await deps.advance(submissionActor,link.submission_id),deps.syncFiles);
 }
