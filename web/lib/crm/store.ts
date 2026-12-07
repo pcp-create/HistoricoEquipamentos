@@ -1,3 +1,4 @@
+import {loseOpportunityProposals} from './opportunity-proposals';
 import {canViewTask,taskAdministrator} from '../tasks/privacy';
 import {taskOpportunityContext,linkTaskOpportunity} from './task-opportunity';
 import {selectedOpportunityEquipment} from './opportunity-equipment';
@@ -131,6 +132,9 @@ export async function saveOpportunity(raw:any,actor:string){
  if(old&&old.version!==version(raw.version))throw new CrmError('A oportunidade foi alterada. Reabra antes de salvar.');
  const accountChanged=!!old&&(String(old.customer_id??'')!==String(customer??'')||String(old.lead_id??'')!==String(lead??''));
  const proposals=old?(await c.query('SELECT id FROM crm_proposals WHERE opportunity_id=$1 FOR UPDATE',[id])).rows:[];
+ const losing=!!old&&raw.status==='lost'&&old.status!=='lost';
+ if(losing&&(await c.query("SELECT 1 FROM crm_proposals WHERE opportunity_id=$1 AND status IN ('won','converting') LIMIT 1",[id])).rows.length)throw new CrmError('Há uma proposta ganha ou em integração. Confira o pedido antes de marcar a oportunidade como perdida.');
+ if(losing&&proposals.length&&raw.confirmLoseProposals!==true)throw new CrmError('Confirme que as propostas em aberto desta oportunidade também serão marcadas como perdidas.');
  const companyChanged=!!old&&Number(old.company_id)!==company;
  if(old&&proposals.length&&Number(old.type_id)!==type)throw new CrmError('Tipo não pode ser trocado após incluir propostas.');
  if(companyChanged&&(await c.query("SELECT 1 FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id WHERE p.opportunity_id=$1 AND (l.order_id IS NOT NULL OR l.state NOT IN ('complete','validation_failed')) LIMIT 1",[id])).rows.length)throw new CrmError('A empresa não pode ser alterada após a geração ou durante o envio da OS.');
@@ -164,6 +168,7 @@ export async function saveOpportunity(raw:any,actor:string){
  const originLead=lead || old?.lead_id || (accountChanged&&old?.customer_id?null:old?.origin_lead_id) || null;
  const args=[id,type,title,customer,client.name,company,raw.status??'open',text(raw.notes??'',10000,false,'Observações da oportunidade'),actor,JSON.stringify(commercial),lead,originLead];
  const row=(await c.query(old?`UPDATE crm_opportunities SET type_id=$2,title=$3,customer_id=$4,customer_name=$5,company_id=$6,status=$7,notes=$8,updated_by=$9,updated_at=now(),version=version+1,commercial=$10::jsonb,lead_id=$11,origin_lead_id=$12 WHERE id=$1 RETURNING *`:`INSERT INTO crm_opportunities(id,type_id,title,customer_id,customer_name,company_id,status,notes,created_by,updated_by,commercial,lead_id,origin_lead_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10::jsonb,$11,$12) RETURNING *`,args)).rows[0];
+ if(losing)await loseOpportunityProposals(c,id,actor,loss?.reason);
  if(raw.sourceTaskId)await linkTaskOpportunity(c,raw.sourceTaskId,row.id,actor);
  if(sourceVisit)await transferVisitOpportunity(c,sourceVisit.visit,row,actor,sourceVisit.customer);
  else if(!old&&row.status==='open')await createOpportunityTask(c,row,actor);

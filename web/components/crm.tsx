@@ -940,8 +940,11 @@ export function OpportunityDialog({
       if(!form.commercial.sellerEmail?.trim())throw Error('Selecione o vendedor responsável.');
       if(accountKind==='lead'&&!form.leadId)throw Error('Selecione um lead cadastrado.');
       if(form.status==='cancelled'&&!form.commercial.cancellationReason.trim())throw Error('Informe a justificativa do cancelamento.');
+      const confirmLoseProposals=form.status==='lost'&&data.status!=='lost'&&!!data.proposals?.length;
+      if(confirmLoseProposals&&!window.confirm('Deseja realmente marcar esta oportunidade como perdida? Todas as propostas em aberto vinculadas também serão marcadas como perdidas e não poderão gerar pedidos de venda.'))return;
       const row = await crmApi("", {
         action: "save-opportunity",
+        confirmLoseProposals,
         sourceVisitId: data.id ? undefined : initial.sourceVisitId,
         sourceTaskId: data.id ? undefined : initial.sourceTaskId,
         ...form,
@@ -951,7 +954,7 @@ export function OpportunityDialog({
       });
       const updated = await crmApi("?opportunity=" + row.id);
       setData(updated);
-      setForm(f=>({...f,status:updated.status}));
+      setForm(f=>({...f,status:updated.status,commercial:{...f.commercial,stage:updated.commercial?.stage||f.commercial.stage}}));
       saved(updated);
       if (!data.id && updated.task_id) setSelectedTask(String(updated.task_id));
     } catch (e) {
@@ -1123,7 +1126,7 @@ export function OpportunityDialog({
               Fase
               <select
                 value={won ? "won" : form.commercial.stage}
-                disabled={won}
+                disabled={won || data.proposals?.some((p:any)=>!['lost','cancelled'].includes(p.status))}
                 onChange={(e) =>
                   setForm((f) => ({
                     ...f,
@@ -1138,6 +1141,7 @@ export function OpportunityDialog({
                   </option>
                 ))}
               </select>
+              {!!data.proposals?.length&&<small>A fase acompanha as propostas vinculadas. Continue o processo pela proposta.</small>}
             </label>
             <label>Vendedor responsável *<OrderSearchSelect label="Vendedor responsável" required hideId searchPlaceholder="Pesquisar pelo nome do vendedor" placeholder="Selecione o vendedor" value={form.commercial.sellerEmail} options={(catalog.users||[]).map((u:any)=>({id:u.email,name:u.display_name||u.email}))} onChange={u=>setForm(f=>({...f,commercial:{...f.commercial,sellerEmail:u.id}}))}/></label>
             <label>Dias de alerta antes do fechamento<input type="number" min="0" max="365" step="1" value={form.commercial.alertDays??''} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,alertDays:e.target.value}}))}/><small>Alerta ao vendedor às 9h de Brasília. Em branco: sem alerta antecipado.</small></label>
