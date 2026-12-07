@@ -230,13 +230,13 @@ test('CRM persists local opportunities and proposals and safely links conversion
 
  const earlyOp=await saveOpportunity({id:randomUUID(),typeId:man.id,customerId:10,company:1,title:'Pedido antecipado'},'planner');
  const earlyProposal=await createProposal({id:randomUUID(),opportunityId:earlyOp.id,typeId:mpa.id,title:'Proposta revisada'},'planner');
- assert.equal(earlyProposal.document.flowStatus,'1');
+ assert.equal(earlyProposal.document.flowStatus,'51');
  const earlySaved=await saveProposal({id:earlyProposal.id,version:earlyProposal.version,draft:{...emptyDraft(),company:'1',customer:'10',type:'4',origin:'1',seller:'21',serviceType:'1',payment:'1',expected:'2026-11-25',delivery:'2026-11-26',situation:'1',freight:'0',notes:'Dados revisados'}},'planner');
  await db.query("INSERT INTO crm_proposal_workflows(proposal_id,state,revision) VALUES($1,'creating',0)",[earlyProposal.id]);
  const earlyRequest=randomUUID();
- assert.equal(earlySaved.document.flowStatus,'1');
- await db.query("UPDATE crm_proposals SET document=jsonb_set(document,'{flowStatus}',to_jsonb('51'::text)) WHERE id=$1",[earlyProposal.id]);
- const early=await beginConversion({confirmation:{paymentConfirmed:true,payment:'1',approver:'Cliente',notes:'Entregar pela manhã'},id:earlyRequest,proposalId:earlyProposal.id,version:earlySaved.version},'planner',{...deps,prepare:async(_actor:string,_id:unknown,draft:any,_opened:unknown,options:any)=>{assert.equal(draft.notes,'Dados revisados');assert.equal(draft.flowStatus,'1');assert.equal(options.proposalEquipmentOptional,true);return {state:'ready',company:1};}} as any);
+ assert.equal(earlySaved.document.flowStatus,'51');
+ await db.query("UPDATE crm_proposals SET document=jsonb_set(document,'{flowStatus}',to_jsonb('1'::text)) WHERE id=$1",[earlyProposal.id]);
+ const early=await beginConversion({confirmation:{paymentConfirmed:true,payment:'1',approver:'Cliente',notes:'Entregar pela manhã'},id:earlyRequest,proposalId:earlyProposal.id,version:earlySaved.version},'planner',{...deps,prepare:async(_actor:string,_id:unknown,draft:any,_opened:unknown,options:any)=>{assert.equal(draft.notes,'Dados revisados');assert.equal(draft.flowStatus,'51');assert.equal(options.proposalEquipmentOptional,true);return {state:'ready',company:1};}} as any);
  assert.equal(early.state,'ready');assert.equal((await db.query<any>('SELECT document FROM crm_order_links WHERE id=$1',[earlyRequest])).rows[0].document.notes,'Dados revisados');
 
  const accessOp=await saveOpportunity({id:randomUUID(),typeId:man.id,customerId:10,company:1,title:'Acesso à revisão'},'planner');
