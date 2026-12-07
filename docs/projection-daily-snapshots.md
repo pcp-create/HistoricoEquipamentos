@@ -2,7 +2,7 @@
 
 ## Regra
 
-Todos os dias, inclusive fins de semana, a automação registra uma fotografia às **23h30 de Brasília**, das três empresas e da competência do **próprio dia**. Exemplo: 31/10 às 23h30 registra outubro. O nome da parcial é **Diário · DD/MM/AAAA**, com autor **Automação diária**.
+Todos os dias, inclusive fins de semana, a automação registra uma fotografia às **23h30 de Brasília**, das empresas do grupo e da competência do **próprio dia**. Exemplo: 31/10 às 23h30 registra outubro. O nome da parcial é **Diário · DD/MM/AAAA**, com autor **Automação diária**.
 
 São feitas novas tentativas às 23h40 e 23h50. A janela aceita pelo endpoint é 23h30–23h59. Fora dela, retorna `state: waiting`, sem gravar. Repetições e chamadas simultâneas não duplicam nem substituem a fotografia do dia. A integração precisa estar completa e OSs/dados comerciais atualizados nas últimas duas horas. Falha retorna 503, sem consumir o dia. Não são inventadas capturas retroativas.
 
@@ -76,3 +76,7 @@ node --env-file=.env.local --conditions=react-server --import tsx scripts/setup-
 A ferramenta administrativa `scripts/correct-projection-closure.mts` exige competência, total autorizado com ponto decimal, autor e justificativa. Confere se o recálculo por empresa coincide exatamente com o total e aborta sem gravar se houver divergência. Não é acionada pela automação diária. Para o fechamento corrigido, a tela passa a identificar a correção e sua data, sem atribuí-la à captura de 31/10.
 
 Com o fechamento corrigido de outubro em R$ 1.496.422,68 e faturamento líquido em R$ 1.488.525,86, o saldo exibido em A faturar é R$ 7.896,82: RJ Indústria R$ 4.852,26; RJ Serrana R$ 0,00; Criciúma Compressores R$ 3.044,56. Meses abertos mantêm a regra de contratos e vendas pendentes.
+
+## Correção em 07/12/2026
+
+A entrada dos estabelecimentos 29164 e 29165 aumentou de 12 para 20 os controles de integração comercial. A comparação fixa com 12 marcava a base completa como incompleta e bloqueou as parciais após 02/12. A validação agora verifica cada combinação dos cinco estabelecimentos (incluindo a antiga Criciúma 27404) e das quatro coleções comerciais. Registros adicionais não bloqueiam a captura e uma coleção ausente continua bloqueando. As datas sem captura não são reconstruídas com dados atuais.

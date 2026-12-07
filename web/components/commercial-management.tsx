@@ -381,7 +381,7 @@ export default function CommercialManagement({
           </section>
           <p className="sp-footnote">
             O registro congela as empresas do grupo e a meta desta competência com
-            os dados integrados no momento. A automação diária registra o fechamento do dia anterior às 00h (Brasília). Você também pode usar “Registrar parcial agora” para capturas adicionais.
+            os dados integrados no momento. A automação diária registra a parcial do próprio dia às 23h30 (Brasília). Você também pode usar “Registrar parcial agora” para capturas adicionais.
           </p>
         </div>
         {settings && canManage && (

@@ -1,3 +1,4 @@
+import {projectionIntegrationComplete} from './integration-completeness';
 import {attachOrderCommentCounts} from "../service-orders/comments";
 import {flowOwnerRows} from "../service-scheduling/flow-responsibility";
 import {flowAreaFromRows} from "../service-scheduling/flow-responsibility-model";
@@ -75,7 +76,7 @@ export async function salesProjection(period: string, closingDay?: string) {
     target: (targets as Record<string, number>)[period] ?? null,
     ordersUpdatedAt: headers.rows.length === 5 ? new Date(Math.min(...headers.rows.map((r:any) => new Date(r.collected_at).getTime()))).toISOString() : null,
     updatedAt: dates.length ? new Date(Math.min(...dates)).toISOString() : null,
-    complete: sync.rows.length === 12 && result.contractsWithoutSchedule === 0,
+    complete: projectionIntegrationComplete(sync.rows) && result.contractsWithoutSchedule === 0,
     targetSource: "Metas do PBIX",
     today,
   };
