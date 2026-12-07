@@ -161,7 +161,7 @@ export default function OrderSearchSelect({
         }
       }}
     >
-      <div style={editEquipment?{display:"flex",alignItems:"center",gap:8}:undefined}><input
+      <div className={editEquipment ? "order-search-equipment-field" : undefined}><input
         ref={trigger}
         type="text"
         required={required}

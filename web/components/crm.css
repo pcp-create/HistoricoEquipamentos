@@ -1118,3 +1118,7 @@ body .crm-workspace nav.app-section-tabs {
 .crm-email-settings-actions > button:disabled { opacity:.6; cursor:not-allowed; }
 
 .crm-integration-message{margin:12px 0;padding:12px 14px;border:1px solid #f0c9a5;border-left:3px solid #b96b15;border-radius:8px;background:#fff8ef;color:#71430f;overflow-wrap:anywhere}.crm-integration-message strong{display:block;font-size:13px}.crm-integration-message p{margin:5px 0 0;white-space:pre-wrap}
+
+.crm-dialog .crm-remove-equipment { display:inline-block; width:auto; min-height:0; margin:6px 0 0; padding:2px 0; border:0; border-radius:0; background:transparent; box-shadow:none; color:#245f96; font:inherit; font-size:12px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.crm-dialog .crm-remove-equipment:hover { color:#173e60; }
+.crm-dialog .crm-remove-equipment:focus-visible { outline:2px solid #246397; outline-offset:3px; }
