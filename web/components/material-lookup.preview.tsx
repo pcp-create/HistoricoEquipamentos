@@ -156,7 +156,7 @@ export default function MaterialLookup() {
                 {rows.map((row) => (
                   <tr key={row.company_id}>
                     <td>
-                      {companyName(row.company_id)}
+                      {companyName(row.company_id)} · Est. {row.company_id}
                       <small>
                         Ref. fabricante: {row.reference || "Não informada"}
                       </small>

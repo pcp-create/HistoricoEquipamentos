@@ -16,7 +16,7 @@ export async function productLookup(code: string) {
     LEFT JOIN LATERAL (
       SELECT s.payload->>'valorCustoUltimaCompra' AS last_purchase_cost,
         s.payload->>'ultimaCompra' AS last_purchase_at,s.establishment_name
-      FROM m8_product_stock s WHERE s.company_id=c.company_id AND s.product_id=c.product_id
+      FROM m8_product_stock s WHERE s.company_id=c.company_id AND s.product_id=c.product_id AND s.establishment_id=c.company_id
         AND NULLIF(s.payload->>'ultimaCompra','') IS NOT NULL
       ORDER BY s.payload->>'ultimaCompra' DESC,s.establishment_id LIMIT 1
     ) purchase ON true
@@ -25,7 +25,7 @@ export async function productLookup(code: string) {
         CASE WHEN min(average_cost)=max(average_cost) THEN min(average_cost)
         WHEN count(stock)=count(*) AND min(stock)>=0 AND sum(stock)>0 THEN sum(average_cost*stock)/sum(stock) END END AS average_cost,
         min(collected_at) AS cost_at
-      FROM m8_product_stock s WHERE s.company_id=c.company_id AND s.product_id=c.product_id
+      FROM m8_product_stock s WHERE s.company_id=c.company_id AND s.product_id=c.product_id AND s.establishment_id=c.company_id
     ) cost ON true
     LEFT JOIN LATERAL (
       SELECT COALESCE(o.emissao,o.data_abertura) AS last_sale_at,

@@ -103,7 +103,7 @@ export async function rentalStatuses(ids: string[]) {
     await database().query(
       `SELECT product_id::text AS id,
       CASE WHEN count(*)=count(stock) THEN sum(stock)::text END AS total
-     FROM m8_product_stock WHERE product_id=ANY($1::bigint[])
+     FROM m8_product_current WHERE product_id=ANY($1::bigint[])
      AND company_id IN(1,2,27404,29164,29165) GROUP BY product_id`,
       [ids],
     )
