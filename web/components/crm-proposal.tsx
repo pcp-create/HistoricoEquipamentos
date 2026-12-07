@@ -21,6 +21,7 @@ export default function CrmProposal({ id }: { id: string }) {
   const [data, setData] = useState<any>(null),
     [catalog, setCatalog] = useState<any>(null),
     [error, setError] = useState(""),
+    [integrationErrors,setIntegrationErrors] = useState<Record<string,string>>({}),
     [busy, setBusy] = useState(false),
     [dirty, setDirty] = useState(false),
     [title, setTitle] = useState(""),
@@ -88,6 +89,8 @@ export default function CrmProposal({ id }: { id: string }) {
     sending.current = true;
     setBusy(true);
     setError("");
+    let activeLinkId=link?.id;
+    if(activeLinkId)setIntegrationErrors(previous=>({...previous,[activeLinkId]:''}));
     try {
       if(!link){
         const review=await crmApi('',{action:'price-review',id,orderType:selectedType});
@@ -112,6 +115,7 @@ export default function CrmProposal({ id }: { id: string }) {
               confirmation:orderConfirmation,
             },
       );
+      activeLinkId=result.linkId||activeLinkId;
       // Only explicit ready states advance. An uncertain result always needs human ERP verification.
       while (result.state === "ready")
         result = await crmApi("", { action: "advance", id: result.linkId });
@@ -122,6 +126,7 @@ export default function CrmProposal({ id }: { id: string }) {
         );
     } catch (e) {
       setError((e as Error).message);
+      if(activeLinkId)setIntegrationErrors(previous=>({...previous,[activeLinkId]:(e as Error).message}));
     } finally {
       try {
         await load();
@@ -237,10 +242,10 @@ export default function CrmProposal({ id }: { id: string }) {
   const revisionEntry=(r:any)=><article key={r.revision}><a className="crm-revision-pdf" href={`/api/crm/pdf?id=${encodeURIComponent(id)}&revision=${r.revision}`} target="_blank" rel="noreferrer"><span className="crm-revision-pdf-icon" aria-hidden="true"><FileText size={18}/><span>PDF</span></span>Rev.{r.revision} · Abrir PDF enviado</a><p>{crmDate(r.sent_at)} · {r.sent_by_name || r.sent_by} · {r.recipients}</p>{r.deliveries?.length>1&&<ul className="crm-revision-deliveries">{r.deliveries.map((d:any)=><li key={d.id}>{crmDate(d.sent_at)} · {d.actor_name} · {d.channel==='whatsapp'?'WhatsApp':d.channel==='manual'?'Envio confirmado pelo usuário':'E-mail'}{d.recipients?` · ${d.recipients}`:''}</li>)}</ul>}</article>;
   const progress = <>
       {!!data.sentRevisions?.length&&<section className="crm-links crm-sent-revisions"><h3 className="crm-sent-revisions-heading"><button type="button" aria-expanded={revisionsOpen} aria-controls="crm-sent-revisions-content" onClick={()=>setRevisionsOpen(open=>!open)}><span>Revisões Enviadas ({data.sentRevisions.length})</span>{revisionsOpen?<ChevronUp size={18} aria-hidden="true"/>:<ChevronDown size={18} aria-hidden="true"/>}</button></h3><div id="crm-sent-revisions-content" hidden={!revisionsOpen}>{data.sentRevisions.map(revisionEntry)}</div></section>}
-      {data.links.some((l:any)=>l.state!=='validation_failed') && (
+      {data.links.length>0 && (
         <div className="crm-links">
           <h3>Ordens de serviço e envios vinculados</h3>
-          {data.links.filter((l:any)=>l.state!=='validation_failed').map((l: any) => (
+          {data.links.map((l: any) => (
             <article key={l.id}>
               <span className={"crm-status crm-status-" + l.state}>
                 {crmStatus(l.state)}
@@ -257,7 +262,7 @@ export default function CrmProposal({ id }: { id: string }) {
               <p>
                 {crmDate(l.created_at)} · {l.actor_name || l.actor}
               </p>
-              {l.message && <p>{l.message}</p>}
+              {(integrationErrors[l.id] || l.message) && <div className="crm-integration-message" role="status"><strong>{integrationErrors[l.id] || ['partial','uncertain','rejected','validation_failed'].includes(l.state) ? 'Motivo da pendência' : 'Detalhes da integração'}</strong><p>{integrationErrors[l.id] || l.message}</p></div>}
               {(["preparing", "ready", "partial", "sending"].includes(l.state) || l.attachments_pending) && (
                 <button
                   className="button"
