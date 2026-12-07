@@ -14,6 +14,9 @@ test('visit handoff prefills CRM and reuses the task with customer, territory an
  INSERT INTO web_user_access VALUES('seller','Vendedor',true,'user','',null),('direct','Direto',true,'user','',null),('territory','Regional',true,'user','',null),('danieli','Danieli Oliveira',true,'user','',null);
  CREATE TABLE web_sales_visits(id uuid PRIMARY KEY,seller text,status text,customer_key text,description text,outcome text,contact text,phone text);
  CREATE TABLE crm_opportunities(id uuid PRIMARY KEY);
+ CREATE TABLE crm_task_opportunities(task_id bigint,opportunity_id uuid);
+ CREATE TABLE crm_proposals(id uuid,opportunity_id uuid);
+ CREATE TABLE crm_proposal_workflows(proposal_id uuid,review_task_id bigint);
  CREATE TABLE m8_customer_directory(person_id bigint,name text,company_id int,payload jsonb);
  INSERT INTO m8_customer_directory VALUES(10,'Cliente',1,'{"municipioNome":"Cidade","ufSigla":"SC"}');
  CREATE TABLE web_customer_registry(company_id int,person_id bigint,assignee text); INSERT INTO web_customer_registry VALUES(1,10,'direct');

@@ -31,3 +31,7 @@
 @media(max-width:520px) { .equipment-picker-header {padding:18px 16px 14px;} .equipment-picker-header h3 {font-size:19px;} .equipment-picker-tools {padding:0 16px 12px;} .equipment-picker-results {padding:12px;} .equipment-picker-footer {padding:12px;flex-wrap:wrap;} .equipment-picker-footer nav {margin-left:auto;} .equipment-picker-icon {display:none;} }
 .equipment-picker-group { margin:16px 0 8px; font-size:13px; color:#526d83; }
 .equipment-picker-results .equipment-picker-scope { margin:16px 0 4px; }
+
+.equipment-picker-choice-row {display:flex;align-items:center;gap:6px}
+.equipment-picker-choice-row .equipment-picker-item {flex:1;min-width:0}
+.equipment-picker-choice-row>.equipment-edit-trigger {flex:0 0 36px;width:36px;height:36px;padding:8px;border:0;background:transparent}

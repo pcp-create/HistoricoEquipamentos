@@ -25,3 +25,10 @@ test('server rejects completion by another user and requires current-assignee co
  await assert.rejects(updateTask({...body,confirmedAssignee:task.assigned_to},{email:'other@example.com'} as any,c),/concluídas automaticamente/);
  assert.equal(statements.some(sql=>sql.startsWith('UPDATE')),false);
 });
+test('server blocks manual completion of opportunity tasks even for an administrator',async()=>{
+ const statements:string[]=[];
+ const task={id:'96',version:1,assigned_to:'admin',source_key:'manual:crm-opportunity:00000000-0000-4000-8000-000000000001',status:'in_progress'};
+ const c:any={query:async(sql:string)=>{statements.push(sql);if(sql.includes('FROM web_tasks'))return {rows:[task]};if(sql.includes('FROM web_user_access'))return {rows:[{role:'admin',enabled:true}]};return {rows:[]};}};
+ await assert.rejects(updateTask({id:'96',version:1,action:'move',column:'completed'},{email:'admin'} as any,c),/não pode ser concluída manualmente/);
+ assert.equal(statements.some(sql=>sql.startsWith('UPDATE')),false);
+});

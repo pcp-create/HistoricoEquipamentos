@@ -863,6 +863,7 @@ function CrmKanban({kind, rows, open}: {kind: string; rows: any[]; open: (id: st
             {!proposals && <small>{row.owner_name || row.created_by} · Previsão: {day(row.commercial?.closeDate)}</small>}
             {proposals && <Link href={"/crm/propostas/"+row.id}>Abrir proposta</Link>}
             {proposals && <small>Oportunidade OP-{row.opportunity_number}</small>}
+            {row.task_id && <small><a href={"/tarefas?task="+row.task_id} style={{color:"inherit",font:"inherit"}}>Tarefa TAR-{row.task_id}</a></small>}
             {proposals && row.order_id && <span className="crm-kanban-secondary-link"><OrderDetailLink id={String(row.order_id)} company={row.order_company_id}>OS-{row.order_id}</OrderDetailLink></span>}
           </article>)}
           {!items.length && <p className="crm-kanban-empty">Nenhum registro</p>}

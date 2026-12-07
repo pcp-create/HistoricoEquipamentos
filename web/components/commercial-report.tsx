@@ -1,4 +1,6 @@
 "use client";
+import SalesOrdersMap from "./sales-orders-map";
+import {List,MapPin} from "lucide-react";
 import {reportingCompanyId} from "@/lib/company-names";
 import ModuleHeaderActions from "./module-header-actions";
 import OrderCommentsReport from "./order-comments-report";
@@ -143,6 +145,7 @@ export default function CommercialReport({
   kind: "contracts" | "sales";
 }) {
   const params = useSearchParams();
+  const [view,setView]=useState<"list"|"map">("list");
   const [billingFilter, setBillingFilter] = useState(
     Object.hasOwn(billingLabels, params.get("billing") || "")
       ? params.get("billing")!
@@ -687,7 +690,8 @@ export default function CommercialReport({
                 </>
               )}
             </div>
-            <div className="cr-table-scroll">
+            {kind==="sales"&&<div className="cr-view-toggle" role="group" aria-label="Visualização das vendas"><button type="button" className="button" aria-pressed={view==="list"} onClick={()=>setView("list")}><List size={18}/>Lista</button><button type="button" className="button" aria-pressed={view==="map"} onClick={()=>setView("map")}><MapPin size={18}/>Mapa</button></div>}
+            {kind==="sales"&&view==="map"?<SalesOrdersMap rows={visible} period={period} refresh={refresh}/>:<div className="cr-table-scroll">
               <table className="cr-table" data-report={kind}>
                 <thead>
                   <tr>
@@ -832,6 +836,7 @@ export default function CommercialReport({
                 </p>
               )}
             </div>
+            }
             {kind === "contracts" && (
               <p className="sp-footnote">
                 Valor da parcela: soma dos valores fixos e variáveis previstos na competência.

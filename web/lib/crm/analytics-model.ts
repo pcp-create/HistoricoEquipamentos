@@ -44,7 +44,7 @@ export function aggregateCrmAnalytics(
   range: { start: string; end: string },
   seller = "",
   now = Date.now(),
-  filters: { type?: string; status?: string; estimator?: string } = {},
+  filters: { type?: string; status?: string; estimator?: string; day?: string } = {},
 ) {
   const inPeriod = (row: { day: string }) =>
     row.day >= range.start && row.day <= range.end;
@@ -56,10 +56,12 @@ export function aggregateCrmAnalytics(
   const linked = new Set(
     proposals.filter(matchesStatus).map((p) => p.opportunity_id),
   );
-  const os = opportunities.filter(
+  const matchesDay = (row: {day: string}) => !filters.day || row.day === filters.day;
+  const periodOs = opportunities.filter(
       (o) => mine(o) && inPeriod(o) && (!(filters.status || filters.estimator) || linked.has(o.id)),
     ),
-    ps = proposals.filter((p) => mine(p) && inPeriod(p) && matchesStatus(p));
+    periodPs = proposals.filter((p) => mine(p) && inPeriod(p) && matchesStatus(p));
+  const os = periodOs.filter(matchesDay), ps = periodPs.filter(matchesDay);
   const sellers = Array.from(
     new Map(
       [...opportunities, ...proposals].map((r) => [
@@ -80,8 +82,8 @@ export function aggregateCrmAnalytics(
     daily.push({ day, proposals: 0, opportunities: 0 });
   }
   const dates = new Map(daily.map((d) => [d.day, d]));
-  for (const p of ps) dates.get(p.day)!.proposals++;
-  for (const o of os) dates.get(o.day)!.opportunities++;
+  for (const p of periodPs) dates.get(p.day)!.proposals++;
+  for (const o of periodOs) dates.get(o.day)!.opportunities++;
   const statuses = new Map<string, number>(),
     bySeller = new Map<
       string,
@@ -140,6 +142,7 @@ export function aggregateCrmAnalytics(
     .filter(
       (p) =>
         mine(p) &&
+        matchesDay(p) &&
         matchesStatus(p) &&
         stageOverdue(
           { ...p, stage_limit_minutes: stageLimit("proposal", p, limits) },

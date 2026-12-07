@@ -97,6 +97,9 @@ test("CRM insights filters, chart interaction, retry, source links and responsiv
     await expect(
       page.getByText("R$ 1.000,00", { exact: true }).first(),
     ).toBeVisible();
+    await expect(page.locator(".crm-insight-activity > button small")).toHaveCount(30);
+    assert.ok((await page.locator(".crm-insight-activity > button small").allTextContents()).every(label=>/^\d{2}\/\d{2}$/.test(label.trim())));
+    assert.ok(await page.locator(".crm-insight-activity").evaluate(el=>el.scrollLeft>0&&Math.abs(el.scrollWidth-el.clientWidth-el.scrollLeft)<2));
     await page
       .getByRole("button", {
         name: "01/12/2026: 4 propostas e 1 oportunidades",
@@ -106,6 +109,11 @@ test("CRM insights filters, chart interaction, retry, source links and responsiv
     await expect(page.locator(".crm-insight-selection")).toContainText(
       "4 propostas",
     );
+    await expect.poll(()=>requests.at(-1)?.includes("analyticsDay=2026-12-01")).toBe(true);
+    await expect(page.getByRole("button",{name:"Data: 01/12/2026 ×"})).toBeVisible();
+    await page.getByRole("button",{name:"01/12/2026: 4 propostas e 1 oportunidades",exact:true}).click();
+    await expect(page.getByRole("button",{name:"Data: 01/12/2026 ×"})).toHaveCount(0);
+    await expect.poll(()=>new URL(requests.at(-1)!).searchParams.get("analyticsDay")).toBe("");
     await page
       .getByLabel("Período de criação", { exact: true })
       .selectOption("90");

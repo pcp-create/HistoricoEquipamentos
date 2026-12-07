@@ -1,5 +1,5 @@
 "use client";
-import EquipmentEditButton from "./equipment-edit-button";
+import {EquipmentEditDialog,type EditedEquipment} from "./equipment-edit-button";
 import ActionNotice from "./action-notice";
 import { matchesSearch } from "@/lib/filters";
 
@@ -12,7 +12,7 @@ import { groupedProducts } from "@/lib/manufacturer/products";
 import VersionPicker from "./version-picker";
 import { matchesInterval } from "../lib/manufacturer/intervals";
 import { useEffect, useId, useRef, useState } from "react";
-import { ClipboardList, Plus, Save, Trash2, FileDown, ChevronRight } from "lucide-react";
+import { ClipboardList, Pencil, Plus, Save, Trash2, FileDown, ChevronRight } from "lucide-react";
 import SiteHeader from "./site-header";
 import { compareQuoteItems } from "@/lib/quotes/presentation";
 import QuoteItemRow from "./quote-item-row";
@@ -99,7 +99,11 @@ function QuoteLookup<T>({
   onSelect,
   onManual,
   placeholder,
+  equipmentId,
+  onEquipmentSaved,
 }: {
+  equipmentId?: (row:T)=>string;
+  onEquipmentSaved?: (equipment:EditedEquipment)=>void;
   label: string;
   value: string;
   url: string;
@@ -108,6 +112,7 @@ function QuoteLookup<T>({
   onManual: (name: string) => void;
   placeholder: string;
 }) {
+  const [editing,setEditing]=useState<string|null>(null);
   const id = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -170,6 +175,7 @@ function QuoteLookup<T>({
           setOpen(false);
       }}
     >
+      {editing&&<EquipmentEditDialog id={editing} onClose={()=>setEditing(null)} onSaved={equipment=>{onEquipmentSaved?.(equipment);setEditing(null);}}/>}
       <label htmlFor={id}>{label}</label>
       <input
         id={id}
@@ -231,7 +237,7 @@ function QuoteLookup<T>({
             {rows.map((row, index) => {
               const item = option(row, index);
               return (
-                <button
+                <div className="equipment-choice-edit-row" key={item.key}><button
                   type="button"
                   role="option"
                   id={id + "-" + index}
@@ -243,7 +249,7 @@ function QuoteLookup<T>({
                 >
                   <strong>{item.name}</strong>
                   <small>{item.detail}</small>
-                </button>
+                </button>{equipmentId?.(row)&&<button type="button" className="equipment-edit-trigger" aria-label={"Editar equipamento "+equipmentId(row)} onMouseDown={e=>e.preventDefault()} onClick={e=>{e.preventDefault();e.stopPropagation();setEditing(equipmentId(row));setOpen(false);}}><Pencil size={16}/></button>}</div>
               );
             })}
             {manual && (
@@ -805,6 +811,8 @@ export default function QuoteDashboard() {
                     }
                   />
                   <QuoteLookup<Equipment>
+                    equipmentId={eq=>eq.equipment_id||""}
+                    onEquipmentSaved={equipment=>{if(quote.equipmentId===equipment.id)context({equipment:equipment.name,equipmentId:equipment.id,model:equipment.model,serial:equipment.serial});}}
                     key={
                       "equipment-" +
                       (quote.id || "new") +
@@ -853,7 +861,6 @@ export default function QuoteDashboard() {
                       context({ equipment, model: "", serial: "" })
                     }
                   />
-                  <EquipmentEditButton id={quote.equipmentId} onSaved={equipment=>context({equipment:equipment.name,equipmentId:equipment.id,model:equipment.model,serial:equipment.serial})}/>
                   <label>
                     Modelo
                     <input

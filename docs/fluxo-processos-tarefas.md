@@ -68,7 +68,7 @@ O diagrama não cria novas exigências: o CRM atualmente permite iniciar a confi
 
 ## Pontos para decidirmos na próxima revisão
 
-1. **Uma tarefa por processo ou por responsabilidade?** Hoje oportunidade, revisão e separação podem ter tarefas diferentes. A tarefa de origem continua vinculada, preservando a rastreabilidade.
+1. **Uma tarefa por oportunidade:** a tarefa original passa pela revisão da proposta, vendedor e almoxarifado, mantendo seu número. Revisões antigas substituídas continuam acessíveis pelo histórico.
 2. **Envio obrigatório antes do pedido?** Hoje o CRM admite confirmação antes do envio. Podemos tornar envio comprovado uma exigência se esse for o procedimento desejado.
 3. **Aprovação financeira:** manter desativada ou definir aprovadores e critérios para ativá-la?
 4. **Separação e programação:** devem ocorrer em paralelo ou a programação deve aguardar a separação de peças?
@@ -87,3 +87,13 @@ O diagrama não cria novas exigências: o CRM atualmente permite iniciar a confi
 - `web/lib/crm/process-task.ts`: revisão, vendedor e separação.
 - `web/lib/crm/conversion.ts`: criação da OS.
 - `web/lib/service-scheduling/workflow.ts` e `release.ts`: execução, revisão e liberação.
+
+
+## Continuidade da tarefa da oportunidade — ajuste local de 07/12/2026
+
+- Os Kanbans de propostas e oportunidades exibem **Tarefa TAR-xxxx**; o link abre a lateral no próprio módulo.
+- A tarefa comercial não permite conclusão manual, inclusive por administradores. **Fechar** apenas fecha a lateral.
+- Revisão da proposta e separação de materiais reutilizam a tarefa original da oportunidade. O histórico de tarefas antigas de revisão é referenciado quando elas são substituídas.
+- Perda: a mesma tarefa segue para o primeiro gestor imediato ativo cadastrado do vendedor responsável. A aprovação do plano de ação encerra o fluxo de perda; uma reprovação e sua correção permanecem no mesmo número.
+- Venda: a sincronização de tarefas encerra o processo somente quando todas as OSs vinculadas estiverem processadas, no fluxo **19 — OS Faturada**, e todas as operações existentes estiverem revisadas ou concluídas. OS não importada ou integração em andamento impede a conclusão.
+- Estas mudanças são locais; não houve alteração de registros nem publicação em produção.

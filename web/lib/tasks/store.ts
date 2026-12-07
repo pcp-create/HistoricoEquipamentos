@@ -1,8 +1,9 @@
+import {completeBilledOpportunityTasks} from '../crm/canonical-task';
 import {commercialStageName} from './process-flow';
 import {hydrateTaskProcesses,taskHasCommercialProcess} from './process-store';
 import {taskProposalLinks} from './proposal-links';
 import {priceManager} from '../crm/price-manager';
-import {operationTask,proposalReviewTask,taskCompletionAccess} from './completion-policy';
+import {operationTask,proposalReviewTask,taskCompletionAccess,opportunityTask,lossAnalysisTask} from './completion-policy';
 import {releaseSchedule} from '../service-scheduling/release';
 import {recordWorkshopTaskEvent} from "../workshop/task-history";
 import {repairOrderReportTasks} from "./order-task-repair";
@@ -109,6 +110,7 @@ export async function syncTasks(
     if (!options.client) await c.query("BEGIN READ WRITE");
     await c.query("SELECT pg_advisory_xact_lock(81021,1)");
     if(!options.inspectionOnly)await repairOrderReportTasks(c);
+    if(!options.preventiveOnly&&!options.inspectionOnly)await completeBilledOpportunityTasks(c);
     // Read the complete source snapshot inside the synchronization lock. A failed read never closes tasks.
     const sources = await provider(),
       byKey = new Map(sources.map((s) => [s.key, s]));
@@ -340,7 +342,8 @@ export async function taskDetail(id: string, user?: AuthUser) {
     );
   }
   const completionAccess=taskCompletionAccess(task,user?.email||'',(await database().query('SELECT * FROM web_user_access WHERE email=$1',[user?.email])).rows[0]);
-  return { ...completionAccess, task, notes, attachments, notifications, approvalCorrection:task.task_type==='approval'?(await database().query("SELECT id::text FROM web_tasks t WHERE to_jsonb(t)->>'approval_parent_id'=$1::text",[id])).rows[0]?.id:null, canRetryApproval:task.task_type==='approval'&&task.approval_state==='rejected'&&task.created_by===user?.email, canDecideApproval: task.task_type === "approval" && task.approval_state === "pending" && task.assigned_to === user?.email, canCloseApproval: !task.source_key?.startsWith("manual:crm-loss:") && task.task_type === "approval" && task.approval_state !== "pending" && task.created_by === user?.email && task.status !== "completed" };
+  if(opportunityTask(task))completionAccess.canComplete=false;
+  return { ...completionAccess, task, notes, attachments, notifications, approvalCorrection:task.task_type==='approval'?(await database().query("SELECT id::text FROM web_tasks t WHERE to_jsonb(t)->>'approval_parent_id'=$1::text",[id])).rows[0]?.id:null, canRetryApproval:task.task_type==='approval'&&task.approval_state==='rejected'&&task.created_by===user?.email, canDecideApproval: task.task_type === "approval" && task.approval_state === "pending" && task.assigned_to === user?.email, canCloseApproval: !lossAnalysisTask(task) && task.task_type === "approval" && task.approval_state !== "pending" && task.created_by === user?.email && task.status !== "completed" };
 }
 export async function updateTask(body: any, user: AuthUser, transaction?: PoolClient) {
   const id = idValue(body?.id);
@@ -374,6 +377,10 @@ export async function updateTask(body: any, user: AuthUser, transaction?: PoolCl
       throw new TaskConflict(
         "A tarefa foi atualizada. Recarregue antes de salvar.",
       );
+    if(['reopen','approval_close'].includes(body.action)||body.action==='move'&&body.column==='completed'){
+      const linked=(await c.query('SELECT 1 FROM crm_task_opportunities WHERE task_id=$1',[id])).rows.length;
+      if(opportunityTask(t)||linked)throw new TaskInputError('Esta tarefa acompanha o processo da oportunidade e não pode ser concluída manualmente. Finalize a análise da perda ou aguarde o faturamento da OS e a revisão da programação.');
+    }
     if(body.action==='move'&&body.column==='completed'||body.action==='approval_close'){
       const access=taskCompletionAccess(t,user.email,(await c.query('SELECT * FROM web_user_access WHERE email=$1',[user.email])).rows[0]);
       if(!access.canComplete)throw new TaskInputError('Somente o responsável pela tarefa, administradores e gestores podem concluí-la. Use Fechar para sair sem encerrar o processo.');
@@ -387,14 +394,20 @@ export async function updateTask(body: any, user: AuthUser, transaction?: PoolCl
       if(t.task_type!=='approval'||t.approval_state!=='rejected')throw new TaskInputError('Somente aprovações reprovadas podem gerar uma correção.');
       if(t.created_by!==user.email)throw new Forbidden();
       if(typeof body.description!=='string'||!body.description.trim()||body.description.length>10000)throw new TaskInputError('Descreva a correção solicitada na recusa.');
+      if(lossAnalysisTask(t)){
+        await c.query("UPDATE web_tasks SET approval_state='pending',approval_description=$2,approval_reason=NULL,approval_decided_by=NULL,approval_decided_at=NULL,assigned_to=approval_approver,status='not_started',completed_at=NULL,source_resolved=false WHERE id=$1",[id,body.description.trim()]);
+        await recordNote(c,id,'Plano de ação corrigido',`Motivo da recusa anterior: ${t.approval_reason}\nCorreção: ${body.description.trim()}`,user);
+        await notifyReassignment(user.email,t.approval_approver,'Plano de ação corrigido; analisar novamente a perda da oportunidade.');
+      }else{
       let child=(await c.query('SELECT id FROM web_tasks WHERE approval_parent_id=$1',[id])).rows[0];
       if(!child){
         const result=await createTask({taskType:'approval',title:('Correção · '+t.title).slice(0,160),description:`Correção da TAR-${id}\nMotivo da recusa: ${t.approval_reason}\n\n${body.description.trim()}`,assignedTo:t.approval_approver,priority:t.priority,dueDate:'',...(t.order_id?{orderId:String(t.order_id),orderCompany:String(t.order_company)}:{})},user,c);
         child=result.task;
         await c.query('UPDATE web_tasks SET approval_parent_id=$2 WHERE id=$1',[child.id,id]);
-        if(t.source_key?.startsWith('manual:crm-loss:'))await c.query("UPDATE web_tasks SET source_key=$2,origin='CRM' WHERE id=$1",[child.id,t.source_key+':correction:'+child.id]);
+        if(lossAnalysisTask(t))await c.query("UPDATE web_tasks SET source_key=$2,origin='CRM' WHERE id=$1",[child.id,t.source_key+':correction:'+child.id]);
         await recordNote(c,id,'Nova solicitação corrigida',`Nova análise: /tarefas?task=${child.id} (TAR-${child.id}). Correção: ${body.description.trim()}`,user);
         await recordNote(c,child.id,'Vinculada à solicitação reprovada',`Solicitação anterior: /tarefas?task=${id} (TAR-${id}). Reprovação preservada: ${t.approval_reason}`,user);
+      }
       }
     }else if (body.action === 'approval_decide') {
       if(t.task_type!=='approval'||t.approval_state!=='pending'||t.status==='completed')throw new TaskConflict('Esta solicitação já foi decidida ou não é uma aprovação.');
@@ -407,12 +420,12 @@ export async function updateTask(body: any, user: AuthUser, transaction?: PoolCl
       if(t.source_key?.startsWith('manual:crm-price:')&&!priceManager((await c.query('SELECT * FROM web_user_access WHERE email=$1',[user.email])).rows[0]))throw new Forbidden();
       const approved=body.decision==='approved';
       await c.query("UPDATE web_tasks SET approval_state=$2,approval_reason=$3,approval_decided_by=$4,approval_decided_at=now(),assigned_to=created_by,status='in_progress',kanban_column=NULL WHERE id=$1",[id,body.decision,reason,user.email]);
-      if(approved&&t.source_key?.startsWith('manual:crm-loss:'))await c.query("UPDATE web_tasks SET assigned_to=$2,status='completed',completed_at=now(),source_status='Plano de ação aprovado e finalizado' WHERE id=$1",[id,user.email]);
+      if(approved&&lossAnalysisTask(t))await c.query("UPDATE web_tasks SET assigned_to=$2,status='completed',completed_at=now(),source_status='Plano de ação aprovado e finalizado' WHERE id=$1",[id,user.email]);
       const result=approved?'Aprovada — de acordo para seguir com o processo. '+reason:'Reprovada — '+reason;
       await recordNote(c,id,approved?'Solicitação aprovada':'Solicitação reprovada',result,user);
       await c.query("INSERT INTO web_task_notifications(task_id,task_version,recipient,assignment_reason) VALUES($1,$2,$3,$4)",[id,t.version+1,t.created_by,result]);
     } else if (body.action === 'approval_close') {
-      if(t.source_key?.startsWith('manual:crm-loss:'))throw new TaskInputError('O plano de ação deve ser corrigido e aprovado pelo gestor para ser finalizado.');
+      if(lossAnalysisTask(t))throw new TaskInputError('O plano de ação deve ser corrigido e aprovado pelo gestor para ser finalizado.');
       if(t.task_type!=='approval'||t.approval_state==='pending'||t.status==='completed')throw new TaskConflict('A solicitação ainda não foi decidida ou já está concluída.');
       if(t.created_by!==user.email)throw new Forbidden();
       await c.query("UPDATE web_tasks SET status='completed',completed_at=now() WHERE id=$1",[id]);

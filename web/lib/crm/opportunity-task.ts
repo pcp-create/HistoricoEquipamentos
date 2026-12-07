@@ -1,3 +1,4 @@
+import {opportunityProcessTask} from './canonical-task';
 import 'server-only';
 import {crmStageDefinitions} from './stage-limits';
 import {CrmError} from './model';
@@ -30,8 +31,13 @@ export async function createOpportunityTask(c:any,opportunity:any,actor:string){
 
 /** Keep the same task number when changing phase, seller or expected closing date. */
 export async function syncOpportunityTask(c:any,opportunity:any,actor:string){
- const task=(await c.query('SELECT * FROM web_tasks WHERE source_key=ANY($1::text[]) ORDER BY id LIMIT 1 FOR UPDATE',[[`manual:crm-opportunity:${opportunity.id}`,`manual:crm-visit:${opportunity.id}`]])).rows[0];
+ const task=await opportunityProcessTask(c,opportunity.id);
  if(!task)return;
+ // Later CRM stages own the assignee; saving an opportunity must not reset it.
+ if(opportunity.status==='lost'||(await c.query('SELECT 1 FROM crm_proposal_workflows w JOIN crm_proposals p ON p.id=w.proposal_id WHERE p.opportunity_id=$1 AND w.review_task_id=$2',[opportunity.id,task.id])).rows.length){
+  await c.query("UPDATE web_task_reminders SET state='cancelled' WHERE task_id=$1 AND created_by='CRM:fechamento' AND state='pending' AND attempts=0",[task.id]);
+  return;
+ }
  const stage=opportunity.commercial?.stage||'prospecting';
  const early=['prospecting','qualification'].includes(stage);
  let recipient=opportunity.commercial?.sellerEmail||opportunity.created_by||actor;
@@ -40,7 +46,7 @@ export async function syncOpportunityTask(c:any,opportunity:any,actor:string){
   recipient=(await opportunityEstimator(c,opportunity.customer_id,customer||{})).email;
  }
  const due=early?opportunity.commercial?.closeDate||null:null;
- const closed=opportunity.status!=='open';
+ const closed=opportunity.status==='cancelled';
  const changed=task.assigned_to!==recipient;
  const updated=(await c.query(`UPDATE web_tasks SET assigned_to=$2,due_date=$3,customer=$4,
  status=CASE WHEN $5 THEN 'completed' WHEN source_resolved OR assigned_to IS DISTINCT FROM $2 THEN 'not_started' ELSE status END,

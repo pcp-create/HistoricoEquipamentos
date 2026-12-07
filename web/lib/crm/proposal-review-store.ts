@@ -43,7 +43,7 @@ export async function changeProposalReview(input:any, actor:string,checkPrices=r
    if(proposal.status!=='pending'||(await c.query("SELECT 1 FROM crm_order_links WHERE proposal_id=$1 AND state NOT IN ('complete','validation_failed')",[id])).rows.length)throw new CrmError('Não é possível voltar à criação com uma OS em andamento.');
    if(current.state==='in_review'&&!canEditProposalReview(row,actor)&&!await isReviewManager(c,actor))throw new CrmError('Somente o solicitante, o revisor ou um gestor/administrador pode interromper a revisão.');
    await c.query("UPDATE crm_proposal_workflows SET customer_state='waiting',customer_state_at=NULL,state='creating',revision=$2,reviewer=NULL,review_requested_by=NULL,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE proposal_id=$1",[id,next.revision]);
-   await c.query("UPDATE web_tasks SET status='completed',source_status='Revisão interrompida: proposta voltou à criação',source_resolved=true,completed_at=now(),updated_by=$2,updated_at=now(),version=version+1 WHERE id=$1",[row.review_task_id,actor]);
+   await c.query("UPDATE web_tasks SET status='not_started',source_status='Proposta em criação',source_resolved=false,completed_at=NULL,updated_by=$2,updated_at=now(),version=version+1 WHERE id=$1",[row.review_task_id,actor]);
   } else if(input.action==='request_review'){
    const reviewer=text(input.reviewer,254,true,'Revisor').toLowerCase(), comment=text(input.comment??'',2000,false,'Comentário da revisão');
    const employee=(await c.query('SELECT * FROM web_user_access WHERE email=$1 AND enabled',[reviewer])).rows[0];
@@ -83,7 +83,7 @@ export async function cancelProposal(input:any, actor:string) {
   if((await c.query("SELECT 1 FROM crm_proposal_email_attempts WHERE proposal_id=$1 AND state IN ('sending','uncertain')",[id])).rows.length)throw new CrmError('Há um envio de e-mail em andamento ou aguardando conferência.');
   const wf=(await c.query('SELECT * FROM crm_proposal_workflows WHERE proposal_id=$1 FOR UPDATE',[id])).rows[0];
   if(wf?.state==='in_review'&&!canEditProposalReview(wf,actor)&&!await isReviewManager(c,actor))throw new CrmError('Somente o solicitante, o revisor ou um gestor/administrador pode cancelar durante a revisão.');
-  await c.query("UPDATE web_tasks SET status='completed',source_status='Proposta cancelada',source_resolved=true,completed_at=now(),updated_by=$2,updated_at=now(),version=version+1 WHERE id=$1 AND status<>'completed'",[wf?.review_task_id||null,actor]);
+  await c.query("UPDATE web_tasks SET status='not_started',source_status='Proposta cancelada — dar continuidade à oportunidade',source_resolved=false,completed_at=NULL,updated_by=$2,updated_at=now(),version=version+1 WHERE id=$1 AND status<>'completed'",[wf?.review_task_id||null,actor]);
   const updated=(await c.query("UPDATE crm_proposals SET status='cancelled',version=version+1,updated_by=$2,updated_at=now() WHERE id=$1 RETURNING version",[id,actor])).rows[0];
   await c.query("INSERT INTO crm_events(opportunity_id,proposal_id,actor,action,details) VALUES($1,$2,$3,'cancel_proposal',$4::jsonb)",[p.opportunity_id,id,actor,JSON.stringify({reason})]);
   await c.query('COMMIT');return updated;

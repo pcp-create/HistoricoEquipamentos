@@ -1,3 +1,4 @@
+import {opportunityProcessTask} from './canonical-task';
 import { proposalCode } from "./proposal-code";
 import 'server-only';
 import {randomUUID} from 'node:crypto';
@@ -27,10 +28,18 @@ export async function proposalSeller(c:Pick<PoolClient,'query'>,document:any){
 }
 /** Caller holds the proposal/workflow lock. Assignment and outbox are committed together. */
 export async function assignProposalTask(c:Pick<PoolClient,'query'>,proposal:any,workflow:any,recipient:string,actor:string,status:string,title:string,reason:string,followActor=true){
+ const canonical=proposal.opportunity_id?await opportunityProcessTask(c,proposal.opportunity_id):null;
+ if(canonical){
+  if(workflow.review_task_id&&String(workflow.review_task_id)!==String(canonical.id)){
+   await c.query("UPDATE web_tasks SET status='completed',source_resolved=true,completed_at=coalesce(completed_at,now()),source_status=$2,updated_by=$3,updated_at=now(),version=version+1 WHERE id=$1 AND source_key LIKE 'manual:crm-review:%'",[workflow.review_task_id,`Continuidade na TAR-${canonical.id}`,actor]);
+   await c.query("INSERT INTO web_task_notes(task_id,title,description,automatic,created_by,created_name) VALUES($1,'Histórico anterior da proposta',$2,true,$3,'Sistema')",[canonical.id,`Histórico e anexos anteriores: /tarefas?task=${workflow.review_task_id}. O processo continua nesta tarefa.`,actor]);
+  }
+  workflow={...workflow,review_task_id:canonical.id};
+ }
  let task;
  if(workflow.review_task_id){
   task=(await c.query(`UPDATE web_tasks SET assigned_to=$2,title=$3,source_status=$4,
-   status='not_started',kanban_column='pending',source_resolved=false,completed_at=NULL,first_assigned_at=coalesce(first_assigned_at,now()),
+   status='not_started',due_date=NULL,task_type='standard',kanban_column='pending',source_resolved=false,completed_at=NULL,first_assigned_at=coalesce(first_assigned_at,now()),
    followers=CASE WHEN assigned_to IS NOT NULL AND assigned_to<>$2 AND NOT assigned_to=ANY(coalesce(followers,ARRAY[]::text[])) THEN array_append(coalesce(followers,ARRAY[]::text[]),assigned_to) ELSE followers END,
    updated_by=$5,updated_at=now(),version=version+1 WHERE id=$1 RETURNING id,version`,[workflow.review_task_id,recipient,title,status,actor])).rows[0];
  }
@@ -39,8 +48,8 @@ export async function assignProposalTask(c:Pick<PoolClient,'query'>,proposal:any
    VALUES($1,$2,'CRM',$3,$4,$5,$6,'normal',$7,now(),$8,$8,$9::text[]) RETURNING id,version`,[
     `manual:crm-review:${proposal.id}:${randomUUID()}`,String(workflow.revision||0),title,proposal.names?.equipment||'',proposal.customer_name||'',status,recipient,actor,!followActor||recipient===actor?[]:[actor]
    ])).rows[0];
-  await c.query('UPDATE crm_proposal_workflows SET review_task_id=$2 WHERE proposal_id=$1',[proposal.id,task.id]);
  }
+ await c.query('UPDATE crm_proposal_workflows SET review_task_id=$2 WHERE proposal_id=$1',[proposal.id,task.id]);
  await c.query(`INSERT INTO web_task_notes(task_id,title,description,automatic,created_by,created_name) VALUES($1,$2,$3,true,$4,coalesce((SELECT display_name FROM web_user_access WHERE email=$4),$4))`,[task.id,'Responsável do processo atualizado',reason,actor]);
  await c.query(`INSERT INTO web_task_notifications(task_id,task_version,recipient,kind,assignment_reason) VALUES($1,$2,$3,'assignment',$4) ON CONFLICT DO NOTHING`,[task.id,task.version,recipient,reason]);
  return task;

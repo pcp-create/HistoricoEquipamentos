@@ -237,7 +237,7 @@ export default function EquipmentOccurrences() {
           {matches.length > 0 && (
             <div className="bo-matches">
               {matches.map((e) => (
-                <button
+                <div className="equipment-choice-edit-row" key={e.id}><button
                   key={e.id}
                   onClick={() => {
                     setEquipment(e);
@@ -252,7 +252,7 @@ export default function EquipmentOccurrences() {
                   <small>
                     Código {e.id} · Série {e.serial || "não informada"}
                   </small>
-                </button>
+                </button><EquipmentEditButton id={String(e.id)} compact disabled={busy} onSaved={updated=>{setMatches(current=>current.map(row=>String(row.id)===updated.id?{...row,...updated}:row));if(String(equipment?.id)===updated.id)setEquipment((current:any)=>current?{...current,...updated}:current);}}/></div>
               ))}
             </div>
           )}
@@ -262,7 +262,6 @@ export default function EquipmentOccurrences() {
                 <strong>{equipment.name}</strong>
                 <small>Série: {equipment.serial || "não informada"}</small>
               </div>
-              <EquipmentEditButton id={String(equipment.id)} disabled={busy} onSaved={updated=>setEquipment({...equipment,...updated})}/>
               <button
                 className="bo-show-all"
                 type="button"

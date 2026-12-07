@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   BarChart3,
   RefreshCw,
@@ -93,33 +93,15 @@ function Bars({
     </p>
   );
 }
-function Activity({ data }: { data: CrmAnalytics }) {
-  const [selected, setSelected] = useState<string>("");
-  const monthly = data.daily.length > 90,
-    weekly = data.daily.length > 31 && !monthly;
-  const bins = new Map<
-    string,
-    { key: string; label: string; proposals: number; opportunities: number }
-  >();
-  data.daily.forEach((row, index) => {
-    const key = monthly
-      ? row.day.slice(0, 7)
-      : weekly
-        ? data.daily[Math.floor(index / 7) * 7].day
-        : row.day;
-    const b = bins.get(key) || {
-      key,
-      label: monthly ? key.slice(5) + "/" + key.slice(0, 4) : date(key),
-      proposals: 0,
-      opportunities: 0,
-    };
-    b.proposals += row.proposals;
-    b.opportunities += row.opportunities;
-    bins.set(key, b);
-  });
-  const rows = [...bins.values()],
-    max = Math.max(1, ...rows.flatMap((r) => [r.proposals, r.opportunities])),
-    active = rows.find((r) => r.key === selected);
+function Activity({ data, selected, onSelect, disabled }: { data: CrmAnalytics; selected: string; onSelect: (day: string) => void; disabled: boolean }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const rows = data.daily.map(row => ({...row, key: row.day, label: date(row.day)}));
+  const max = Math.max(1, ...rows.flatMap(r => [r.proposals, r.opportunities]));
+  const active = rows.find(r => r.key === selected);
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (container) container.scrollLeft = container.scrollWidth;
+  }, [data.range.start, data.range.end]);
   return (
     <>
       <div className="crm-insight-legend">
@@ -133,26 +115,23 @@ function Activity({ data }: { data: CrmAnalytics }) {
         </span>
       </div>
       <p className="crm-insight-caption">
-        {monthly
-          ? "Agrupamento mensal"
-          : weekly
-            ? "Agrupamento a cada 7 dias"
-            : "Volume diário"}{" "}
-        · selecione uma coluna para consultar os números.
+        Volume diário · selecione um dia para filtrar os indicadores. Clique novamente para remover a seleção.
       </p>
       <div
+        ref={scrollRef}
         className="crm-insight-activity"
         role="group"
         aria-label="Evolução dos registros criados"
       >
-        {rows.map((r, index) => (
+        {rows.map((r) => (
           <button
             key={r.key}
             type="button"
             aria-pressed={active?.key === r.key}
             aria-label={`${r.label}: ${r.proposals} propostas e ${r.opportunities} oportunidades`}
             title={`${r.label}: ${r.proposals} propostas · ${r.opportunities} oportunidades`}
-            onClick={() => setSelected(r.key)}
+            disabled={disabled}
+            onClick={() => onSelect(selected === r.key ? "" : r.key)}
           >
             <span className="crm-insight-columns">
               <i style={{ height: `${(r.proposals / max) * 100}%` }}>
@@ -165,16 +144,14 @@ function Activity({ data }: { data: CrmAnalytics }) {
               </i>
             </span>
             <small>
-              {index % Math.ceil(rows.length / 8) === 0
-                ? r.label.slice(0, 5)
-                : "\u00a0"}
+              {r.label.slice(0, 5)}
             </small>
           </button>
         ))}
       </div>
       <p className="crm-insight-selection" role="status">
         {active
-          ? `${active.label}${weekly ? " · intervalo de até 7 dias" : ""}: ${count(active.proposals)} propostas e ${count(active.opportunities)} oportunidades.`
+          ? `${active.label}: ${count(active.proposals)} propostas e ${count(active.opportunities)} oportunidades.`
           : `${count(data.summary.proposals)} propostas e ${count(data.summary.opportunities)} oportunidades criadas no período.`}
       </p>
     </>
@@ -186,6 +163,7 @@ export default function CrmAnalyticsPanel({
   revision?: number;
 }) {
   const [days, setDays] = useState("30"),
+    [day, setDay] = useState(""),
     [seller, setSeller] = useState(""),
     [type, setType] = useState({ id: "", label: "" }),
     [status, setStatus] = useState({ id: "", label: "" }),
@@ -198,7 +176,7 @@ export default function CrmAnalyticsPanel({
     setLoading(true);
     setError("");
     crmApi(
-      `?analytics=1&days=${days}&seller=${encodeURIComponent(seller)}&analyticsType=${encodeURIComponent(type.id)}&analyticsStatus=${encodeURIComponent(status.id)}`,
+      `?analytics=1&days=${days}&seller=${encodeURIComponent(seller)}&analyticsType=${encodeURIComponent(type.id)}&analyticsStatus=${encodeURIComponent(status.id)}&analyticsDay=${encodeURIComponent(day)}`,
       undefined,
       controller.signal,
     )
@@ -212,7 +190,7 @@ export default function CrmAnalyticsPanel({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [days, seller, type.id, status.id, retry, revision]);
+  }, [days, day, seller, type.id, status.id, retry, revision]);
   return (
     <section
       className="crm-insights"
@@ -247,7 +225,7 @@ export default function CrmAnalyticsPanel({
           <select
             aria-label="Período de criação"
             value={days}
-            onChange={(e) => setDays(e.target.value)}
+            onChange={(e) => {setDays(e.target.value);setDay("");}}
           >
             <option value="30">Últimos 30 dias</option>
             <option value="90">Últimos 90 dias</option>
@@ -272,13 +250,14 @@ export default function CrmAnalyticsPanel({
             ))}
           </select>
         </label>
-        {(seller || type.id || status.id || days !== "30") && (
+        {(day || seller || type.id || status.id || days !== "30") && (
           <button
             type="button"
             className="button"
             onClick={() => {
               setSeller("");
               setDays("30");
+              setDay("");
               setType({ id: "", label: "" });
               setStatus({ id: "", label: "" });
             }}
@@ -296,6 +275,7 @@ export default function CrmAnalyticsPanel({
           Clique em uma barra para cruzar os gráficos. Clique novamente para
           remover a seleção.
         </span>
+        {day && <button type="button" onClick={()=>setDay("")}>Data: {date(day)} ×</button>}
         {seller && (
           <button type="button" onClick={() => setSeller("")}>
             Vendedor:{" "}
@@ -344,7 +324,7 @@ export default function CrmAnalyticsPanel({
           <>
             <p className="crm-insight-caption">
               Registros criados de {date(data.range.start)} a{" "}
-              {date(data.range.end)} · situação atual · horário de Brasília.
+              {date(data.range.end)}{day ? ` · Dia selecionado: ${date(day)}` : ""} · situação atual · horário de Brasília.
             </p>
             <div className="crm-insight-kpis">
               {[
@@ -384,7 +364,7 @@ export default function CrmAnalyticsPanel({
             <div id="crm-volume" className="crm-insight-grid">
               <article className="crm-insight-card crm-insight-wide">
                 <h3>Entrada de propostas e oportunidades</h3>
-                <Activity data={data} />
+                <Activity data={data} selected={day} onSelect={setDay} disabled={loading} />
               </article>
               <article className="crm-insight-card">
                 <h3>Situação das propostas</h3>
@@ -484,7 +464,7 @@ export default function CrmAnalyticsPanel({
                     Propostas em atraso agora
                   </h3>
                   <p>
-                    Todo o histórico, respeitando os filtros de vendedor, tipo e
+                    Todo o histórico, ou o dia selecionado, respeitando os filtros de vendedor, tipo e
                     situação. Considera o prazo da etapa configurado no CRM, não
                     a validade da proposta.
                   </p>
@@ -553,7 +533,7 @@ export default function CrmAnalyticsPanel({
                 situação de proposta, os indicadores de oportunidades consideram
                 apenas aquelas com ao menos uma proposta nessa situação, sem
                 duplicá-las. O período continua sendo a data de criação de cada
-                registro. Os atrasos consideram todo o histórico.
+                registro. Os atrasos consideram todo o histórico quando nenhum dia está selecionado.
               </p>
               <p>
                 O período considera a data de criação de cada proposta ou
@@ -571,7 +551,7 @@ export default function CrmAnalyticsPanel({
                 Vendedor e criador são informações independentes.
               </p>
               <p>
-                Os atrasos incluem propostas de qualquer data, somente em etapas
+                Os atrasos respeitam o dia de criação selecionado e incluem somente etapas
                 monitoradas e oportunidades abertas. Seguem os limites por
                 tipo/etapa já utilizados pelo CRM: dias úteis, exceto
                 negociação, que usa tempo corrido. Etapas sem prazo configurado

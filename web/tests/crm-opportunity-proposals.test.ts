@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {loseOpportunityProposals} from '../lib/crm/opportunity-proposals';
-test('losing an opportunity closes only its pending proposals and review tasks, with audit and rollback',async()=>{
+test('losing an opportunity closes only its pending proposals and preserves its process task, with audit and rollback',async()=>{
  const db=new PGlite();try{
  await db.exec(`CREATE TABLE crm_proposals(id text,opportunity_id text,status text,version int DEFAULT 1,updated_at timestamptz,updated_by text);
  CREATE TABLE crm_events(actor text,action text,opportunity_id text,proposal_id text,details jsonb);
@@ -13,7 +13,7 @@ test('losing an opportunity closes only its pending proposals and review tasks, 
  await db.exec('BEGIN');
  assert.equal(await loseOpportunityProposals(db,'op','actor','Preço'),1);
  assert.deepEqual((await db.query<any>('SELECT status FROM crm_proposals ORDER BY id')).rows.map(r=>r.status),['lost','cancelled','pending']);
- assert.equal((await db.query<any>('SELECT status FROM web_tasks')).rows[0].status,'completed');
+ assert.equal((await db.query<any>('SELECT status FROM web_tasks')).rows[0].status,'in_progress');
  assert.equal((await db.query<any>('SELECT details FROM crm_events')).rows[0].details.reason,'Preço');
  assert.equal(await loseOpportunityProposals(db,'op','actor','Preço'),0);
  await db.exec('ROLLBACK');assert.equal((await db.query<any>("SELECT status FROM crm_proposals WHERE id='a'")).rows[0].status,'pending');

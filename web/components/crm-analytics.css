@@ -488,3 +488,17 @@
 .crm-insights[aria-busy="true"] .crm-insight-grid {
   opacity: 0.6;
 }
+
+/* Keep every daily label readable; older dates stay accessible by scrolling. */
+.crm-insight-activity {
+  scrollbar-color: #cbd2da #f5f7fa;
+  scrollbar-width: thin;
+  padding-inline: 4px;
+  padding-bottom: 6px;
+}
+.crm-insight-activity::-webkit-scrollbar { height: 9px; }
+.crm-insight-activity::-webkit-scrollbar-track { background: #f5f7fa; border-radius: 8px; }
+.crm-insight-activity::-webkit-scrollbar-thumb { background: #cbd2da; border-radius: 8px; }
+.crm-insight-activity::-webkit-scrollbar-thumb:hover { background: #b5bec9; }
+.crm-insight-activity > button { flex: 1 0 52px; min-width: 52px; }
+.crm-insight-activity small { font-size: 11px; }

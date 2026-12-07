@@ -176,3 +176,21 @@ test("cross filters combine seller, opportunity type and proposal status without
   assert.equal(empty.summary.proposals, 0);
   assert.equal(empty.summary.conversion, null);
 });
+
+test('day cross-filter combines with seller, type and status, includes overdue and preserves daily context',()=>{
+ const result=aggregateCrmAnalytics(
+  [o('1'),o('2',{day:'2026-12-02'})],
+  [p('1',{opportunity_id:'1'}),p('2',{opportunity_id:'2',day:'2026-12-02'}),p('3',{day:'2026-12-02',seller:'b'}),p('4',{day:'2026-12-02',status:'cancelled'})],
+  {},range,'a',now,{day:'2026-12-02',type:'1',status:'creating'},
+ );
+ assert.equal(result.summary.proposals,1);
+ assert.equal(result.summary.opportunities,1);
+ assert.equal(result.bySeller[0].count,1);
+ assert.equal(result.types[0].proposals,1);
+ assert.deepEqual(result.statuses,[{name:'creating',value:1}]);
+ assert.ok(result.overdue.every(row=>row.id==='2'));
+ assert.deepEqual(result.daily.map(row=>row.proposals),[1,1]);
+ const empty=aggregateCrmAnalytics([o('1')],[p('1')],{},range,'',now,{day:'2026-12-02'});
+ assert.equal(empty.summary.proposals,0);assert.equal(empty.summary.overdue,0);
+ assert.equal(empty.daily[0].proposals,1);
+});

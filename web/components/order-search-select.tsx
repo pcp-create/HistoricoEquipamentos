@@ -1,10 +1,10 @@
 "use client";
-import EquipmentEditButton from "./equipment-edit-button";
+import {EquipmentEditDialog,type EditedEquipment} from "./equipment-edit-button";
 import ActionNotice from "./action-notice";
 import { matchesSearch } from "@/lib/filters";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, Pencil } from "lucide-react";
 import "./order-search-select.css";
 export type OrderChoice = {
   id: string;
@@ -61,6 +61,8 @@ export default function OrderSearchSelect({
     trigger = useRef<HTMLInputElement>(null),
     list = useRef<HTMLDivElement>(null),
     search = trigger;
+  const [editingEquipment,setEditingEquipment]=useState<OrderChoice|null>(null);
+  const [equipmentEdits,setEquipmentEdits]=useState<Record<string,EditedEquipment>>({});
   const [active,setActive] = useState(-1);
   const [open, setOpen] = useState(false),
     [q, setQ] = useState(""),
@@ -134,11 +136,12 @@ export default function OrderSearchSelect({
       c.abort();
     };
   }, [open, endpoint, q, page, hideId]);
-  const rows = endpoint
+  const sourceRows = endpoint
     ? remote
     : options.filter((r) =>
         matchesSearch(fold(`${r.displayId ?? r.id} ${r.name} ${r.tradeName || ""} ${r.detail || ""}`), fold(q)),
       );
+  const rows=sourceRows.map(row=>equipmentEdits[row.id]?{...row,...equipmentEdits[row.id]}:row);
   const selected = options.find((r) => String(r.id) === String(value));
   function pick(row: OrderChoice) {
     if (row.disabled) return;
@@ -161,7 +164,7 @@ export default function OrderSearchSelect({
         }
       }}
     >
-      <div className={editEquipment ? "order-search-equipment-field" : undefined}><input
+      <div><input
         ref={trigger}
         type="text"
         required={required}
@@ -191,7 +194,8 @@ export default function OrderSearchSelect({
           if(e.key==='Enter'&&open){e.preventDefault();if(!busy){if(active>=0&&rows[active])pick(rows[active]);else if(rows.length===1)pick(rows[0])}}
         }}
       />
-      {editEquipment&&<EquipmentEditButton id={value} compact disabled={disabled} onSaved={equipment=>{setRemote(rows=>rows.map(row=>row.id===equipment.id?{...row,...equipment}:row));onChange({...selected,...equipment});setOpen(false);}}/>}</div>
+      </div>
+      {editingEquipment&&<EquipmentEditDialog id={editingEquipment.id} onClose={()=>setEditingEquipment(null)} onSaved={equipment=>{setEquipmentEdits(current=>({...current,[equipment.id]:equipment}));if(value===equipment.id)onChange({...editingEquipment,...equipment});setEditingEquipment(null);}}/>}
       {open && (
         <div className="order-search-menu">
           {menuHeader && <div className="order-search-menu-header">{menuHeader}</div>}
@@ -253,7 +257,10 @@ export default function OrderSearchSelect({
                 </span>
                 {row.id === value && <Check size={16} />}
               </button>
-              {renderOptionActions && <div className="order-choice-actions">{renderOptionActions(row)}</div>}
+              {(editEquipment||renderOptionActions)&&<div className="order-choice-actions">
+                {editEquipment&&/^\d+$/.test(row.id)&&<button type="button" className="equipment-edit-trigger" aria-label={'Editar equipamento '+row.id} title="Editar equipamento" disabled={disabled||row.disabled} onMouseDown={e=>e.preventDefault()} onClick={e=>{e.preventDefault();e.stopPropagation();setEditingEquipment(row);setOpen(false);}}><Pencil size={16}/></button>}
+                {renderOptionActions?.(row)}
+              </div>}
               </div>
             ))}
           </div>

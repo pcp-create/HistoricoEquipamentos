@@ -13,8 +13,5 @@
 
 .order-choice-row{display:flex;align-items:center}.order-choice-row>button{flex:1;min-width:0}.order-choice-actions{display:flex;gap:4px;flex-wrap:wrap}.order-search-options .order-choice-actions button{width:auto;min-height:44px;padding:8px;gap:4px}.order-choice-actions [role=alert]{max-width:220px;color:#b42318}
 
-.order-search-equipment-field { position:relative; }
-.order-search-select .order-search-equipment-field:has(> .equipment-edit-trigger) > input { padding-right:52px; }
-.order-search-select .order-search-equipment-field > .equipment-edit-trigger { position:absolute; right:4px; top:50%; transform:translateY(-50%); width:36px; height:36px; min-height:36px; padding:0; margin:0; border:0; background:transparent; border-radius:6px; }
-.order-search-select .order-search-equipment-field > .equipment-edit-trigger:hover:not(:disabled) { background:#edf5fc; }
-.order-search-select .order-search-equipment-field > .equipment-edit-trigger:focus-visible { outline:2px solid #246397; outline-offset:1px; }
+.order-search-select .order-choice-actions .equipment-edit-trigger {width:36px;min-width:36px;min-height:36px;height:36px;justify-content:center;padding:8px;margin:0 4px;border:0;background:transparent;color:#245f96}
+.order-search-select .order-choice-actions .equipment-edit-trigger:hover {background:#e1edfa}

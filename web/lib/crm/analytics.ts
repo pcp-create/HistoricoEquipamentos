@@ -19,6 +19,7 @@ export async function crmAnalytics(
   status = "",
   estimator = "",
   sellerScope = "",
+  day = "",
 ) {
   if (
     ![30, 90, 365].includes(days) ||
@@ -31,6 +32,7 @@ export async function crmAnalytics(
   const now = new Date(),
     range = analyticsRange(days, now),
     db = scopedCrmDatabase(sellerScope);
+  if(day && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < range.start || day > range.end || Number.isNaN(Date.parse(day)) || new Date(day).toISOString().slice(0,10)!==day))throw new CrmError("Data dos indicadores inválida.");
   const [opportunities, proposals, settings] = await Promise.all([
     db.query<AnalyticsOpportunity>(
       `SELECT o.id,(o.created_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS day,o.type_id::text,t.name type_name,${opportunitySellerIdSql} seller,${opportunitySellerNameSql} seller_name,
@@ -58,6 +60,6 @@ export async function crmAnalytics(
     range,
     seller.toLowerCase(),
     now.getTime(),
-    { type, status, estimator: estimator.toLowerCase() },
+    { type, status, day, estimator: estimator.toLowerCase() },
   );
 }

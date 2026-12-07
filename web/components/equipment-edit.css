@@ -18,3 +18,10 @@
 .equipment-edit-dialog header { align-items:flex-start; }
 .equipment-edit-dialog header>button { width:44px;height:44px;flex:0 0 44px;padding:10px; }
 .equipment-edit-dialog .equipment-edit-hint { font-size:12px;line-height:1.5;background:#f4f8fc;padding:10px 12px;border-radius:8px;margin:0 0 18px; }
+
+.equipment-choice-edit-row {display:flex;align-items:center;gap:6px;min-width:0}
+.equipment-choice-edit-row>button:first-child {flex:1;min-width:0}
+.equipment-choice-edit-row>button.equipment-edit-trigger {flex:0 0 36px;width:36px;min-height:36px;height:36px;padding:8px;margin:0;border:0;background:transparent;display:inline-flex;align-items:center;justify-content:center;color:#245f96}
+.equipment-choice-edit-row>button.equipment-edit-trigger:hover {background:#edf5fc}
+
+.equipment-choice-edit-row>.equipment-edit-trigger svg {position:static;flex-shrink:0}

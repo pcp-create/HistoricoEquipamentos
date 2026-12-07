@@ -1,0 +1,30 @@
+.sales-map {border:1px solid #d5e2ef;border-radius:14px;background:#fff;padding:18px;color:#294d6a}
+.sales-map-toolbar,.sales-map-legend {display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.sales-map-toolbar {justify-content:space-between}
+.sales-map-legend>span {display:inline-flex;align-items:center;gap:7px;font-size:13px}
+.sales-map-legend i {display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%}
+.sales-map-layout {display:flex;gap:14px}
+.sales-map-canvas {height:580px;min-height:360px;flex:1;min-width:0;border-radius:10px;z-index:0}
+.sales-map-marker-group {display:flex;gap:4px;align-items:center}
+.sales-map-pin {display:inline-flex;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;min-width:0;min-height:0;margin:0;width:36px;height:36px;flex-shrink:0;border:2px solid #fff;border-radius:50%;padding:2px;box-shadow:0 2px 6px #173e6066;cursor:pointer;font-size:10px;font-weight:700}
+.sales-map-pin:hover {transform:translateY(-3px)}
+.sales-map-pin:focus-visible {outline:3px solid #152d49;outline-offset:2px}
+.sales-map-selection {width:340px;max-height:580px;overflow:auto}
+.sales-map-selection header {display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sales-map-order {display:grid;gap:7px;padding:14px 0;border-bottom:1px solid #d5e2ef;font-size:13px;overflow-wrap:anywhere}
+.sales-map-order>span,.sales-map-order>small {color:#59728a}
+.sales-map-missing {margin-top:16px}
+.sales-map-missing summary {cursor:pointer;font-weight:600}
+.cr-view-toggle {display:flex;gap:8px;margin:16px 0}
+.cr-view-toggle button {display:inline-flex;align-items:center;gap:8px}
+.cr-view-toggle button[aria-pressed=true] {background:#245f96;color:white;border-color:#245f96}
+@media(max-width:760px){.sales-map {padding:12px}.sales-map-layout{flex-direction:column}.sales-map-canvas{height:460px;flex:auto}.sales-map-selection{width:auto;max-height:360px}.sales-map-legend{gap:10px}}
+
+.sales-map-pin.sales-map-pin-compact {width:26px;height:26px;font-size:11px;padding:0}
+
+.sales-map-pin {position:relative;overflow:visible}
+.sales-map-workshop-badge {position:absolute;top:-7px;right:-5px;display:flex;align-items:center;justify-content:center;width:18px;height:18px;box-sizing:border-box;border:1px solid #c8d7e6;border-radius:50%;background:#fff;color:#294d6a;box-shadow:0 1px 3px #173e6033;pointer-events:none}
+.sales-map-workshop-badge svg {width:12px;height:12px}
+.sales-map-order>.sales-map-workshop-note {display:flex;align-items:flex-start;gap:6px;color:#166e73;font-weight:600}
+.sales-map-workshop-note>svg {flex-shrink:0;margin-top:2px}
+.sales-map-workshop-key {color:#294d6a}

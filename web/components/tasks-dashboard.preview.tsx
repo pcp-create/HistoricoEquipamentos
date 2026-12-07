@@ -3,7 +3,7 @@ import ModuleHeaderActions from "./module-header-actions";
 import {useSessionAccess} from "./session-access";
 import UnifiedCalendar from "./unified-calendar";
 import ActionNotice from "./action-notice";
-import {operationTask,manuallyCompletableTask,proposalReviewTask} from "@/lib/tasks/completion-policy";
+import {operationTask,manuallyCompletableTask,proposalReviewTask,opportunityTask} from "@/lib/tasks/completion-policy";
 import TaskNoteDescription from "./task-note-description";
 import { taskOriginGroup } from "@/lib/tasks/origin-group";
 import {crmReviewProposalPath,crmOpportunityPath} from "@/lib/tasks/crm-review-link";
@@ -674,6 +674,10 @@ export function TaskDrawer({
               </div>
             </section>
           </aside>
+          {t.status !== "completed" && opportunityTask(t) && <footer className="task-completion-footer">
+            <button type="button" className="button task-close-action" onClick={()=>onClose()}><X size={17}/>Fechar</button>
+            <p className="task-completion-help">Esta tarefa acompanha a oportunidade. O encerramento ocorre pela análise da perda ou após o faturamento das OSs e a revisão da programação.</p>
+          </footer>}
           {t.status !== "completed" && manuallyCompletableTask(t) && (
             <footer className="task-completion-footer">
               <button type="button" className="button task-close-action" disabled={busy} onClick={()=>onClose()}><X size={17}/>Fechar</button>

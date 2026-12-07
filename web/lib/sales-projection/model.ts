@@ -207,6 +207,7 @@ export function projection(
       fields: {
         status: p.status,
         orderType: String(p.tipoNome || ""),
+        serviceType: String(p.tipoAtendimentoNome || ""),
         flowStatus: String(p.statusLancamentoNome || ""),
         expected: String(p.dataEntregaPrevista || "").slice(0, 10),
         modality:
