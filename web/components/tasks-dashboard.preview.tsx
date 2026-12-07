@@ -139,6 +139,16 @@ function waiting(t: any) {
     : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 async function api(url: string, body?: unknown, signal?: AbortSignal) {
+  const action=body as any;
+  if(url==='/api/tasks'&&action&&(action.action==='move'&&action.column==='completed'||action.action==='approval_close')){
+    const current=await api('/api/tasks?id='+encodeURIComponent(action.id),undefined,signal);
+    if(!current.canComplete)throw Error('Somente o responsável pela tarefa, administradores e gestores podem concluí-la. Use Fechar para sair sem encerrar o processo.');
+    if(current.requiresCompletionConfirmation){
+      if(!window.confirm(`Deseja realmente concluir a tarefa de ${current.task.assignee_name||current.task.assigned_to||'responsável não definido'}? Esse processo será encerrado.`))throw Error('Conclusão cancelada. A tarefa permanece aberta.');
+      body={...action,confirmedAssignee:current.task.assigned_to||''};
+    }
+  }
+
   const r = await apiFetch(
     url,
     body
@@ -666,14 +676,17 @@ export function TaskDrawer({
           </aside>
           {t.status !== "completed" && manuallyCompletableTask(t) && (
             <footer className="task-completion-footer">
+              <button type="button" className="button task-close-action" disabled={busy} onClick={()=>onClose()}><X size={17}/>Fechar</button>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || !data.canComplete}
+                title={!data.canComplete ? "Somente o responsável, administradores e gestores podem concluir esta tarefa." : undefined}
                 className="task-complete-action"
                 onClick={() => void save("move")}
               >
                 <CircleCheck size={17}/>Concluir tarefa
               </button>
+              {!data.canComplete&&<p className="task-completion-help">Esta tarefa está com outro responsável. Use Fechar para sair sem encerrar o processo.</p>}
             </footer>
           )}
         </div>

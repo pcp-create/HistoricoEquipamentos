@@ -2,7 +2,7 @@ import {commercialStageName} from './process-flow';
 import {hydrateTaskProcesses,taskHasCommercialProcess} from './process-store';
 import {taskProposalLinks} from './proposal-links';
 import {priceManager} from '../crm/price-manager';
-import {operationTask,proposalReviewTask} from './completion-policy';
+import {operationTask,proposalReviewTask,taskCompletionAccess} from './completion-policy';
 import {releaseSchedule} from '../service-scheduling/release';
 import {recordWorkshopTaskEvent} from "../workshop/task-history";
 import {repairOrderReportTasks} from "./order-task-repair";
@@ -339,7 +339,8 @@ export async function taskDetail(id: string, user?: AuthUser) {
         suffix,
     );
   }
-  return { task, notes, attachments, notifications, approvalCorrection:task.task_type==='approval'?(await database().query("SELECT id::text FROM web_tasks t WHERE to_jsonb(t)->>'approval_parent_id'=$1::text",[id])).rows[0]?.id:null, canRetryApproval:task.task_type==='approval'&&task.approval_state==='rejected'&&task.created_by===user?.email, canDecideApproval: task.task_type === "approval" && task.approval_state === "pending" && task.assigned_to === user?.email, canCloseApproval: !task.source_key?.startsWith("manual:crm-loss:") && task.task_type === "approval" && task.approval_state !== "pending" && task.created_by === user?.email && task.status !== "completed" };
+  const completionAccess=taskCompletionAccess(task,user?.email||'',(await database().query('SELECT * FROM web_user_access WHERE email=$1',[user?.email])).rows[0]);
+  return { ...completionAccess, task, notes, attachments, notifications, approvalCorrection:task.task_type==='approval'?(await database().query("SELECT id::text FROM web_tasks t WHERE to_jsonb(t)->>'approval_parent_id'=$1::text",[id])).rows[0]?.id:null, canRetryApproval:task.task_type==='approval'&&task.approval_state==='rejected'&&task.created_by===user?.email, canDecideApproval: task.task_type === "approval" && task.approval_state === "pending" && task.assigned_to === user?.email, canCloseApproval: !task.source_key?.startsWith("manual:crm-loss:") && task.task_type === "approval" && task.approval_state !== "pending" && task.created_by === user?.email && task.status !== "completed" };
 }
 export async function updateTask(body: any, user: AuthUser, transaction?: PoolClient) {
   const id = idValue(body?.id);
@@ -373,6 +374,11 @@ export async function updateTask(body: any, user: AuthUser, transaction?: PoolCl
       throw new TaskConflict(
         "A tarefa foi atualizada. Recarregue antes de salvar.",
       );
+    if(body.action==='move'&&body.column==='completed'||body.action==='approval_close'){
+      const access=taskCompletionAccess(t,user.email,(await c.query('SELECT * FROM web_user_access WHERE email=$1',[user.email])).rows[0]);
+      if(!access.canComplete)throw new TaskInputError('Somente o responsável pela tarefa, administradores e gestores podem concluí-la. Use Fechar para sair sem encerrar o processo.');
+      if(access.requiresCompletionConfirmation&&body.confirmedAssignee!==(t.assigned_to||''))throw new TaskInputError('Confirme a conclusão da tarefa de outro responsável. Esse processo será encerrado.');
+    }
     if(proposalReviewTask(t)&&(body.action==='reopen'||body.action==='move'&&body.column==='completed'||body.action==='approval_close'))throw new TaskInputError('Finalize a revisão na proposta. Esta tarefa não pode ser concluída manualmente durante a revisão.');
     if(operationTask(t)&&(body.action==='reopen'||body.action==='move'&&body.column==='completed'||t.status==='completed'&&['update','move','stage'].includes(body.action)))throw new TaskInputError('Tarefas de operações são concluídas automaticamente quando a operação atinge o status Revisado.');
     if(t.source_key.startsWith('time-request:')&&['move','reopen','update','stage'].includes(body.action))throw new TaskInputError('Esta tarefa deve ser analisada pelo botão Aprovar Solicitação ou Rejeitar Solicitação.');
@@ -612,10 +618,10 @@ export async function updateTask(body: any, user: AuthUser, transaction?: PoolCl
   } finally {
     if (!transaction) c.release();
   }
-  if (transaction) return { task: (await c.query("SELECT id,status FROM web_tasks WHERE id=$1", [id!])).rows[0], notes: [], attachments: [], notifications: [], approvalCorrection:null,canRetryApproval:false,canDecideApproval:false, canCloseApproval:false };
+  if (transaction) return { task: (await c.query("SELECT id,status FROM web_tasks WHERE id=$1", [id!])).rows[0], notes: [], attachments: [], notifications: [], approvalCorrection:null,canRetryApproval:false,canDecideApproval:false, canCloseApproval:false,canComplete:false,requiresCompletionConfirmation:false };
   const updated = (await database().query("SELECT * FROM web_tasks WHERE id=$1",[id])).rows[0];
   if (!canViewTask(updated,user.email,await taskAdministrator(user.email)))
-    return {task:restrictedTaskSummary(updated),notes:[],attachments:[],notifications:[],approvalCorrection:null,canRetryApproval:false,canDecideApproval:false,canCloseApproval:false};
+    return {task:restrictedTaskSummary(updated),notes:[],attachments:[],notifications:[],approvalCorrection:null,canRetryApproval:false,canDecideApproval:false,canCloseApproval:false,canComplete:false,requiresCompletionConfirmation:false};
   return taskDetail(id, user);
 }
 export async function attachTask(id: string, file: File, user: AuthUser) {
@@ -784,8 +790,8 @@ export async function createTask(body: any, user: AuthUser, transaction?: PoolCl
   } finally {
     if (!transaction) c.release();
   }
-  if (transaction) return { task: (await c.query("SELECT id,status FROM web_tasks WHERE id=$1", [id!])).rows[0], notes: [], attachments: [], notifications: [], approvalCorrection:null,canRetryApproval:false,canDecideApproval:false, canCloseApproval:false };
-  if (body.restricted && !canViewTask({restricted:true,assigned_to:body.assignedTo},user.email,await taskAdministrator(user.email))) return { task: restrictedTaskSummary({id:id!,status:"not_started"}), notes:[],attachments:[],notifications:[],approvalCorrection:null,canRetryApproval:false,canDecideApproval:false,canCloseApproval:false };
+  if (transaction) return { task: (await c.query("SELECT id,status FROM web_tasks WHERE id=$1", [id!])).rows[0], notes: [], attachments: [], notifications: [], approvalCorrection:null,canRetryApproval:false,canDecideApproval:false, canCloseApproval:false,canComplete:false,requiresCompletionConfirmation:false };
+  if (body.restricted && !canViewTask({restricted:true,assigned_to:body.assignedTo},user.email,await taskAdministrator(user.email))) return { task: restrictedTaskSummary({id:id!,status:"not_started"}), notes:[],attachments:[],notifications:[],approvalCorrection:null,canRetryApproval:false,canDecideApproval:false,canCloseApproval:false,canComplete:false,requiresCompletionConfirmation:false };
   return taskDetail(id!, user);
 }
 

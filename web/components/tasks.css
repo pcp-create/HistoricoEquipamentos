@@ -1035,3 +1035,7 @@
 .task-proposal-action .task-proposal-action-button:hover:not(:disabled) { background: #deecfc; border-color: #6f9fcd; }
 .task-proposal-action-button:focus-visible { outline: 3px solid #2878bd; outline-offset: 2px; }
 @media (max-width: 480px) { .task-proposal-action .task-proposal-action-button { width: 100%; } }
+
+.task-completion-footer{display:flex;gap:12px;align-items:center}.task-completion-footer .task-close-action,.task-completion-footer .task-complete-action{flex:1;width:auto;min-width:0;justify-content:center}
+
+.task-completion-footer{flex-wrap:wrap}.task-completion-help{flex-basis:100%;margin:0;color:#61758a;font-size:13px}.task-completion-footer button:disabled{opacity:.55}
