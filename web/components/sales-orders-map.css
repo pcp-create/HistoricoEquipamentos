@@ -28,3 +28,49 @@
 .sales-map-order>.sales-map-workshop-note {display:flex;align-items:flex-start;gap:6px;color:#166e73;font-weight:600}
 .sales-map-workshop-note>svg {flex-shrink:0;margin-top:2px}
 .sales-map-workshop-key {color:#294d6a}
+
+.sales-route {padding:12px;border:1px solid #d5e2ef;border-radius:10px;background:#f7faff;margin-bottom:16px;font-size:13px}
+.sales-route header>strong {display:flex;align-items:center;gap:7px}
+.sales-route p {margin:10px 0;line-height:1.5}
+.sales-route-stops {list-style:none;padding:0;margin:12px 0}
+.sales-route-stops li {display:flex;align-items:flex-start;gap:8px;padding:10px 0;border-bottom:1px solid #d5e2ef}
+.sales-route-stops li>div:first-of-type {display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
+.sales-route-number {display:inline-flex;align-items:center;justify-content:center;background:#dc2626;color:white;border:2px solid white;border-radius:50%;width:24px;height:24px;flex-shrink:0;font-size:12px;font-weight:700;box-shadow:0 1px 4px #173e6066;box-sizing:border-box}
+.sales-route-actions {display:flex;gap:3px;flex-wrap:wrap;width:56px}
+.sales-route-actions button {display:flex;align-items:center;justify-content:center;border:1px solid #d5e2ef;background:white;border-radius:5px;padding:3px;width:25px;height:26px;min-height:0}
+.sales-route button:disabled {opacity:.45;cursor:not-allowed}
+.sales-route-return {display:flex!important;flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;margin:12px 0;text-align:left}
+.sales-route-return input {flex:0 0 16px;width:16px!important;height:16px!important;margin:0!important}
+.sales-route-result {display:grid;gap:8px;margin-top:14px}
+.sales-route-result>strong {font-size:18px}
+.sales-route-result ol {padding:0;list-style:none;margin:0}
+.sales-route-result li {display:flex;justify-content:space-between;padding:6px 0}
+.sales-route small {display:block;margin-top:8px;color:#59728a}
+.sales-route-warning {background:#fff3da;padding:8px;border-radius:6px}
+.sales-map-toolbar button[aria-pressed=true] {background:#245f96;color:white}
+.sales-route-editor {margin:12px 0;border-block:1px solid #d5e2ef;padding:10px 0}
+.sales-route-editor summary {cursor:pointer;font-weight:600}
+.sales-route-editor summary svg {vertical-align:middle;margin-right:5px}
+.sales-route-editor>div {display:grid;gap:8px;margin-top:12px}
+.sales-route-editor label {display:grid;gap:5px;font-size:12px}
+.sales-route-editor input,.sales-route-editor select {box-sizing:border-box;width:100%;min-width:0;padding:8px;border:1px solid #c8d7e6;border-radius:6px;background:white;color:#294d6a}
+.sales-route-search-results {padding:0;list-style:none;margin:0;max-height:180px;overflow:auto}
+.sales-route-search-results button {text-align:left;width:100%;padding:8px;background:white;border:1px solid #d5e2ef;border-radius:5px;color:#294d6a;font-size:12px}
+.sales-route-search-results button[aria-pressed=true] {border-color:#dc2626;background:#fff1f2}
+.sales-map-branch-icon {width:30px;height:30px;box-sizing:border-box;border:2px solid white;border-radius:8px;background:#164e63;color:white;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px #173e6066}
+.sales-map-branch-icon svg {width:20px;height:20px}
+.sales-map-branch-label {font-size:11px;font-weight:700;color:#164e63;border:1px solid #c8d7e6;box-shadow:0 1px 3px #173e6022;padding:2px 6px}
+.sales-map-branch-popup {display:grid;gap:8px;color:#294d6a;min-width:200px}
+.sales-map-branch-popup p {margin:0!important;font-size:12px}
+.sales-map-branch-popup .button {font-size:12px;padding:7px}
+.sales-map-branch-popup button:disabled {opacity:.5;cursor:not-allowed}
+.sales-map-branch-key {color:#164e63}
+.sales-saved-routes {margin:12px 0;padding:10px 0;border-top:1px solid #d5e2ef}
+.sales-saved-routes label {display:grid;gap:5px;font-size:12px}
+.sales-saved-routes input {box-sizing:border-box;width:100%;padding:8px;border:1px solid #c8d7e6;border-radius:6px;color:#294d6a;background:white}
+.sales-saved-actions {display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sales-saved-actions .button {padding:7px;font-size:12px}
+.sales-saved-routes ul {list-style:none;padding:0;max-height:220px;overflow:auto}
+.sales-saved-routes li {display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #d5e2ef;padding:7px 0;overflow-wrap:anywhere}
+.sales-route-vehicle {display:grid;gap:6px;margin:12px 0;font-size:13px}
+.sales-route-vehicle select {width:100%;box-sizing:border-box;padding:8px;border:1px solid #c8d7e6;border-radius:6px;background:white;color:#294d6a}

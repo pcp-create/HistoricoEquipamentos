@@ -1,12 +1,15 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type * as Leaflet from 'leaflet';
-import {CalendarDays,Receipt,Package,BriefcaseBusiness,ShoppingCart,CircleHelp,LocateFixed,X,Wrench} from 'lucide-react';
+import {CalendarDays,Receipt,Package,BriefcaseBusiness,ShoppingCart,CircleHelp,LocateFixed,X,Wrench,Route,House} from 'lucide-react';
 import {clusterMapPoints} from '@/lib/service-scheduling/map-clusters';
 import {salesMapOwners,salesMapOwner,salesMapGroups,salesOrderMapKey,type SalesMapLocation} from '@/lib/sales-projection/map-model';
 import {positionLabel,validPoint} from '@/lib/service-scheduling/map-model';
 import type {Detail} from '@/lib/sales-projection/model';
 import OrderDetailLink from './order-detail-link';
+import {salesMapBranches} from '@/lib/sales-projection/branches';
+import SalesMapRoute,{type RouteStop} from './sales-map-route';
+import {MAX_ROUTE_STOPS} from '@/lib/sales-projection/routing';
 import 'leaflet/dist/leaflet.css';
 import './sales-orders-map.css';
 const icons={calendar:CalendarDays,receipt:Receipt,box:Package,briefcase:BriefcaseBusiness,cart:ShoppingCart,help:CircleHelp};
@@ -27,15 +30,18 @@ function markerIcon(owner:string){
 type Entry={row:Detail;location:SalesMapLocation};
 export default function SalesOrdersMap({rows,period,refresh=0}:{rows:Detail[];period:string;refresh?:number}){
  const [locations,setLocations]=useState<SalesMapLocation[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[retry,setRetry]=useState(0),[selected,setSelected]=useState<string[]>([]);
+ const [routing,setRouting]=useState(false),[stops,setStops]=useState<RouteStop[]>([]);
+ const initiallyFramed=useRef(false);
  const canvas=useRef<HTMLDivElement>(null),map=useRef<Leaflet.Map|null>(null);
  const [ready,setReady]=useState(false),lib=useRef<typeof Leaflet|null>(null);
  useEffect(()=>{
-  const controller=new AbortController();setLoading(true);setLocations([]);setSelected([]);setError('');
+  const controller=new AbortController();setLoading(true);setLocations([]);setStops([]);setSelected([]);setError('');
   fetch('/api/sales-projection/map?period='+encodeURIComponent(period),{signal:controller.signal,cache:'no-store'}).then(async r=>{const b=await r.json().catch(()=>null);if(!r.ok||!Array.isArray(b?.locations))throw Error(b?.error||'Não foi possível carregar as localizações. Tente novamente em instantes.');if(!controller.signal.aborted)setLocations(b.locations);}).catch(e=>{if(!controller.signal.aborted)setError(e.message);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
   return()=>controller.abort();
  },[period,refresh,retry]);
  const entries=useMemo(()=>{const byKey=new Map(locations.map(l=>[l.key,l]));return rows.map(row=>({row,location:byKey.get(salesOrderMapKey(row))||{key:salesOrderMapKey(row),latitude:null,longitude:null,address:'',precision:null,reason:'Localidade ainda não coletada'}}));},[rows,locations]);
  const located=useMemo(()=>entries.filter(e=>validPoint(e.location.latitude,e.location.longitude)),[entries]);
+ useEffect(()=>{setStops(previous=>previous.filter(s=>s.custom||located.some(e=>e.location.key===s.key)));},[located]);
  const missing=entries.filter(e=>!validPoint(e.location.latitude,e.location.longitude));
  const chosen=entries.filter(e=>selected.includes(salesOrderMapKey(e.row)));
  useEffect(()=>{
@@ -48,6 +54,37 @@ export default function SalesOrdersMap({rows,period,refresh=0}:{rows:Detail[];pe
   }).catch(()=>{if(!disposed)setError('Não foi possível iniciar o mapa. Tente abrir a visão novamente.');});
   return()=>{disposed=true;resize?.disconnect();map.current?.remove();map.current=null;};
  },[]);
+ useEffect(()=>{
+  const m=map.current,L=lib.current;if(!ready||!m||!L)return;
+  const layer=L.layerGroup().addTo(m);
+  for(const branch of salesMapBranches){
+   const icon=document.createElement('div');icon.className='sales-map-branch-icon';
+   const svg=markerIcon('Outro');svg.querySelector('path')!.setAttribute('d','M3 10 12 3l9 7v11h-6v-7H9v7H3V10Z');icon.append(svg);
+   const content=document.createElement('div');content.className='sales-map-branch-popup';
+   const title=document.createElement('strong');title.textContent=branch.name;
+   const address=document.createElement('p');address.textContent=branch.address;content.append(title,address);
+   const key='branch:'+branch.id;
+   const add=(origin:boolean)=>{
+    setRouting(true);
+    setStops(previous=>{
+     const others=previous.filter(s=>s.key!==key);
+     if(others.length>=MAX_ROUTE_STOPS)return previous;
+     const stop:RouteStop={key,custom:true,label:branch.name,customer:'Estabelecimento',address:branch.address,latitude:branch.latitude,longitude:branch.longitude,precision:branch.precision,reason:''};
+     return origin?[stop,...others]:[...others,stop];
+    });m.closePopup();
+   };
+   for(const [label,origin] of [['Usar como partida',true],['Adicionar à rota',false]] as const){
+    const button=document.createElement('button');button.type='button';button.className='button';button.textContent=label;
+    button.disabled=stops.length>=MAX_ROUTE_STOPS&&!stops.some(s=>s.key===key);button.onclick=()=>add(origin);content.append(button);
+   }
+   if(stops.length>=MAX_ROUTE_STOPS){const note=document.createElement('small');note.textContent='Limite de 10 paradas por rota.';content.append(note);}
+   const name=document.createElement('span');name.textContent=branch.name;
+   L.marker([branch.latitude,branch.longitude],{title:'Estabelecimento: '+branch.name,zIndexOffset:500,icon:L.divIcon({html:icon,className:'sales-map-branch-marker',iconSize:[30,30],iconAnchor:[15,15]})})
+    .bindTooltip(name,{permanent:true,direction:'bottom',offset:[0,15],className:'sales-map-branch-label'})
+    .bindPopup(content,{autoPan:false}).addTo(layer);
+  }
+  return()=>{layer.remove();};
+ },[ready,stops]);
  function fit(){const m=map.current,L=lib.current;if(m&&L&&located.length)m.fitBounds(L.latLngBounds(located.map(e=>[e.location.latitude!,e.location.longitude!])),{padding:[85,65],maxZoom:14});}
  useEffect(()=>{
   const m=map.current,L=lib.current;if(!ready||!m||!L)return;
@@ -77,7 +114,9 @@ export default function SalesOrdersMap({rows,period,refresh=0}:{rows:Detail[];pe
     L.marker(m.layerPointToLatLng([group.x,group.y]),{keyboard:false,icon:L.divIcon({html:content,className:'sales-map-marker',iconSize:[groups.length*(size+4)-4,size],iconAnchor:[(groups.length*(size+4)-4)/2,size/2]})}).addTo(layer);
    }
   };
-  m.on('zoomend moveend',draw);fit();draw();
+  m.on('zoomend moveend',draw);
+  if(!initiallyFramed.current&&located.length){initiallyFramed.current=true;fit();}
+  draw();
   return()=>{m.off('zoomend moveend',draw);layer.remove();};
  },[ready,located]);
  function orderCard({row,location}:Entry){return <article key={salesOrderMapKey(row)} className="sales-map-order">
@@ -91,13 +130,14 @@ export default function SalesOrdersMap({rows,period,refresh=0}:{rows:Detail[];pe
   <span>R$ {row.amount.toLocaleString('pt-BR',{minimumFractionDigits:2})} · Entrega: {String(row.fields?.expected||row.date||'Não informada').split('-').reverse().join('/')}</span>
   <span>{location.address||location.reason}</span>
   {location.precision&&<small>{positionLabel(location.precision)}</small>}
+  {routing&&validPoint(location.latitude,location.longitude)&&<button className="button" type="button" disabled={!stops.some(s=>s.key===location.key)&&stops.length>=MAX_ROUTE_STOPS} onClick={()=>setStops(previous=>previous.some(s=>s.key===location.key)?previous.filter(s=>s.key!==location.key):previous.length<MAX_ROUTE_STOPS?[...previous,{...location,label:`OS-${row.fields?.number||row.id}`,customer:row.name}]:previous)}>{stops.some(s=>s.key===location.key)?'Remover da rota':'Adicionar à rota'}</button>}
  </article>;}
  return <section className="sales-map" aria-label="Mapa das OSs de vendas">
-  <div className="sales-map-toolbar"><div className="sales-map-legend">{Object.keys(salesMapOwners).filter(o=>o!=='Outro'||rows.some(r=>salesMapOwner(r)==='Outro')).map(owner=><span key={owner}><i style={{background:salesMapOwners[owner].color,color:owner==='Planejamento'?'#422006':'white'}}><OwnerIcon owner={owner}/></i>{owner}</span>)}<span className="sales-map-workshop-key"><Wrench size={15} aria-hidden="true"/>Equipamento em oficina</span></div><button type="button" className="button" onClick={fit} disabled={!located.length}><LocateFixed size={17}/>Enquadrar OSs</button></div>
+  <div className="sales-map-toolbar"><div className="sales-map-legend">{Object.keys(salesMapOwners).filter(o=>o!=='Outro'||rows.some(r=>salesMapOwner(r)==='Outro')).map(owner=><span key={owner}><i style={{background:salesMapOwners[owner].color,color:owner==='Planejamento'?'#422006':'white'}}><OwnerIcon owner={owner}/></i>{owner}</span>)}<span className="sales-map-branch-key"><House size={17} aria-hidden="true"/>Estabelecimentos</span><span className="sales-map-workshop-key"><Wrench size={15} aria-hidden="true"/>Equipamento em oficina</span></div><button type="button" className="button" aria-pressed={routing} onClick={()=>setRouting(v=>!v)}><Route size={17}/>{routing?"Fechar rota":"Montar rota"}</button><button type="button" className="button" onClick={fit} disabled={!located.length}><LocateFixed size={17}/>Enquadrar OSs</button></div>
   <p role="status">{loading?'Carregando localizações…':error?'Localizações indisponíveis':located.length+' de '+rows.length+' OSs no mapa · '+missing.length+' sem localização'}</p>
   {error&&<div role="alert">{error} <button type="button" className="button" onClick={()=>setRetry(n=>n+1)}>Tentar novamente</button></div>}
   <div className="sales-map-layout"><div ref={canvas} className="sales-map-canvas"/>
-  {!!chosen.length&&<aside className="sales-map-selection" aria-label="OSs selecionadas no mapa"><header><strong>{chosen.length} OSs selecionadas</strong><button type="button" className="button" aria-label="Fechar detalhes do mapa" onClick={()=>setSelected([])}><X size={18}/></button></header>{chosen.map(orderCard)}</aside>}</div>
+  {(routing||!!chosen.length)&&<aside className="sales-map-selection" aria-label="OSs selecionadas no mapa"><>{routing&&<SalesMapRoute stops={stops} onChange={setStops} period={period} map={ready?map.current:null} lib={lib.current}/>}</><header><strong>{chosen.length} OSs selecionadas</strong><button type="button" className="button" aria-label="Fechar detalhes do mapa" onClick={()=>setSelected([])}><X size={18}/></button></header>{chosen.map(orderCard)}</aside>}</div>
   {!loading&&!error&&!rows.length&&<p>Nenhuma OS para os filtros selecionados.</p>}
   {!loading&&!error&&missing.length>0&&<details className="sales-map-missing"><summary>OSs sem localização ({missing.length})</summary><p>Estas OSs não possuem endereço com coordenadas válidas. As localizações cadastradas na programação são compartilhadas com este mapa.</p>{missing.map(orderCard)}</details>}
  </section>;
