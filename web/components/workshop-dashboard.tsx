@@ -42,7 +42,7 @@ export default function WorkshopDashboard({visits,external=false,externalRows,on
      'Previsão':r.expected_at?date(r.expected_at):'','Previsão vencida':r.late?'Sim':'Não',
      ...(!external?{'Quantidade de OSs':m.orders.length,'Quantidade de tarefas':m.tasks.length,
       'Componente em terceiro':m.external?.some((e:any)=>!e.returned_at)?'Sim':'Não',
-      'Aprovado (R$)':value('approved'),'Em orçamento (R$)':value('quotation'),'Custo (R$)':value('cost'),
+      'Aprovado (R$)':value('approved'),'Em Proposta (R$)':value('quotation'),'Custo (R$)':value('cost'),
       'Equipamento vinculado':m.equipment_id?'Sim':'Não',
       'Valores não informados':!f||f.missing||Object.values(f.breakdown||{}).some((v:any)=>v.missing>0)?'Sim':'Não'}:{})
     };

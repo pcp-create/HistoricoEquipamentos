@@ -63,19 +63,14 @@ export default function WorkshopFinancialDetails({
           </p>
           {!!data.financial.quotes?.length && (
             <div className="ws-open-quotes">
-              <h4>Orçamentos M8 em aberto</h4>
+              <h4>Propostas do CRM em aberto</h4>
               {data.financial.quotes.map((q: any) => (
                 <a
                   key={q.company + ":" + q.id}
-                  href={
-                    "/orcamentos?number=" +
-                    encodeURIComponent(q.number) +
-                    "&company=" +
-                    q.company
-                  }
+                  href={`/crm/propostas/${q.id}`}
                 >
                   <span>
-                    {q.number} · Empresa {q.company}
+                    {q.number} · {q.title}
                   </span>
                   <b>{money(q.amount)}</b>
                 </a>

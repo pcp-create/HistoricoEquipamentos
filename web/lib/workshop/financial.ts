@@ -7,6 +7,8 @@ export type WorkshopFinancialOrder = {
   amount: number | null;
 };
 export type WorkshopFinancialQuote = {
+  source?: "crm";
+  title?: string;
   id: string;
   company: number;
   number: string;
@@ -93,7 +95,7 @@ export function workshopFinancial(
   const openQuotes = [
     ...new Map(
       quotes
-        .filter((q) => isOpenWorkshopQuote(q.status))
+        .filter((q) => q.source === "crm" ? ["creating","in_review","reviewed","sent","negotiation","converting"].includes(q.status) : isOpenWorkshopQuote(q.status))
         .map((q) => [`${q.company}:${q.id}`, { ...q }]),
     ).values(),
   ];

@@ -34,9 +34,9 @@ export default function WorkshopValue({
     },
     {
       id: "quotation",
-      label: "Em orçamento",
+      label: "Em Proposta",
       value: values.quotation,
-      description: "Orçamentos M8 vinculados em aberto",
+      description: "Propostas abertas do CRM vinculadas ao equipamento",
     },
     {
       id: "cost",
