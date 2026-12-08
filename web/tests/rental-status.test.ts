@@ -134,3 +134,16 @@ test("active workshop takes precedence over stock and commitments and identifies
  assert.equal(resolveRentalStatus([order(20)],1,null).key,"available");
  assert.equal(resolveRentalStatus([order(8)],1,null).key,"rented");
 });
+
+test('cost orders reserve the machine when stock confirms commitment without availability',()=>{
+ for(const type of [20,21]){
+  const result=resolveRentalStatus([order(type,'Pendente','15575')],1,null,0);
+  assert.equal(result.key,'reserved');assert.equal(result.order,'15575');assert.equal(result.contract,undefined);
+  for(const available of [1,null,NaN])assert.equal(resolveRentalStatus([order(type)],1,null,available).key,'available');
+  assert.equal(resolveRentalStatus([order(type)],0,null,0).key,'unavailable');
+  assert.equal(resolveRentalStatus([order(type,'Processado')],1,null,0).key,'available');
+  assert.equal(resolveRentalStatus([order(type),order(8)],1,null,0).key,'rented');
+  assert.equal(resolveRentalStatus([order(type),order(45)],1,null,0).key,'loaned');
+  assert.equal(resolveRentalStatus([order(type)],1,{workshop:'Oficina'},0).key,'in_review');
+ }
+});

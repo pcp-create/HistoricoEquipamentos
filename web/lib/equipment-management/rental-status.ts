@@ -25,6 +25,7 @@ export function resolveRentalStatus(
   }[],
   totalStock: number | null = null,
   workshop: {workshop: string | null} | null = null,
+  availableStock: number | null = null,
 ): RentalStatus {
   if (workshop) return {key:"in_review",label:"Em Revisão",workshop:workshop.workshop || "Oficina não informada",order:null,company:null,customer:null};
   // Cost orders do not indicate physical presence in a workshop.
@@ -48,6 +49,14 @@ export function resolveRentalStatus(
           }
         : {}),
     };
+  }
+  // Cost orders alone do not change location; a confirmed stock commitment does reserve the machine.
+  const costCommitment = orders.find(isCostOrder);
+  if (costCommitment && availableStock != null && Number.isFinite(availableStock) && availableStock <= 0 &&
+      totalStock != null && Number.isFinite(totalStock) && totalStock > availableStock) {
+    return {key:"reserved",label:"Reservado",order:costCommitment.id,company:costCommitment.company_id,
+      customer:costCommitment.cliente_nome?.trim() || null,
+      stockNote:`Saldo disponível: ${availableStock.toLocaleString("pt-BR")}. Equipamento empenhado em OS.`};
   }
   const latest = orders[0];
   if (
@@ -102,7 +111,8 @@ export async function rentalStatuses(ids: string[]) {
   const stocks = (
     await database().query(
       `SELECT product_id::text AS id,
-      CASE WHEN count(*)=count(stock) THEN sum(stock)::text END AS total
+      CASE WHEN count(*)=count(stock) THEN sum(stock)::text END AS total,
+      CASE WHEN count(*)=count(available) THEN sum(available)::text END AS available
      FROM m8_product_current WHERE product_id=ANY($1::bigint[])
      AND company_id IN(1,2,27404,29164,29165) GROUP BY product_id`,
       [ids],
@@ -112,6 +122,7 @@ export async function rentalStatuses(ids: string[]) {
   const totals = new Map<string, number | null>(
     stocks.map((s) => [s.id, s.total == null ? null : Number(s.total)]),
   );
+  const availableTotals=new Map<string,number|null>(stocks.map(s=>[s.id,s.available==null?null:Number(s.available)]));
   // Numeric ID breaks ties without lexicographic ordering (e.g. 99 versus 100).
   rows.sort((a, b) => {
     const ad = a.order_date ? new Date(a.order_date).getTime() : -Infinity,
@@ -130,6 +141,7 @@ export async function rentalStatuses(ids: string[]) {
         rows.filter((r) => r.equipment_id === id),
         totals.get(id) ?? null,
         workshops.get(id) ?? null,
+        availableTotals.get(id) ?? null,
       ),
     );
   return result;
