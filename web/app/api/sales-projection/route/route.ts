@@ -23,7 +23,7 @@ export async function POST(request:Request){
   const points=stops.map(s=>s.kind==='custom'?s:locations.find(l=>l.key===s.key));
   if(points.some(p=>!p||!validPoint(p.latitude,p.longitude)))return fail('Uma das OSs não possui localização válida. Atualize o mapa.');
   if(body.roundTrip)points.push(points[0]);
-  const params=new URLSearchParams({waypoints:points.map(p=>`${p!.latitude},${p!.longitude}`).join('|'),mode:vehicle==='truck'?'truck':'drive',units:'metric',apiKey:process.env.GEOAPIFY_API_KEY});
+  const params=new URLSearchParams({waypoints:points.map(p=>`${p!.latitude},${p!.longitude}`).join('|'),mode:vehicle==='truck'?'truck':'drive',units:'metric',traffic:'approximated',apiKey:process.env.GEOAPIFY_API_KEY});
   const response=await fetch('https://api.geoapify.com/v1/routing?'+params,{cache:'no-store',signal:AbortSignal.timeout(20000)});
   if(!response.ok)return fail('Não foi possível calcular a rota agora. Tente novamente em instantes.',503);
   return Response.json(parseRoadRoute(await response.json(),points.length-1),{headers});
