@@ -15,11 +15,17 @@ test('CRM products use company average cost with stock weighting, precision and 
  await db.exec(`UPDATE m8_product_catalog SET payload='{"custoFornecedor":19.98,"dataCustoFornecedor":"2026-11-19T09:00:00"}' WHERE company_id=1 AND product_id=1;
  UPDATE m8_product_stock SET payload='{"ultimaCompra":"2026-11-17T10:00:00","valorCustoUltimaCompra":12.34}' WHERE company_id=1 AND product_id=1 AND stock=1;
  UPDATE m8_product_stock SET payload='{"ultimaCompra":"2026-11-18T10:00:00","valorCustoUltimaCompra":15.67}' WHERE company_id=1 AND product_id=1 AND stock=3;`);
+ await db.exec(`UPDATE m8_product_catalog SET payload=payload||'{"referenciaFabricante":"KELTEC KL450-038/"}'::jsonb WHERE product_id=1;`);
+ const serrana=await productAverageCosts('2',['1'],db);
+ assert.equal(serrana[0].availableStock,5);
+ assert.equal(serrana[0].unitCost,'999');
+ assert.equal(serrana[0].manufacturerReference,'KELTEC KL450-038/');
  const rows=await productAverageCosts('1',['1','2','3','4','5'],db);
  assert.equal(rows.find(r=>r.code==='1')?.unitCost,'17.5');assert.equal(rows.find(r=>r.code==='2')?.unitCost,'0.123456');assert.equal(rows.find(r=>r.code==='3')?.unitCost,'0');assert.equal(rows.find(r=>r.code==='4')?.unitCost,'');assert.equal(rows.find(r=>r.code==='5')?.unitCost,'');
  const item:any={kind:'material',code:'1',name:'Produto',quantity:'2',price:'30',unitCost:'999',quote:{unit:'UN'}};
  const draft=await hydrateProductCosts({...emptyDraft(),company:'1',items:[item,{...item,kind:'service',code:'9',unitCost:'3.25'}]},db);
  assert.equal(draft.items[0].lastPurchaseCost,'15.67');assert.equal(draft.items[0].lastPurchaseAt,'2026-11-18T10:00:00');assert.equal(draft.items[0].supplierCost,'19.98');assert.equal(draft.items[0].supplierCostAt,'2026-11-19T09:00:00');
+ assert.equal(draft.items[0].manufacturerReference,'KELTEC KL450-038/');
  assert.equal(draft.items[0].availableStock,5);assert.equal(draft.items[0].unitCost,'17.5');assert.equal(draft.items[1].unitCost,'3.25');assert.equal(itemFinancials(draft.items[0]).profit,2500);
  const mismatch=await hydrateProductCosts({...emptyDraft(),company:'1',items:[{...item,quote:{...item.quote,unit:'L'}}]},db);assert.equal(mismatch.items[0].availableStock,null);assert.equal(mismatch.items[0].unitCost,'');assert.equal(mismatch.items[0].lastPurchaseCost,undefined);assert.equal(mismatch.items[0].supplierCost,undefined);assert.equal(mismatch.items[0].unitCostReason,'unit_mismatch');
  const noCost=await hydrateProductCosts({...emptyDraft(),company:'1',items:[{...item,code:'999'}]},db);assert.equal(noCost.items[0].unitCost,'');

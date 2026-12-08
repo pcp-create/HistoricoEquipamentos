@@ -21,7 +21,7 @@ export default function CrmProductTerms({
   return (
     <div className="crm-product-terms">
       <small>
-        Estoque disponível:{" "}
+        Estoque disponível{draft.company === "2" ? " · RJ Industria · Est. 1" : ""}:{" "}
         <span
           title={
             item.stockAt

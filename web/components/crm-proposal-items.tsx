@@ -255,6 +255,7 @@ export default function CrmProposalItems({
           return (
             <article className={`crm-quote-item${item.selected ? " is-selected" : ""}`} key={quoteItemIdentity(item)}>
               <QuoteItemRow
+                manufacturerReference={saved?.manufacturerReference}
                 showTaskAction={false}
                 compactPricing
                 readOnly={disabled}

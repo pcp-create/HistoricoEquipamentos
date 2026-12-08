@@ -3,6 +3,7 @@ import { sameUnit } from "../product-values";
 export type AverageCost = {
   availableStock?: number | null;
   stockAt?: string;
+  manufacturerReference?: string;
   lastPurchaseCost?: string;
   lastPurchaseAt?: string;
   supplierCost?: string;
@@ -50,6 +51,7 @@ export function applyAverageCosts(
     const selected = effectiveProductCost(row);
     return {
       ...item,
+      manufacturerReference: row?.manufacturerReference,
       availableStock: mismatch ? null : row?.availableStock ?? null,
       stockAt: row?.stockAt,
       averageUnitCost: !mismatch ? row?.unitCost : undefined,

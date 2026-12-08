@@ -71,12 +71,14 @@ export default function QuoteItemRow({
   priceApproved=false,
   belowMinimumOverride,
   readOnly=false,
+  manufacturerReference,
 }: {
   priceApprovalControl?:import("react").ReactNode;
   priceApprovalNotice?:import("react").ReactNode;
   priceApproved?:boolean;
   belowMinimumOverride?:boolean;
   readOnly?:boolean;
+  manufacturerReference?:string;
   duplicate?: boolean;
   showTaskAction?: boolean;
   compactPricing?: boolean;
@@ -189,7 +191,7 @@ export default function QuoteItemRow({
           </small>
           {item.kind === "material" && (
             <small className="quote-choice-manufacturer">
-              Ref. fabricante: {manufacturerReferences || "Não informada"}
+              Ref. fabricante: {manufacturerReference || manufacturerReferences || "Não informada"}
             </small>
           )}
           {descriptionDetails}
