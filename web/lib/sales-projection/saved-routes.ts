@@ -15,7 +15,7 @@ export function routeDocument(body:any){
  return {name:body.name.trim(),document:{stops,roundTrip:body.roundTrip,vehicle}};
 }
 export async function savedRoutes(actor:string,db:any=database()){
- return (await db.query('SELECT id,name,document,version,updated_at FROM web_sales_saved_routes WHERE owner_email=$1 ORDER BY updated_at DESC,id',[actor])).rows;
+ return (await db.query('SELECT id,name,document,version,updated_at,owner_email AS creator,owner_email=$1 AS "canEdit" FROM web_sales_saved_routes ORDER BY updated_at DESC,id',[actor])).rows;
 }
 export async function saveRoute(body:any,actor:string,db:any=database()){
  const data=routeDocument(body);
@@ -25,6 +25,6 @@ export async function saveRoute(body:any,actor:string,db:any=database()){
   await c.query('BEGIN READ WRITE');
   const result=body.id?await c.query('UPDATE web_sales_saved_routes SET name=$4,document=$5,version=version+1,updated_at=now() WHERE id=$1 AND owner_email=$2 AND version=$3 RETURNING id,name,document,version,updated_at',[body.id,actor,body.version,data.name,JSON.stringify(data.document)]):await c.query('INSERT INTO web_sales_saved_routes(id,owner_email,name,document) VALUES($1,$2,$3,$4) RETURNING id,name,document,version,updated_at',[randomUUID(),actor,data.name,JSON.stringify(data.document)]);
   if(!result.rows.length)throw new AdminInputError('A rota foi alterada ou não está disponível. Reabra a rota antes de salvar.');
-  await c.query('COMMIT');return result.rows[0];
+  await c.query('COMMIT');return {...result.rows[0],creator:actor,canEdit:true};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }

@@ -88,7 +88,7 @@ test('map separates owners at identical coordinates, opens OS details and report
  await page.getByRole('button',{name:'Limpar',exact:true}).click();
  await page.getByLabel('Retornar ao primeiro ponto',{exact:true}).uncheck();
  await page.getByLabel('Veículo',{exact:true}).selectOption('car');
- await page.getByRole('button',{name:'Minhas rotas',exact:true}).click();
+ await page.getByRole('button',{name:'Rotas salvas',exact:true}).click();
  await page.getByRole('button',{name:'Abrir',exact:true}).click();
  await expect(page.locator('.sales-route-stops li')).toHaveCount(3);
  await expect(page.locator('.sales-route-stops li').first()).toContainText('Hotel');
@@ -100,8 +100,8 @@ test('map separates owners at identical coordinates, opens OS details and report
  const bounds=await page.locator('.sales-map-canvas').boundingBox(),pin=await plan.boundingBox();assert.ok(bounds&&pin&&pin.x>=bounds.x&&pin.x+pin.width<=bounds.x+bounds.width);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
  await page.screenshot({path:'/tmp/sales-map-mobile.png',fullPage:true});
- await expect(page.locator('.sales-map-branch-marker')).toHaveCount(4);
- for(const name of ['RJ Industria','Serrana','Criciúma','Oeste'])await expect(page.locator('.sales-map-branch-label').filter({hasText:name})).toHaveCount(1);
+ await expect(page.locator('.sales-map-branch-marker')).toHaveCount(6);
+ for(const name of ['RJ Industria','Serrana','Criciúma','Oeste','Residente Blumenau','Residente Videira'])await expect(page.locator('.sales-map-branch-label').filter({hasText:name})).toHaveCount(1);
  await page.setViewportSize({width:1200,height:900});
  for(let i=0;i<6;i++){await page.getByRole('button',{name:'Zoom out',exact:true}).click();await page.waitForTimeout(300);}
  await page.locator('.sales-map-branch-marker[title="Estabelecimento: RJ Industria"]').click();
@@ -109,6 +109,11 @@ test('map separates owners at identical coordinates, opens OS details and report
  await page.getByRole('button',{name:'Usar como partida',exact:true}).click();
  await expect(page.locator('.sales-route-stops li').first()).toContainText('RJ Industria');
  await expect(page.locator('.sales-route-stops li').first()).toContainText('Ponto de partida');
+ await page.locator('.sales-map-branch-marker[title="Técnico residente: Residente Videira"]').click();
+ await expect(page.locator('.sales-map-branch-popup')).toContainText('lado B');
+ await expect(page.locator('.sales-map-branch-popup')).toContainText('Vila de Carli');
+ await page.getByRole('button',{name:'Usar como partida',exact:true}).click();
+ await expect(page.locator('.sales-route-stops li').first()).toContainText('Residente Videira');
  assert.deepEqual(errors,[]);
  }finally{await browser.close();await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });

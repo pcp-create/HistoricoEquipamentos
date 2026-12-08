@@ -74,3 +74,6 @@
 .sales-saved-routes li {display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #d5e2ef;padding:7px 0;overflow-wrap:anywhere}
 .sales-route-vehicle {display:grid;gap:6px;margin:12px 0;font-size:13px}
 .sales-route-vehicle select {width:100%;box-sizing:border-box;padding:8px;border:1px solid #c8d7e6;border-radius:6px;background:white;color:#294d6a}
+
+.sales-map-resident-icon {background:#9a5310}
+.sales-map-resident-label,.sales-map-resident-key {color:#9a5310}

@@ -1,4 +1,5 @@
 "use client";
+import {EquipmentEditDialog} from "./equipment-edit-button";
 import ActionNotice from "./action-notice";
 import { useEffect, useRef, useState } from "react";
 import { MoreVertical, ClipboardPlus, Ban, RotateCcw, Link2, Pencil, X } from "lucide-react";
@@ -16,10 +17,13 @@ type LinkContext = {
   equipmentId?: string;
   number?: string;
   onEquipmentActivityChange?:()=>void;
+  onEquipmentSaved?:()=>void;
+  allowEquipmentEdit?:boolean;
   equipmentInactive?:boolean;
   equipmentActivityBusy?:boolean;
 };
 export default function CreateLinkedTask(props: LinkContext) {
+  const [editingEquipment,setEditingEquipment]=useState(false);
   const [creating, setCreating] = useState(false),
     [created, setCreated] = useState<string | null>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -34,7 +38,7 @@ export default function CreateLinkedTask(props: LinkContext) {
         className="linked-task-menu-trigger"
         onClick={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
-          const menuHeight=props.orderId?200:props.onEquipmentActivityChange?108:60;
+          const menuHeight=(props.orderId?200:props.onEquipmentActivityChange?108:60)+(props.allowEquipmentEdit?48:0);
           if (menu.current) {
             menu.current.style.left =
               Math.max(8, Math.min(box.right - 184, window.innerWidth - 200)) +
@@ -66,6 +70,7 @@ export default function CreateLinkedTask(props: LinkContext) {
         >
           <ClipboardPlus size={17} aria-hidden="true"/> Criar tarefa
         </button>
+        {props.allowEquipmentEdit&&props.equipmentId&&<button type="button" disabled={props.equipmentActivityBusy} onClick={()=>{menu.current?.hidePopover();setEditingEquipment(true);}}><Pencil size={17} aria-hidden="true"/>Editar equipamento</button>}
         {props.onEquipmentActivityChange&&<button type="button" className="equipment-activity-menu-action" disabled={props.equipmentActivityBusy} onClick={()=>{menu.current?.hidePopover();props.onEquipmentActivityChange?.();}}>{props.equipmentInactive?<RotateCcw size={17} aria-hidden="true"/>:<Ban size={17} aria-hidden="true"/>}{props.equipmentActivityBusy?'Salvando…':props.equipmentInactive?'Reativar equipamento':'Inativar equipamento'}</button>}
         {menuOpen && props.orderId && props.orderCompany && <>
           {props.orderStatus != null && !processedOrder(props.orderStatus) && <Link className="edit-order-menu-link" href={`/OrdemServico/editar?empresa=${props.orderCompany}&id=${props.orderId}`} onClick={()=>menu.current?.hidePopover()}><Pencil size={17}/> Editar OS</Link>}
@@ -73,6 +78,7 @@ export default function CreateLinkedTask(props: LinkContext) {
           <button type="button" onClick={() => { menu.current?.hidePopover(); setLinking(true); }}><Link2 size={17} aria-hidden="true"/> Vincular OS</button>
         </>}
       </div>
+      {editingEquipment&&props.equipmentId&&<EquipmentEditDialog id={props.equipmentId} onClose={()=>setEditingEquipment(false)} onSaved={()=>{setEditingEquipment(false);props.onEquipmentSaved?.();}}/>}
       {linking && props.orderId && props.orderCompany && <dialog ref={linkDialog} className="linked-task-dialog order-link-dialog" aria-label="Vincular OS" onCancel={() => setLinking(false)}>
         <header className="order-link-dialog-heading"><span className="order-link-heading-icon"><Link2 size={22}/></span><div><h2>Vincular OS</h2><p>Relacione outra ordem de serviço a esta OS.</p></div><button type="button" aria-label="Fechar vínculo de OS" onClick={() => { linkDialog.current?.close(); setLinking(false); }}><X size={20}/></button></header>
         <LinkOrder company={props.orderCompany} id={props.orderId} initiallyOpen/>

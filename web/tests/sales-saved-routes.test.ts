@@ -11,7 +11,7 @@ test('saved routes persist ordered stops and return option with ownership and ve
  try{
   const created=await saveRoute(body,'alice',db);
   assert.equal(created.document.roundTrip,true);assert.equal(created.document.vehicle,'truck');assert.deepEqual(created.document.stops.map((s:any)=>s.label),['OS-1','Hotel']);
-  assert.equal((await savedRoutes('alice',db)).length,1);assert.equal((await savedRoutes('bob',db)).length,0);
+  assert.equal((await savedRoutes('alice',db)).length,1);assert.equal((await savedRoutes('bob',db)).length,1);assert.equal((await savedRoutes('bob',db))[0].canEdit,false);assert.equal((await savedRoutes('alice',db))[0].canEdit,true);assert.equal((await savedRoutes('bob',db))[0].creator,'alice');
   await assert.rejects(()=>saveRoute({...body,id:created.id,version:1},'bob',db),/não está disponível/);
   const updated=await saveRoute({...body,name:'Nova viagem',id:created.id,version:1,stops:[...body.stops].reverse()},'alice',db);
   assert.equal(updated.version,2);assert.equal(updated.document.stops[0].label,'Hotel');

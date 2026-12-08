@@ -7,7 +7,7 @@ import {salesMapOwners,salesMapOwner,salesMapGroups,salesOrderMapKey,type SalesM
 import {positionLabel,validPoint} from '@/lib/service-scheduling/map-model';
 import type {Detail} from '@/lib/sales-projection/model';
 import OrderDetailLink from './order-detail-link';
-import {salesMapBranches} from '@/lib/sales-projection/branches';
+import {salesMapBranches,salesMapResidents} from '@/lib/sales-projection/branches';
 import SalesMapRoute,{type RouteStop} from './sales-map-route';
 import {MAX_ROUTE_STOPS} from '@/lib/sales-projection/routing';
 import 'leaflet/dist/leaflet.css';
@@ -57,19 +57,21 @@ export default function SalesOrdersMap({rows,period,refresh=0}:{rows:Detail[];pe
  useEffect(()=>{
   const m=map.current,L=lib.current;if(!ready||!m||!L)return;
   const layer=L.layerGroup().addTo(m);
-  for(const branch of salesMapBranches){
-   const icon=document.createElement('div');icon.className='sales-map-branch-icon';
+  for(const branch of [...salesMapBranches,...salesMapResidents]){
+   const resident='note' in branch,category=resident?'Técnico residente':'Estabelecimento';
+   const icon=document.createElement('div');icon.className='sales-map-branch-icon'+(resident?' sales-map-resident-icon':'');
    const svg=markerIcon('Outro');svg.querySelector('path')!.setAttribute('d','M3 10 12 3l9 7v11h-6v-7H9v7H3V10Z');icon.append(svg);
    const content=document.createElement('div');content.className='sales-map-branch-popup';
    const title=document.createElement('strong');title.textContent=branch.name;
    const address=document.createElement('p');address.textContent=branch.address;content.append(title,address);
+   if(resident){const note=document.createElement('small');note.textContent=branch.note;content.append(note);}
    const key='branch:'+branch.id;
    const add=(origin:boolean)=>{
     setRouting(true);
     setStops(previous=>{
      const others=previous.filter(s=>s.key!==key);
      if(others.length>=MAX_ROUTE_STOPS)return previous;
-     const stop:RouteStop={key,custom:true,label:branch.name,customer:'Estabelecimento',address:branch.address,latitude:branch.latitude,longitude:branch.longitude,precision:branch.precision,reason:''};
+     const stop:RouteStop={key,custom:true,label:branch.name,customer:category,address:branch.address,latitude:branch.latitude,longitude:branch.longitude,precision:branch.precision,reason:''};
      return origin?[stop,...others]:[...others,stop];
     });m.closePopup();
    };
@@ -79,8 +81,8 @@ export default function SalesOrdersMap({rows,period,refresh=0}:{rows:Detail[];pe
    }
    if(stops.length>=MAX_ROUTE_STOPS){const note=document.createElement('small');note.textContent='Limite de 10 paradas por rota.';content.append(note);}
    const name=document.createElement('span');name.textContent=branch.name;
-   L.marker([branch.latitude,branch.longitude],{title:'Estabelecimento: '+branch.name,zIndexOffset:500,icon:L.divIcon({html:icon,className:'sales-map-branch-marker',iconSize:[30,30],iconAnchor:[15,15]})})
-    .bindTooltip(name,{permanent:true,direction:'bottom',offset:[0,15],className:'sales-map-branch-label'})
+   L.marker([branch.latitude,branch.longitude],{title:category+': '+branch.name,zIndexOffset:500,icon:L.divIcon({html:icon,className:'sales-map-branch-marker',iconSize:[30,30],iconAnchor:[15,15]})})
+    .bindTooltip(name,{permanent:true,direction:'bottom',offset:[0,15],className:'sales-map-branch-label'+(resident?' sales-map-resident-label':'')})
     .bindPopup(content,{autoPan:false}).addTo(layer);
   }
   return()=>{layer.remove();};
@@ -133,7 +135,7 @@ export default function SalesOrdersMap({rows,period,refresh=0}:{rows:Detail[];pe
   {routing&&validPoint(location.latitude,location.longitude)&&<button className="button" type="button" disabled={!stops.some(s=>s.key===location.key)&&stops.length>=MAX_ROUTE_STOPS} onClick={()=>setStops(previous=>previous.some(s=>s.key===location.key)?previous.filter(s=>s.key!==location.key):previous.length<MAX_ROUTE_STOPS?[...previous,{...location,label:`OS-${row.fields?.number||row.id}`,customer:row.name}]:previous)}>{stops.some(s=>s.key===location.key)?'Remover da rota':'Adicionar à rota'}</button>}
  </article>;}
  return <section className="sales-map" aria-label="Mapa das OSs de vendas">
-  <div className="sales-map-toolbar"><div className="sales-map-legend">{Object.keys(salesMapOwners).filter(o=>o!=='Outro'||rows.some(r=>salesMapOwner(r)==='Outro')).map(owner=><span key={owner}><i style={{background:salesMapOwners[owner].color,color:owner==='Planejamento'?'#422006':'white'}}><OwnerIcon owner={owner}/></i>{owner}</span>)}<span className="sales-map-branch-key"><House size={17} aria-hidden="true"/>Estabelecimentos</span><span className="sales-map-workshop-key"><Wrench size={15} aria-hidden="true"/>Equipamento em oficina</span></div><button type="button" className="button" aria-pressed={routing} onClick={()=>setRouting(v=>!v)}><Route size={17}/>{routing?"Fechar rota":"Montar rota"}</button><button type="button" className="button" onClick={fit} disabled={!located.length}><LocateFixed size={17}/>Enquadrar OSs</button></div>
+  <div className="sales-map-toolbar"><div className="sales-map-legend">{Object.keys(salesMapOwners).filter(o=>o!=='Outro'||rows.some(r=>salesMapOwner(r)==='Outro')).map(owner=><span key={owner}><i style={{background:salesMapOwners[owner].color,color:owner==='Planejamento'?'#422006':'white'}}><OwnerIcon owner={owner}/></i>{owner}</span>)}<span className="sales-map-branch-key"><House size={17} aria-hidden="true"/>Estabelecimentos</span><span className="sales-map-resident-key"><House size={17} aria-hidden="true"/>Técnicos residentes</span><span className="sales-map-workshop-key"><Wrench size={15} aria-hidden="true"/>Equipamento em oficina</span></div><button type="button" className="button" aria-pressed={routing} onClick={()=>setRouting(v=>!v)}><Route size={17}/>{routing?"Fechar rota":"Montar rota"}</button><button type="button" className="button" onClick={fit} disabled={!located.length}><LocateFixed size={17}/>Enquadrar OSs</button></div>
   <p role="status">{loading?'Carregando localizações…':error?'Localizações indisponíveis':located.length+' de '+rows.length+' OSs no mapa · '+missing.length+' sem localização'}</p>
   {error&&<div role="alert">{error} <button type="button" className="button" onClick={()=>setRetry(n=>n+1)}>Tentar novamente</button></div>}
   <div className="sales-map-layout"><div ref={canvas} className="sales-map-canvas"/>
