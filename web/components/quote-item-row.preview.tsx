@@ -35,13 +35,13 @@ const day = (value: string) =>
       })
     : "Data não informada";
 
-function UnitPriceInput({value, onChange, belowMinimum = false, approved=false}: {value:string;onChange:(value:string)=>void;belowMinimum?:boolean;approved?:boolean}) {
+function UnitPriceInput({value, onChange, belowMinimum = false, approved=false,disabled=false}: {value:string;onChange:(value:string)=>void;belowMinimum?:boolean;approved?:boolean;disabled?:boolean}) {
   const [editing, setEditing] = useState(false);
   const [typed, setTyped] = useState("");
   const display = value !== "" && Number.isFinite(Number(value))
     ? Number(value).toLocaleString("pt-BR", {minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false}) : "";
-  return <input aria-label="Valor unitário (R$)" className={approved ? "quote-price-approved" : belowMinimum ? "quote-price-below-minimum" : undefined} type="text" inputMode="decimal"
-    value={editing ? typed : display} placeholder="Informar"
+  return <input disabled={disabled} aria-label="Valor unitário (R$)" className={approved ? "quote-price-approved" : belowMinimum ? "quote-price-below-minimum" : undefined} type="text" inputMode="decimal"
+    value={editing && !disabled ? typed : display} placeholder="Informar"
     onFocus={() => {setEditing(true);setTyped(value ? String(Number(value)).replace(".",",") : "");}}
     onChange={event => {
       const raw=event.target.value.replace(".",",");
@@ -72,6 +72,7 @@ export default function QuoteItemRow({
   belowMinimumOverride,
   readOnly=false,
   manufacturerReference,
+  priceNote,
 }: {
   priceApprovalControl?:import("react").ReactNode;
   priceApprovalNotice?:import("react").ReactNode;
@@ -79,6 +80,7 @@ export default function QuoteItemRow({
   belowMinimumOverride?:boolean;
   readOnly?:boolean;
   manufacturerReference?:string;
+  priceNote?:import("react").ReactNode;
   duplicate?: boolean;
   showTaskAction?: boolean;
   compactPricing?: boolean;
@@ -124,7 +126,7 @@ export default function QuoteItemRow({
   const manual = item.key.startsWith("manual:");
   function priceShortcut(value: string, label: string) {
     if (value === "" || !Number.isFinite(Number(value))) return "—";
-    return <button type="button" className="quote-price-apply"
+    return <button type="button" disabled={readOnly} className="quote-price-apply"
       aria-label={`Aplicar ${label}: ${money(value)}`} title="Aplicar ao valor unitário"
       onClick={() => onChange({price:Number(value).toFixed(2)})}>
       {money(value)}<ArrowDownToLine size={16} aria-hidden="true" />
@@ -137,7 +139,7 @@ export default function QuoteItemRow({
           className="quote-choice-check"
           type="checkbox"
           checked={item.selected}
-          disabled={duplicate && !item.selected}
+          disabled={readOnly || (duplicate && !item.selected)}
           title={
             duplicate
               ? "Este item já está selecionado em outra linha."
@@ -151,6 +153,7 @@ export default function QuoteItemRow({
             <label>
               Descrição
               <input
+                disabled={readOnly}
                 value={item.name}
                 maxLength={500}
                 onChange={(e) => onChange({ name: e.target.value })}
@@ -259,7 +262,7 @@ export default function QuoteItemRow({
               {day(last.date)} · <QuoteOrderLink sale={last} showTaskAction={showTaskAction} />
             </small>
           )}
-          {compactPricing && last?.unitPrice ? <button type="button" className="quote-price-apply"
+          {compactPricing && last?.unitPrice ? <button type="button" disabled={readOnly} className="quote-price-apply"
             aria-label={`Aplicar última venda: ${money(last.unitPrice)}`}
             title="Aplicar ao valor unitário" onClick={() => onChange({price:Number(last.unitPrice).toFixed(2)})}>
             {money(last.unitPrice)}<ArrowDownToLine size={16} aria-hidden="true" />
@@ -288,6 +291,7 @@ export default function QuoteItemRow({
         <label className="quote-choice-quantity">
           Qtd.
           <input
+            disabled={readOnly}
             aria-label="Quantidade"
             type="number"
             min="0.001"
@@ -299,8 +303,8 @@ export default function QuoteItemRow({
         </label>
         <div className="quote-choice-price"><label>
           Unitário (R$)
-          <UnitPriceInput value={item.price} belowMinimum={below} approved={priceApproved} onChange={price => {if(!readOnly)onChange({price});}} />
-        </label>{priceApprovalControl}</div>
+          <UnitPriceInput disabled={readOnly} value={item.price} belowMinimum={below} approved={priceApproved} onChange={price => {if(!readOnly)onChange({price});}} />
+        </label>{priceNote}{priceApprovalControl}</div>
         <div className="quote-choice-total">
           <small>Total</small>
           <strong>{amount === null ? "—" : money(String(amount / 100))}</strong>
@@ -315,6 +319,7 @@ export default function QuoteItemRow({
         {!compactPricing && last?.unitPrice !== undefined && last.unitPrice !== "" && (
           <button
             type="button"
+            disabled={readOnly}
             onClick={() =>
               onChange({ price: Number(last.unitPrice).toFixed(2) })
             }
@@ -325,6 +330,7 @@ export default function QuoteItemRow({
         {!compactPricing && ref.referencePrice !== "" && (
           <button
             type="button"
+            disabled={readOnly}
             onClick={() =>
               onChange({ price: Number(ref.referencePrice).toFixed(2) })
             }
@@ -336,6 +342,7 @@ export default function QuoteItemRow({
           <label>
             Unidade
             <input
+              disabled={readOnly}
               maxLength={60}
               value={item.unit}
               placeholder="UN, H…"
@@ -344,7 +351,7 @@ export default function QuoteItemRow({
           </label>
         )}
         {!compactPricing && onRemove && (
-          <button type="button" onClick={onRemove}>
+          <button type="button" disabled={readOnly} onClick={onRemove}>
             Remover item
           </button>
         )}
@@ -443,6 +450,7 @@ export default function QuoteItemRow({
               {money(ref.lastPrice)}{" "}
               <button
                 type="button"
+                disabled={readOnly}
                 className="secondary-button"
                 onClick={() =>
                   onChange({ price: Number(ref.lastPrice).toFixed(2) })

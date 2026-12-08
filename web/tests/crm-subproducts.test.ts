@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {proposalDraft,emptyDraft,totalCents} from '../lib/crm/model';
 import {hydrateProductCosts} from '../lib/crm/product-costs';
 import {itemFinancials,proposalOrderDraft} from '../lib/crm/financials';
-import {withCompositionCost} from '../lib/crm/product-cost-model';
+import {withCompositionCost,compositionSale} from '../lib/crm/product-cost-model';
 import {proposalPdf} from '../lib/crm/pdf';
 import {PDFDocument,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
 const quote=(code:string)=>({key:'catalog:'+code,kind:'material',code,name:'MATERIAL INTERNO '+code,unit:'UN',source:'Catalogo',referencePrice:'',minimumPrice:'',lastPrice:'',referenceAt:'',quantity:'1',price:'0',selected:true});
@@ -38,4 +38,17 @@ test('customer PDF contains only main kit and no internal component names',async
  const encoded=(value:string)=>Buffer.from(value,'latin1').toString('hex').toUpperCase();
  assert.ok(text.includes(encoded('KIT ROLAMENTOS')));
  assert.ok(!text.includes(encoded('MATERIAL INTERNO')));
+});
+
+test('subproduct sale references persist and sum quantities per kit without changing the commercial price',()=>{
+ const parsed=proposalDraft({...draft(),items:[{...kit,subproducts:[{...sub('10','2'),kitSalePrice:'12.50'},{...sub('11','0.5'),kitSalePrice:'20'}]}]});
+ const item=parsed.items[0];
+ assert.equal(item.subproducts![0].kitSalePrice,'12.50');
+ assert.deepEqual(compositionSale(item),{value:35,complete:true});
+ assert.equal(totalCents(parsed),30000);
+ assert.equal(proposalOrderDraft(parsed).items.length,1);
+ assert.equal(proposalOrderDraft(parsed).items[0].price,'100');
+ assert.deepEqual(compositionSale({...item,subproducts:[item.subproducts![0],sub('11')]}),{value:25,complete:false});
+ assert.equal(compositionSale(kit),null);
+ for(const value of ['-1','NaN','1.234'])assert.throws(()=>proposalDraft({...draft(),items:[{...kit,subproducts:[{...sub('10'),kitSalePrice:value}]}]}));
 });

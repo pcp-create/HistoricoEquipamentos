@@ -1,5 +1,5 @@
 "use client";
-import { productCostLabel } from "@/lib/crm/product-cost-model";
+import { productCostLabel, compositionSale } from "@/lib/crm/product-cost-model";
 import {itemPriceKey} from '@/lib/crm/item-price-key';
 import CrmSubproducts from "./crm-subproducts";
 import CrmServiceCostInput from "./crm-service-cost-input";
@@ -249,12 +249,14 @@ export default function CrmProposalItems({
           const saved = items.find(
             (r) => r.kind === item.kind && r.code === item.code,
           );
+          const kitSale=saved?compositionSale(saved):null;
           const reference=merged.references.get(item.key)||item;
           const below=kind==='material'&&saved&&reference.minimumPrice!==''&&discountedUnitCents(saved)/100<Number(reference.minimumPrice);
           const approval=saved&&draft&&approvals.find(a=>a.item_key===itemPriceKey(draft,saved,leadId)&&Number(a.minimum_price)>=Number(reference.minimumPrice||0));
           return (
             <article className={`crm-quote-item${item.selected ? " is-selected" : ""}`} key={quoteItemIdentity(item)}>
               <QuoteItemRow
+                priceNote={kitSale&&<small className="crm-kit-sale-reference">Subprodutos por kit: {crmMoney(Math.round(kitSale.value*100))}{!kitSale.complete?' (parcial)':''}</small>}
                 manufacturerReference={saved?.manufacturerReference}
                 showTaskAction={false}
                 compactPricing

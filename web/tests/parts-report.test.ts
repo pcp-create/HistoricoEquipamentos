@@ -27,7 +27,7 @@ test('purchase deadlines differentiate missing dates, overdue and expected arriv
 });
 test('multiple delivery dates on same purchase retain quantities and withdrawals do not demand new stock',()=>{
  const p={id:'1',number:'1',supplier:'F',unit:'UN',quantity:2,status:'Aprovado'};
- const [g]=summarizeParts([row({available:0,purchases:[{...p,date:'2026-11-03'},{...p,date:'2026-11-04'}]})],'2026-11-02');assert.equal(g.purchaseQuantity,4);
+ const [g]=summarizeParts([row({available:0,purchases:[{...p,date:'2026-11-03'},{...p,date:'2026-11-04'}]})],'2026-11-02');assert.equal(g.purchaseQuantity,4);assert.deepEqual(g.arrivals,[{order:'1',date:'2026-11-03',quantity:2},{order:'1',date:'2026-11-04',quantity:2}]);
  const r=row({withdrawn:5,needed:0});assert.equal(summarizeParts([r],'2026-11-02').length,0);assert.equal(r.state,'Retirada atendida');
 });
 test('different purchase units require review before purchasing more',()=>{

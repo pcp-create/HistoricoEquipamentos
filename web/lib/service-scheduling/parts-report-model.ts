@@ -2,12 +2,12 @@ import {sameUnit} from '../product-values';
 export type PartsReportRow = {
  scheduleId:string; key:string; company:number; order:string; customer:string; equipment:string; orderStatus:string; programmingStatus:string;
  sourceOrder:string; product:string; name:string; unit:string; quantity:number|null; withdrawn:number; used:number; needed:number;
- eligible:boolean; exclusion:string; collectedAt:string|null; stock:number|null; available:number|null; stockAt:string|null;
+ eligible:boolean; exclusion:string; excluded?:boolean; notApproved?:boolean; collectedAt:string|null; stock:number|null; available:number|null; stockAt:string|null;
  purchases:{id:string;number:string;supplier:string;unit:string;quantity:number;date:string|null;status:string}[];
  purchasesComplete:boolean; purchasesAt:string|null; inconsistent:boolean;
  state?:string; action?:string; owner?:string;
 };
-export type PartsGroup={key:string;company:number;product:string;name:string;unit:string;orders:string[];needed:number;available:number|null;purchaseQuantity:number;toBuy:number|null;state:string;action:string;owner:string};
+export type PartsGroup={arrivals?:{order:string;date:string|null;quantity:number}[];key:string;company:number;product:string;name:string;unit:string;orders:string[];needed:number;available:number|null;purchaseQuantity:number;toBuy:number|null;state:string;action:string;owner:string};
 const number=(n:number)=>Math.round(n*1000)/1000;
 export function summarizeParts(rows:PartsReportRow[],today:string){
  const groups:PartsGroup[]=[];
@@ -39,7 +39,8 @@ export function summarizeParts(rows:PartsReportRow[],today:string){
    else if(purchases.some(p=>p.date!<today)){state='Compra atrasada';action='Cobrar o fornecedor, confirmar entrega física e atualizar o prazo da OC.';}
    else {state='Aguardando compra';owner='Compras / Almoxarifado';action='Acompanhar as chegadas indicadas, conferir o recebimento e distribuir os materiais entre as OSs.';}
   }
-  const group={key,company:first.company,product:first.product,name:first.name,unit:first.unit,orders:[...new Set(items.map(r=>r.order))],needed,available,purchaseQuantity:quantity,toBuy,state,action,owner};
+  const arrivals=purchases.map(p=>({order:p.number,date:p.date,quantity:p.quantity})).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||a.order.localeCompare(b.order));
+  const group={arrivals,key,company:first.company,product:first.product,name:first.name,unit:first.unit,orders:[...new Set(items.map(r=>r.order))],needed,available,purchaseQuantity:quantity,toBuy,state,action,owner};
   groups.push(group);for(const r of items){r.state=state;r.owner=owner;r.action=action;}
  }
  return groups.sort((a,b)=>a.company-b.company||a.name.localeCompare(b.name,'pt-BR'));

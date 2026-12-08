@@ -48,10 +48,12 @@ export function proposalDraft(raw:any):OrderDraft {
     seen.add(code);
     const quantity=text(sub.quantity,20,true,`${subLabel} — Quantidade`);
     if(!/^\d{1,7}(\.\d{1,3})?$/.test(quantity)||Number(quantity)<=0)throw new CrmError('Informe uma quantidade positiva por unidade do kit.');
+    const kitSalePrice=text(sub.kitSalePrice??'',20,false,`${subLabel} — Venda unitária`);
+    if(kitSalePrice && (!/^\d{1,8}(\.\d{1,2})?$/.test(kitSalePrice)||Number(kitSalePrice)*Number(quantity)>100000000))throw new CrmError('Confira o valor de venda do subproduto.');
     const unit=text(sub.quote?.unit??'',50,false,`${subLabel} — Unidade`);
     const quote=itemQuote({...sub.quote,kind:'material',code,name:text(sub.name,500,true,`${subLabel} — Nome`),unit,quantity,price:'0',selected:true},subLabel);
     // Costs are hydrated from the catalogue on the server, never accepted from the browser.
-    return {kind:'material',code,name:quote.name,quantity,price:'0',quote};
+    return {kind:'material',code,name:quote.name,quantity,price:'0',quote,...(kitSalePrice?{kitSalePrice}:{})};
    });
   }
   return {...(subproducts?{subproducts}:{}),deliveryLeadTime:text(r.deliveryLeadTime??'',100,false,`${itemLabel} — Prazo de entrega`),discountPercent,unitCost,...(quote?{quote}:{}),kind:r.kind,code:String(positive(r.code)),name:text(r.name,500,true,`${itemLabel} — Nome`),quantity,price,notes:text(r.notes??'',20000,false,`${itemLabel} — Observações`),internalNotes:text(r.internalNotes??'',20000,false,`${itemLabel} — Observações internas`)};

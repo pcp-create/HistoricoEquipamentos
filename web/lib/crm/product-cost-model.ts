@@ -89,3 +89,12 @@ export function withCompositionCost(item: OrderItem): OrderItem {
 export function costMaterials(items: OrderItem[]): OrderItem[] {
   return items.flatMap(item=>item.kind==='material'?[item,...(item.subproducts||[])]:[]);
 }
+
+/** Internal sales reference for one kit; never changes its commercial price. */
+export function compositionSale(item: OrderItem) {
+  const children = item.subproducts || [];
+  const priced = children.filter(s=>s.kitSalePrice?.trim());
+  if (!priced.length) return null;
+  if (priced.some(s=>!Number.isFinite(Number(s.kitSalePrice)) || Number(s.kitSalePrice)<0 || !(Number(s.quantity)>0))) return null;
+  return {value:priced.reduce((sum,s)=>sum+Math.round(Number(s.kitSalePrice)*Number(s.quantity)*100),0)/100,complete:priced.length===children.length};
+}
