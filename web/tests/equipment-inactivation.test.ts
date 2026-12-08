@@ -10,8 +10,13 @@ test('preventive equipment inactivation requires reason, retains local settings 
  await assert.rejects(()=>saveEquipment({equipment:'10',action:'reactivate',version:null,document:{}},user),/alterada/);
  await saveEquipment({equipment:'10',action:'settings',version:row.version,document:emptyOperating},user);
  row=(await db.query<any>('SELECT * FROM web_equipment_settings')).rows[0];assert.equal(row.document.inactivation.reason,'Equipamento vendido');
+ await saveEquipment({equipment:'10',action:'settings',version:row.version,document:{...emptyOperating,ownership:'customer'}},user);
+ row=(await db.query<any>('SELECT * FROM web_equipment_settings')).rows[0];assert.equal(row.document.ownership,'customer');assert.equal(row.document.fleetOwnership,'customer');assert.equal(row.document.inactivation.reason,'Equipamento vendido');
+ await assert.rejects(()=>saveEquipment({equipment:'10',action:'settings',version:row.version-1,document:{...emptyOperating,ownership:'own'}},user),/alterada/);
+ await saveEquipment({equipment:'10',action:'settings',version:row.version,document:{...emptyOperating,ownership:'own'}},user);
+ row=(await db.query<any>('SELECT * FROM web_equipment_settings')).rows[0];assert.equal(row.document.fleetOwnership,'own');
  await saveEquipment({equipment:'10',action:'reactivate',version:row.version,document:{}},user);
  assert.equal((await db.query<any>('SELECT document FROM web_equipment_settings')).rows[0].document.inactivation,undefined);
- assert.deepEqual((await db.query<any>('SELECT payload FROM m8_equipment_catalog')).rows[0].payload,{nome:'Compressor',familiaId:3});assert.equal((await db.query<any>('SELECT count(*) n FROM web_equipment_events')).rows[0].n,3);
+ assert.deepEqual((await db.query<any>('SELECT payload FROM m8_equipment_catalog')).rows[0].payload,{nome:'Compressor',familiaId:3});assert.equal((await db.query<any>('SELECT count(*) n FROM web_equipment_events')).rows[0].n,5);
  }finally{g.historyPool=prior;await db.close();}
 });

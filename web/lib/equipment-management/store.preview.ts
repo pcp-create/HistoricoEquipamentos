@@ -55,7 +55,7 @@ export async function equipmentList(params: URLSearchParams) {
   const db = database();
   const rows = (
     await db.query(`SELECT e.equipment_id::text AS id,e.name,e.brand,COALESCE(NULLIF(e.model,''),array_to_string(e.models,' / ')) AS model,e.serial,e.blocked,
- COALESCE(e.payload->>'familiaId'='3',false) AS rental,
+ (COALESCE(e.payload->>'familiaId'='3',false) AND COALESCE(s.document->>'fleetOwnership','own')<>'customer') AS rental,
  NULLIF(btrim(e.payload->>'localizacao'),'') AS location,
  ${internalCodeSql} AS internal_code,
  COALESCE(s.document,'{}') AS settings,
@@ -195,7 +195,7 @@ export async function equipmentDetail(raw: string) {
     db = database();
   const equipment = (
     await db.query(
-      `SELECT equipment_id::text AS id,name,brand,COALESCE(NULLIF(model,''),array_to_string(models,' / ')) AS model,serial,blocked,collected_at,present,COALESCE(payload->>'familiaId'='3',false) AS rental,NULLIF(btrim(payload->>'localizacao'),'') AS location,${internalCodeSql} AS internal_code FROM m8_equipment_catalog e WHERE equipment_id=$1`,
+      `SELECT equipment_id::text AS id,name,brand,COALESCE(NULLIF(model,''),array_to_string(models,' / ')) AS model,serial,blocked,collected_at,present,(COALESCE(payload->>'familiaId'='3',false) AND COALESCE((SELECT document->>'fleetOwnership' FROM web_equipment_settings WHERE equipment_id=e.equipment_id),'own')<>'customer') AS rental,NULLIF(btrim(payload->>'localizacao'),'') AS location,${internalCodeSql} AS internal_code FROM m8_equipment_catalog e WHERE equipment_id=$1`,
       [id],
     )
   ).rows[0];
@@ -321,11 +321,14 @@ export async function saveEquipment(input: any, user: AuthUser) {
     if (input.action === "settings") {
       after = parseOperating(input.document);
       if (after.operationMode === "automatic") {
-        const resolved = resolveOperation(after, (await operationReadings([equipment], c)).get(equipment) || [], exists.rental ? (await rentalUsage([equipment])).get(equipment) : undefined);
+        const resolved = resolveOperation(after, (await operationReadings([equipment], c)).get(equipment) || [], exists.rental && after.ownership!=="customer" ? (await rentalUsage([equipment])).get(equipment) : undefined);
         if (resolved.operationMode !== "automatic") throw new EquipmentInputError("São necessárias duas leituras de manutenção consistentes para o cálculo automático.");
         after.hoursDay = resolved.hoursDay; after.daysYear = 365;
       }
-      if (exists.rental) after.ownership = "own";
+      if (exists.rental) {
+        if(after.ownership==="unknown")after.ownership="own";
+        after={...after,fleetOwnership:after.ownership};
+      }
       before =
         (
           await c.query(

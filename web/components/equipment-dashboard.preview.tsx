@@ -1156,6 +1156,7 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
                         >
                           <Wrench size={14} /> Gerenciar
                         </button>
+                        <button className="catalog-edit-button" title="Editar classificação do equipamento" onClick={()=>{setSelected(e.id);setMessage("");}}><Pencil size={14}/> Editar</button>
                         <CreateLinkedTask equipmentId={String(e.id)} equipmentInactive={!!e.inactivation} equipmentActivityBusy={!!activityBusy} onEquipmentActivityChange={()=>void changeEquipmentActivity(e)}/>
                         </div>
                         {rentalOnly && <details className="fleet-plan-audit"><summary>Atualização dos planos</summary><small>{e.plansUpdatedAt ? new Date(e.plansUpdatedAt).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"}) : "Sem alteração registrada"}</small>{e.plansUpdatedAt && <small>{e.lastModifiedPlanName || "Plano preventivo"} · {e.plansUpdatedBy || "Não informado"}</small>}</details>}
@@ -1283,7 +1284,7 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
                           <select
                             className={operating.ownership === "unknown" ? "equipment-classification-pending" : undefined}
                             value={operating.ownership}
-                            disabled={detail.equipment.rental}
+                            disabled={saving}
                             onChange={(e) =>
                               setOperating({
                                 ...operating,
@@ -1295,7 +1296,7 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
                             <option value="customer">
                               Equipamento de cliente
                             </option>
-                            <option value="own">Equipamento próprio</option>
+                            <option value="own">Frota própria</option>
                           </select>
                         </label>
                         <label>
