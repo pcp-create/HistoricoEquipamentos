@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import {
   Users,
   UserRound,
+  Clock3,
   LoaderCircle,
   FileText,
   ClipboardList,
@@ -67,6 +68,9 @@ const day = (value: string) =>
   value ? new Date(value + "T12:00:00").toLocaleDateString("pt-BR") : "—";
 export default function Crm() {
   const { visitManager } = useSessionAccess();
+  const [overdueOnly,setOverdueOnly] = useState(false);
+  const [filterClock,setFilterClock] = useState(Date.now);
+  useEffect(()=>{const timer=setInterval(()=>setFilterClock(Date.now()),60000);return()=>clearInterval(timer);},[]);
   const [mineTabs,setMineTabs] = useState<Record<string,boolean>>({});
   const params = useSearchParams(),
     [kind, setKind] = useState(
@@ -120,7 +124,7 @@ export default function Crm() {
     try { localStorage.setItem("crm-view-preferences", JSON.stringify(next)); } catch {}
   }
   const kanban = ["opportunities", "proposals"].includes(kind) && views[kind] === "kanban";
-  const [result, setResult] = useState<any>(null),
+  const [rawResult, setResult] = useState<any>(null),
     [overview, setOverview] = useState<any>(null),
     [catalog, setCatalog] = useState<any>(null),
     [error, setError] = useState(""),
@@ -128,6 +132,9 @@ export default function Crm() {
     [creatingLead, setCreatingLead] = useState(false),
     [opportunity, setOpportunity] = useState<any>(null),
     [contact, setContact] = useState<any>(null);
+  const overdue = kind === "proposals" && overdueOnly;
+  const overdueRows = overdue ? (rawResult?.rows || []).filter((row:any)=>stageOverdue(row,filterClock)) : [];
+  const result = overdue && rawResult ? {...rawResult,total:overdueRows.length,rows:kanban?overdueRows:overdueRows.slice((page-1)*30,page*30)} : rawResult;
   const mine = Boolean(mineTabs[kind]) && ["opportunities","proposals"].includes(kind);
   useEffect(() => {
     if (kind === "overview") { setLoading(false); return; }
@@ -136,12 +143,12 @@ export default function Crm() {
     setError("");
     crmApi(
       "?" +
-        new URLSearchParams({ kind, q: search, status, mine: mine ? "1" : "0", page: String(kanban ? 1 : page) }),
+        new URLSearchParams({ kind, q: search, status, mine: mine ? "1" : "0", page: String(kanban || overdue ? 1 : page) }),
       undefined,
       c.signal,
     )
       .then(async (data) => {
-        if (kanban) {
+        if (kanban || overdue) {
           const rows = [...data.rows];
           for (let next = 2; rows.length < data.total; next++) {
             const batch = await crmApi("?" + new URLSearchParams({kind, q: search, status, mine: mine ? "1" : "0", page: String(next)}), undefined, c.signal);
@@ -159,7 +166,7 @@ export default function Crm() {
         if (!c.signal.aborted) setLoading(false);
       });
     return () => c.abort();
-  }, [kind, search, status, page, refresh, kanban, mine]);
+  }, [kind, search, status, page, refresh, kanban, mine, overdue]);
   useEffect(() => {
     const c = new AbortController();
     crmApi("?catalogs=1", undefined, c.signal)
@@ -454,6 +461,7 @@ export default function Crm() {
             {!directSearch && <button type="button" className="button crm-filter-toggle" aria-expanded={filtersOpen} aria-controls={directory ? "crm-search-field" : "crm-search-field crm-status-filter"} onClick={() => setFiltersOpen(value => !value)}>
               <Funnel size={16}/><span>Filtros{(status || search) ? ` (${Number(Boolean(status)) + Number(Boolean(search))})` : ""}</span>
             </button>}
+            {kind === "proposals" && <button type="button" className="button crm-mine-toggle" aria-label="Em Atraso" aria-pressed={overdueOnly} title="Mostrar somente propostas em atraso" onClick={()=>{setOverdueOnly(value=>!value);setPage(1);setFilterClock(Date.now());}}><Clock3 size={16} aria-hidden="true"/><span>Em Atraso</span></button>}
             {["opportunities", "proposals"].includes(kind) && !result?.sellerRestricted && <button type="button" className="button crm-mine-toggle" aria-label={kind === "proposals" ? "Minhas propostas" : "Minhas oportunidades"} title={kind === "proposals" ? "Minhas propostas" : "Minhas oportunidades"} aria-pressed={mine} onClick={() => {setMineTabs(value=>({...value,[kind]:!mine}));setPage(1);}}><UserRound size={16} aria-hidden="true"/><span>{kind === "proposals" ? "Minhas propostas" : "Minhas oportunidades"}</span></button>}
             {["opportunities", "proposals"].includes(kind) && <div className="crm-view-switch" role="group" aria-label="Visualização">
               <button type="button" className="button" aria-pressed={!kanban} onClick={() => selectView("list")}><List size={16}/> Lista</button>

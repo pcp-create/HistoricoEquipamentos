@@ -120,15 +120,15 @@
 .crm-insight-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  margin: 20px 0;
+  gap: 14px;
+  margin: 14px 0;
   scroll-margin-top: 24px;
 }
 .crm-insight-wide {
   grid-column: 1/-1;
 }
 .crm-insight-card {
-  padding: 24px;
+  padding: 18px;
   border: 1px solid #dce5ef;
   border-radius: 12px;
   background: #fff;
@@ -142,11 +142,11 @@
 .crm-insight-bars {
   list-style: none;
   padding: 0;
-  margin: 24px 0 0;
+  margin: 12px 0 0;
   display: grid;
-  gap: 18px;
-  max-height: 430px;
-  overflow: auto;
+  gap: 4px;
+  max-height: none;
+  overflow: visible;
 }
 .crm-insight-bars li > div:first-child {
   display: flex;
@@ -163,10 +163,10 @@
   font-size: 13px;
 }
 .crm-insight-track {
-  height: 9px;
+  height: 7px;
   border-radius: 4px;
   background: #eef3f8;
-  margin: 7px 0;
+  margin: 4px 0;
 }
 .crm-insight-track span {
   display: block;
@@ -193,10 +193,10 @@
   width: 9px;
   height: 9px;
   border-radius: 3px;
-  background: #468bc4;
+  background: #63b0a6;
 }
 .crm-insight-legend span + span i {
-  background: #63b0a6;
+  background: #468bc4;
 }
 .crm-insight-activity {
   height: 220px;
@@ -231,7 +231,7 @@
   border-radius: 3px;
 }
 .crm-insight-columns {
-  height: 180px;
+  height: 154px;
   display: flex;
   gap: 2px;
   align-items: end;
@@ -239,14 +239,14 @@
   width: 100%;
 }
 .crm-insight-columns i {
-  background: #468bc4;
+  background: #63b0a6;
   display: block;
   width: 43%;
   border-radius: 3px 3px 0 0;
   min-height: 0;
 }
 .crm-insight-columns i + i {
-  background: #63b0a6;
+  background: #468bc4;
 }
 .crm-insight-activity small {
   font-size: 10px;
@@ -297,13 +297,13 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: 380px;
-  overflow: auto;
+  max-height: none;
+  overflow: visible;
 }
 .crm-insight-overdue a {
   display: grid;
-  gap: 6px;
-  padding: 12px 0;
+  gap: 3px;
+  padding: 8px 0;
   border-bottom: 1px solid #e9edf2;
   text-decoration: none;
   color: #2d628c;
@@ -415,7 +415,7 @@
 .crm-insight-activity {
   overflow-x: auto;
   padding-top: 28px;
-  height: 246px;
+  height: 220px;
 }
 .crm-insight-activity > button {
   min-width: 44px;
@@ -431,18 +431,18 @@
   transform: translateX(-50%);
   font-size: 11px;
   line-height: 18px;
-  color: #24567e;
+  color: #286e64;
   white-space: nowrap;
 }
 .crm-insight-columns i + i .crm-insight-data-label {
-  color: #286e64;
+  color: #24567e;
 }
 .crm-insight-bar-button {
   display: block;
   width: 100%;
   border: 1px solid transparent;
   border-radius: 7px;
-  padding: 8px;
+  padding: 5px 7px;
   background: transparent;
   color: inherit;
   text-align: left;
@@ -480,7 +480,7 @@
 .crm-insight-crossfilters button {
   border: 1px solid #a4c6e3;
   background: #edf5fc;
-  color: #24567e;
+  color: #286e64;
   border-radius: 20px;
   padding: 7px 12px;
   cursor: pointer;
@@ -502,3 +502,25 @@
 .crm-insight-activity::-webkit-scrollbar-thumb:hover { background: #b5bec9; }
 .crm-insight-activity > button { flex: 1 0 52px; min-width: 52px; }
 .crm-insight-activity small { font-size: 11px; }
+
+/* People charts grow with their rows instead of hiding names in an inner scroll. */
+.crm-insight-people .crm-insight-bars { max-height: none; overflow: visible; }
+
+.crm-insight-bar-button > div:first-child > span { min-width: 0; overflow-wrap: anywhere; }
+.crm-insight-card > p { margin: 0 0 8px; }
+
+.crm-insight-proposals { margin-top: 18px; }
+.crm-insight-proposals h3 small { font-size: 12px; font-weight: 400; margin-left: 8px; }
+.crm-insight-proposal-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.crm-insight-proposal-list li + li { border-top: 1px solid #e2eaf2; }
+.crm-insight-proposal-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 16px; padding: 9px 8px; text-decoration: none; border-radius: 5px; }
+.crm-insight-proposal-list a:hover, .crm-insight-proposal-list a:focus-visible { background: #edf5ff; }
+.crm-insight-proposal-title { display: flex; gap: 8px; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.crm-insight-proposal-title strong { flex-shrink: 0; }
+.crm-insight-proposal-meta { grid-column: 1; font-size: 12px; color: #6c839f; overflow-wrap: anywhere; }
+.crm-insight-proposal-value { grid-column: 2; grid-row: 1 / 3; align-self: center; font-size: 13px; white-space: nowrap; }
+@media (max-width: 480px) {
+  .crm-insight-proposal-list a { grid-template-columns: minmax(0, 1fr); }
+  .crm-insight-proposal-title { flex-wrap: wrap; gap: 2px 8px; }
+  .crm-insight-proposal-value { grid-column: 1; grid-row: auto; }
+}

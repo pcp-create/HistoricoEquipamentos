@@ -13,6 +13,7 @@ test("analytics queries full cohorts with distinct OS conversion, effective work
  CREATE TABLE crm_proposal_types(id int,creation_limit_minutes int);INSERT INTO crm_proposal_types VALUES(1,60);
  CREATE TABLE crm_proposals(id text,number int,title text,created_at timestamptz,updated_at timestamptz,opportunity_id text,type_id int,status text,total_cents bigint,document jsonb);
  INSERT INTO crm_proposals SELECT 'p'||i,i,'Proposta',now(),now(),'o1',1,'pending',10000,'{}'::jsonb FROM generate_series(1,35) i;
+ ALTER TABLE crm_proposals ADD COLUMN created_by text DEFAULT 'ana@test';
  CREATE TABLE crm_proposal_workflows(proposal_id text,state text,customer_state text,customer_state_at timestamptz,updated_at timestamptz);INSERT INTO crm_proposal_workflows VALUES('p1','sent','negotiation',now()-interval '2 hours',now()-interval '2 hours');
  CREATE TABLE crm_order_links(proposal_id text,order_id text,state text,updated_at timestamptz);INSERT INTO crm_order_links VALUES('p2','os1','complete',now()),('p2','os2','complete',now());
  CREATE TABLE crm_events(proposal_id text,action text,created_at timestamptz);
@@ -27,6 +28,8 @@ test("analytics queries full cohorts with distinct OS conversion, effective work
     assert.equal(r.statuses.find((s) => s.name === "negotiation")?.value, 1);
     assert.equal(r.summary.overdue, 1);
     assert.equal(r.bySeller[0].name, "Ana");
+    assert.equal(r.byCreator[0].name, "Ana");
+    assert.equal(r.byCreator[0].count,35);
     const cross = await crmAnalytics(30, "ana@test", "1", "negotiation");
     assert.equal(cross.summary.proposals, 1);
     assert.equal(cross.summary.opportunities, 1);

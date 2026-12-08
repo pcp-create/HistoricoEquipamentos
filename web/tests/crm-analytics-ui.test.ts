@@ -17,6 +17,8 @@ const fixture = aggregateCrmAnalytics(
       seller: "ana",
       seller_name: "Ana",
       converted: true,
+      creator: "origem",
+      creator_name: "Originador",
     },
   ],
   Array.from(
@@ -31,6 +33,8 @@ const fixture = aggregateCrmAnalytics(
         type_name: "Venda de equipamentos",
         seller: "ana",
         seller_name: "Ana",
+        creator: "criador",
+        creator_name: "Criador",
         estimator: "bia",
         estimator_name: "Bia",
         status: i === 3 ? "cancelled" : "creating",
@@ -64,6 +68,7 @@ test("CRM insights filters, chart interaction, retry, source links and responsiv
       }),
       errors: string[] = [],
       requests: string[] = [];
+    let legacy = false;
     let fail = false,
       empty = false;
     page.on("pageerror", (e) => errors.push(e.message));
@@ -79,7 +84,7 @@ test("CRM insights filters, chart interaction, retry, source links and responsiv
               ? { error: "Falha de teste" }
               : empty
                 ? aggregateCrmAnalytics([], [], {}, fixture.range)
-                : fixture,
+                : legacy ? {...fixture,byCreator:undefined} : fixture,
           ),
         });
       } else
@@ -100,9 +105,24 @@ test("CRM insights filters, chart interaction, retry, source links and responsiv
     await expect(page.locator(".crm-insight-activity > button small")).toHaveCount(30);
     assert.ok((await page.locator(".crm-insight-activity > button small").allTextContents()).every(label=>/^\d{2}\/\d{2}$/.test(label.trim())));
     assert.ok(await page.locator(".crm-insight-activity").evaluate(el=>el.scrollLeft>0&&Math.abs(el.scrollWidth-el.clientWidth-el.scrollLeft)<2));
+    const proposalList = page.getByRole("region", {name:"Lista de propostas",exact:true});
+    await expect(proposalList.locator("li")).toHaveCount(4);
+    await expect(proposalList.locator("a").first()).toHaveAttribute("href","/crm/propostas/p0");
+    await expect(proposalList).toContainText("Compressor industrial");
+    const creatorCard=page.locator(".crm-insight-card").filter({has:page.getByRole("heading",{name:"Propostas por criador",exact:true})});
+    const sellerCard=page.locator(".crm-insight-card").filter({has:page.getByRole("heading",{name:"Propostas por vendedor",exact:true})});
+    const opportunityCreatorCard=page.locator(".crm-insight-card").filter({has:page.getByRole("heading",{name:"Oportunidades por criador",exact:true})});
+    expect((await opportunityCreatorCard.boundingBox())!.x).toBeLessThan((await creatorCard.boundingBox())!.x);
+    await page.getByRole("button",{name:"Filtrar por Originador",exact:true}).click();
+    await expect.poll(()=>requests.at(-1)).toContain("analyticsOpportunityCreator=origem");
+    await page.getByRole("button",{name:"Criador da oportunidade: Originador ×",exact:true}).click();
+    await expect(sellerCard.locator(".crm-insight-bars")).toHaveCSS("max-height","none");
+    await page.getByRole("button",{name:"Filtrar por Criador",exact:true}).click();
+    await expect.poll(()=>requests.at(-1)?.includes("analyticsCreator=criador")).toBe(true);
+    await page.getByRole("button",{name:"Criador: Criador ×",exact:true}).click();
     await page
       .getByRole("button", {
-        name: "01/12/2026: 4 propostas e 1 oportunidades",
+        name: "01/12/2026: 1 oportunidades e 4 propostas",
         exact: true,
       })
       .click();
@@ -111,7 +131,7 @@ test("CRM insights filters, chart interaction, retry, source links and responsiv
     );
     await expect.poll(()=>requests.at(-1)?.includes("analyticsDay=2026-12-01")).toBe(true);
     await expect(page.getByRole("button",{name:"Data: 01/12/2026 ×"})).toBeVisible();
-    await page.getByRole("button",{name:"01/12/2026: 4 propostas e 1 oportunidades",exact:true}).click();
+    await page.getByRole("button",{name:"01/12/2026: 1 oportunidades e 4 propostas",exact:true}).click();
     await expect(page.getByRole("button",{name:"Data: 01/12/2026 ×"})).toHaveCount(0);
     await expect.poll(()=>new URL(requests.at(-1)!).searchParams.get("analyticsDay")).toBe("");
     await page
@@ -206,6 +226,13 @@ test("CRM insights filters, chart interaction, retry, source links and responsiv
       path: "/tmp/crm-insights-desktop.png",
       fullPage: true,
     });
+    legacy = true;
+    await page.getByRole("button", { name: "Atualizar indicadores" }).click();
+    await expect(page.getByText("Atualize os indicadores para carregar as propostas por criador.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Propostas por vendedor", exact: true })).toBeVisible();
+    legacy = false;
+    await page.getByRole("button", { name: "Atualizar indicadores" }).click();
+    await expect(page.getByRole("button", { name: "Filtrar por Criador", exact: true })).toBeVisible();
     fail = true;
     await page.getByRole("button", { name: "Atualizar indicadores" }).click();
     await expect(page.getByRole("alert")).toContainText("Falha de teste");

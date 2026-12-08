@@ -194,3 +194,24 @@ test('day cross-filter combines with seller, type and status, includes overdue a
  assert.equal(empty.summary.proposals,0);assert.equal(empty.summary.overdue,0);
  assert.equal(empty.daily[0].proposals,1);
 });
+
+test('creator chart uses creator rather than seller and cross-filters opportunities and proposals',()=>{
+ const proposals=[p('1',{creator:'creator-a',creator_name:'Criador A',opportunity_id:'1'}),p('2',{creator:'creator-b',creator_name:'Criador B',opportunity_id:'2'}),p('3',{creator:'creator-a',creator_name:'Criador A',status:'cancelled'})];
+ const all=aggregateCrmAnalytics([o('1'),o('2')],proposals,{},range,'',now);
+ assert.deepEqual(all.byCreator.map(c=>[c.id,c.count]),[['creator-a',1],['creator-b',1]]);
+ const filtered=aggregateCrmAnalytics([o('1'),o('2')],proposals,{},range,'a',now,{creator:'creator-b'});
+ assert.equal(filtered.summary.proposals,1);assert.equal(filtered.summary.opportunities,1);assert.equal(filtered.bySeller[0].id,'a');assert.equal(filtered.byCreator[0].id,'creator-b');
+});
+
+test("opportunity creators count each opportunity once and cross-filter linked proposals independently of proposal creators", () => {
+  const opportunities = [o("1",{creator:"a",creator_name:"Ana"}),o("2",{creator:"b",creator_name:"Bia"})];
+  const proposals = [p("1",{opportunity_id:"1",opportunity_creator:"a",creator:"c"}),p("2",{opportunity_id:"1",opportunity_creator:"a",creator:"c"}),p("3",{opportunity_id:"2",opportunity_creator:"b",creator:"c"})];
+  const all = aggregateCrmAnalytics(opportunities,proposals,{},range,"",now);
+  assert.deepEqual(all.byOpportunityCreator.map(c=>[c.id,c.count]),[["a",1],["b",1]]);
+  const selected = aggregateCrmAnalytics(opportunities,proposals,{},range,"",now,{opportunityCreator:"a",creator:"c"});
+  assert.equal(selected.summary.opportunities,1);
+  assert.equal(selected.summary.proposals,2);
+  assert.deepEqual(selected.proposals.map(p=>p.id),["1","2"]);
+  assert.equal(selected.summary.overdue,2);
+  assert.equal(selected.byOpportunityCreator[0].name,"Ana");
+});

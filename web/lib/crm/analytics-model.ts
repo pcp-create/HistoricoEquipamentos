@@ -7,11 +7,16 @@ export type AnalyticsOpportunity = {
   seller: string;
   seller_name: string;
   converted: boolean;
+  creator?: string;
+  creator_name?: string;
 };
 export type AnalyticsProposal = {
   opportunity_id?: string;
+  opportunity_creator?: string;
   estimator?: string;
   estimator_name?: string;
+  creator?: string;
+  creator_name?: string;
   id: string;
   day: string;
   type_id: string;
@@ -44,7 +49,7 @@ export function aggregateCrmAnalytics(
   range: { start: string; end: string },
   seller = "",
   now = Date.now(),
-  filters: { type?: string; status?: string; estimator?: string; day?: string } = {},
+  filters: { type?: string; status?: string; estimator?: string; day?: string; creator?: string; opportunityCreator?: string } = {},
 ) {
   const inPeriod = (row: { day: string }) =>
     row.day >= range.start && row.day <= range.end;
@@ -52,13 +57,14 @@ export function aggregateCrmAnalytics(
     (!seller || row.seller === seller) &&
     (!filters.type || row.type_id === filters.type);
   const matchesStatus = (p: AnalyticsProposal) =>
-    (!filters.status || p.status === filters.status) && (!filters.estimator || (p.estimator || "unassigned") === filters.estimator);
+    (!filters.opportunityCreator || (p.opportunity_creator || "unassigned") === filters.opportunityCreator) &&
+    (!filters.creator || (p.creator || "unassigned") === filters.creator) && (!filters.status || p.status === filters.status) && (!filters.estimator || (p.estimator || "unassigned") === filters.estimator);
   const linked = new Set(
     proposals.filter(matchesStatus).map((p) => p.opportunity_id),
   );
   const matchesDay = (row: {day: string}) => !filters.day || row.day === filters.day;
   const periodOs = opportunities.filter(
-      (o) => mine(o) && inPeriod(o) && (!(filters.status || filters.estimator) || linked.has(o.id)),
+      (o) => mine(o) && inPeriod(o) && (!filters.opportunityCreator || (o.creator || "unassigned") === filters.opportunityCreator) && (!(filters.status || filters.estimator || filters.creator) || linked.has(o.id)),
     ),
     periodPs = proposals.filter((p) => mine(p) && inPeriod(p) && matchesStatus(p));
   const os = periodOs.filter(matchesDay), ps = periodPs.filter(matchesDay);
@@ -71,6 +77,8 @@ export function aggregateCrmAnalytics(
     ).values(),
   ).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   const estimators = Array.from(new Map(proposals.map(p=>[p.estimator||"unassigned",{id:p.estimator||"unassigned",name:p.estimator_name||"Não informado"}])).values()).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+  const byOpportunityCreator = new Map<string,{id:string;name:string;count:number}>();
+  const byCreator = new Map<string,{id:string;name:string;count:number;value:number}>();
   const byEstimator = new Map<string,{id:string;name:string;count:number;value:number}>();
   const daily = [];
   for (
@@ -115,6 +123,9 @@ export function aggregateCrmAnalytics(
   for (const p of ps) {
     statuses.set(p.status, (statuses.get(p.status) || 0) + 1);
     if (p.status === "cancelled") continue;
+    const creatorId=p.creator||"unassigned";
+    const creator=byCreator.get(creatorId)||{id:creatorId,name:p.creator_name||"Não informado",count:0,value:0};
+    creator.count++;creator.value+=Number(p.total_cents);byCreator.set(creatorId,creator);
     const estimatorId=p.estimator||"unassigned";
     const estimator=byEstimator.get(estimatorId)||{id:estimatorId,name:p.estimator_name||"Não informado",count:0,value:0};
     estimator.count++;estimator.value+=Number(p.total_cents);byEstimator.set(estimatorId,estimator);
@@ -132,6 +143,10 @@ export function aggregateCrmAnalytics(
     bySeller.set(p.seller, s);
   }
   for (const o of os) {
+    const id = o.creator || "unassigned";
+    const creator = byOpportunityCreator.get(id) || {id, name:o.creator_name || "Não informado", count:0};
+    creator.count++;
+    byOpportunityCreator.set(id, creator);
     const t = type(o);
     t.opportunities++;
     if (o.converted) t.converted++;
@@ -156,8 +171,14 @@ export function aggregateCrmAnalytics(
   return {
     range,
     updatedAt: new Date(now).toISOString(),
+    proposals: [...ps].sort((a,b)=>b.day.localeCompare(a.day)||a.number.localeCompare(b.number,"pt-BR",{numeric:true})).map(p=>({
+      id:p.id, number:p.number, title:p.title, day:p.day,
+      status:p.status, seller:p.seller_name, value:Number(p.total_cents)/100,
+    })),
     sellers,
     estimators,
+    byOpportunityCreator: [...byOpportunityCreator.values()].sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,"pt-BR")),
+    byCreator: [...byCreator.values()].sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name)),
     byEstimator: [...byEstimator.values()].sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name)),
     summary: {
       proposals: ps.length,

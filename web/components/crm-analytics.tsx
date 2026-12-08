@@ -96,7 +96,7 @@ function Bars({
 function Activity({ data, selected, onSelect, disabled }: { data: CrmAnalytics; selected: string; onSelect: (day: string) => void; disabled: boolean }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const rows = data.daily.map(row => ({...row, key: row.day, label: date(row.day)}));
-  const max = Math.max(1, ...rows.flatMap(r => [r.proposals, r.opportunities]));
+  const max = Math.max(1, ...rows.flatMap(r => [r.opportunities, r.proposals]));
   const active = rows.find(r => r.key === selected);
   useEffect(() => {
     const container = scrollRef.current;
@@ -107,11 +107,11 @@ function Activity({ data, selected, onSelect, disabled }: { data: CrmAnalytics; 
       <div className="crm-insight-legend">
         <span>
           <i />
-          Propostas criadas
+          Oportunidades criadas
         </span>
         <span>
           <i />
-          Oportunidades criadas
+          Propostas criadas
         </span>
       </div>
       <p className="crm-insight-caption">
@@ -128,18 +128,18 @@ function Activity({ data, selected, onSelect, disabled }: { data: CrmAnalytics; 
             key={r.key}
             type="button"
             aria-pressed={active?.key === r.key}
-            aria-label={`${r.label}: ${r.proposals} propostas e ${r.opportunities} oportunidades`}
-            title={`${r.label}: ${r.proposals} propostas · ${r.opportunities} oportunidades`}
+            aria-label={`${r.label}: ${r.opportunities} oportunidades e ${r.proposals} propostas`}
+            title={`${r.label}: ${r.opportunities} oportunidades · ${r.proposals} propostas`}
             disabled={disabled}
             onClick={() => onSelect(selected === r.key ? "" : r.key)}
           >
             <span className="crm-insight-columns">
-              <i style={{ height: `${(r.proposals / max) * 100}%` }}>
-                <b className="crm-insight-data-label">{r.proposals || ""}</b>
-              </i>
               <i style={{ height: `${(r.opportunities / max) * 100}%` }}>
+                <b className="crm-insight-data-label">{r.opportunities || ""}</b>
+              </i>
+              <i style={{ height: `${(r.proposals / max) * 100}%` }}>
                 <b className="crm-insight-data-label">
-                  {r.opportunities || ""}
+                  {r.proposals || ""}
                 </b>
               </i>
             </span>
@@ -151,8 +151,8 @@ function Activity({ data, selected, onSelect, disabled }: { data: CrmAnalytics; 
       </div>
       <p className="crm-insight-selection" role="status">
         {active
-          ? `${active.label}: ${count(active.proposals)} propostas e ${count(active.opportunities)} oportunidades.`
-          : `${count(data.summary.proposals)} propostas e ${count(data.summary.opportunities)} oportunidades criadas no período.`}
+          ? `${active.label}: ${count(active.opportunities)} oportunidades e ${count(active.proposals)} propostas.`
+          : `${count(data.summary.opportunities)} oportunidades e ${count(data.summary.proposals)} propostas criadas no período.`}
       </p>
     </>
   );
@@ -167,16 +167,26 @@ export default function CrmAnalyticsPanel({
     [seller, setSeller] = useState(""),
     [type, setType] = useState({ id: "", label: "" }),
     [status, setStatus] = useState({ id: "", label: "" }),
+    [opportunityCreator, setOpportunityCreator] = useState({ id: "", label: "" }),
+    [creator, setCreator] = useState({ id: "", label: "" }),
     [data, setData] = useState<CrmAnalytics | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [retry, setRetry] = useState(0);
+  const creatorRefreshAttempted = useRef(false);
+  useEffect(() => {
+    // Fast Refresh can preserve a response fetched before the creator chart existed.
+    if (data && (!Array.isArray(data.byCreator) || !Array.isArray(data.byOpportunityCreator) || !Array.isArray(data.proposals)) && !creatorRefreshAttempted.current) {
+      creatorRefreshAttempted.current = true;
+      setRetry(value => value + 1);
+    }
+  }, [data]);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError("");
     crmApi(
-      `?analytics=1&days=${days}&seller=${encodeURIComponent(seller)}&analyticsType=${encodeURIComponent(type.id)}&analyticsStatus=${encodeURIComponent(status.id)}&analyticsDay=${encodeURIComponent(day)}`,
+      `?analytics=1&days=${days}&seller=${encodeURIComponent(seller)}&analyticsType=${encodeURIComponent(type.id)}&analyticsStatus=${encodeURIComponent(status.id)}&analyticsDay=${encodeURIComponent(day)}&analyticsCreator=${encodeURIComponent(creator.id)}&analyticsOpportunityCreator=${encodeURIComponent(opportunityCreator.id)}`,
       undefined,
       controller.signal,
     )
@@ -190,7 +200,7 @@ export default function CrmAnalyticsPanel({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [days, day, seller, type.id, status.id, retry, revision]);
+  }, [days, day, seller, type.id, status.id, creator.id, opportunityCreator.id, retry, revision]);
   return (
     <section
       className="crm-insights"
@@ -250,12 +260,14 @@ export default function CrmAnalyticsPanel({
             ))}
           </select>
         </label>
-        {(day || seller || type.id || status.id || days !== "30") && (
+        {(opportunityCreator.id || creator.id || day || seller || type.id || status.id || days !== "30") && (
           <button
             type="button"
             className="button"
             onClick={() => {
               setSeller("");
+              setCreator({id:"",label:""});
+              setOpportunityCreator({id:"",label:""});
               setDays("30");
               setDay("");
               setType({ id: "", label: "" });
@@ -275,6 +287,8 @@ export default function CrmAnalyticsPanel({
           Clique em uma barra para cruzar os gráficos. Clique novamente para
           remover a seleção.
         </span>
+        {opportunityCreator.id && <button type="button" onClick={()=>setOpportunityCreator({id:"",label:""})}>Criador da oportunidade: {opportunityCreator.label} ×</button>}
+        {creator.id && <button type="button" onClick={()=>setCreator({id:"",label:""})}>Criador: {creator.label} ×</button>}
         {day && <button type="button" onClick={()=>setDay("")}>Data: {date(day)} ×</button>}
         {seller && (
           <button type="button" onClick={() => setSeller("")}>
@@ -363,100 +377,10 @@ export default function CrmAnalyticsPanel({
             </div>
             <div id="crm-volume" className="crm-insight-grid">
               <article className="crm-insight-card crm-insight-wide">
-                <h3>Entrada de propostas e oportunidades</h3>
+                <h3>Entrada de oportunidades e propostas</h3>
                 <Activity data={data} selected={day} onSelect={setDay} disabled={loading} />
               </article>
-              <article className="crm-insight-card">
-                <h3>Situação das propostas</h3>
-                <p>
-                  Etapa atual das propostas criadas no período, incluindo
-                  canceladas.
-                </p>
-                <Bars
-                  disabled={loading}
-                  selected={status.id}
-                  onSelect={(id, label) =>
-                    setStatus(
-                      status.id === id ? { id: "", label: "" } : { id, label },
-                    )
-                  }
-                  rows={data.statuses.map((s) => ({
-                    id: s.name,
-                    label: crmStatus(s.name),
-                    value: s.value,
-                  }))}
-                />
-              </article>
-              <article className="crm-insight-card">
-                <h3>Propostas por vendedor</h3>
-                <p>
-                  Vendedor cadastrado na proposta. Exclui propostas canceladas.
-                </p>
-                <Bars
-                  disabled={loading}
-                  selected={seller}
-                  onSelect={(id) => setSeller(seller === id ? "" : id)}
-                  rows={data.bySeller.map((s) => ({
-                    id: s.id,
-                    label: s.name,
-                    value: s.count,
-                    note: money(s.value / 100) + " em propostas",
-                  }))}
-                />
-              </article>
-            </div>
-            <div id="crm-performance" className="crm-insight-grid">
-              <article className="crm-insight-card">
-                <h3>Ticket médio por tipo de oportunidade</h3>
-                <p>
-                  Valor total ÷ propostas não canceladas criadas no período.
-                </p>
-                <Bars
-                  moneyValues
-                  disabled={loading}
-                  selected={type.id}
-                  onSelect={(id, label) =>
-                    setType(
-                      type.id === id ? { id: "", label: "" } : { id, label },
-                    )
-                  }
-                  rows={data.types.map((t) => ({
-                    id: t.id,
-                    label: t.name,
-                    value: t.ticket,
-                    note: `${count(t.proposals)} propostas na média`,
-                  }))}
-                />
-              </article>
-              <article className="crm-insight-card">
-                <h3>Conversão por tipo de oportunidade</h3>
-                <p>
-                  Oportunidades criadas no período que já geraram ao menos uma
-                  OS.
-                </p>
-                <Bars
-                  percentage
-                  disabled={loading}
-                  selected={type.id}
-                  onSelect={(id, label) =>
-                    setType(
-                      type.id === id ? { id: "", label: "" } : { id, label },
-                    )
-                  }
-                  rows={data.types.map((t) => ({
-                    id: t.id,
-                    label: t.name,
-                    value: t.conversion,
-                    note: `${count(t.converted)} convertidas de ${count(t.opportunities)} oportunidades`,
-                  }))}
-                />
-                <small className="crm-insight-caption">
-                  Oportunidades recentes ainda podem estar em negociação. Sem
-                  oportunidades, a taxa aparece como “—”.
-                </small>
-              </article>
-            </div>
-            <section id="crm-delays" className="crm-insight-delays">
+            <section id="crm-delays" className="crm-insight-delays crm-insight-wide">
               <header>
                 <div>
                   <h3>
@@ -464,7 +388,7 @@ export default function CrmAnalyticsPanel({
                     Propostas em atraso agora
                   </h3>
                   <p>
-                    Todo o histórico, ou o dia selecionado, respeitando os filtros de vendedor, tipo e
+                    Todo o histórico, ou o dia selecionado, respeitando os filtros de criador, vendedor, tipo e
                     situação. Considera o prazo da etapa configurado no CRM, não
                     a validade da proposta.
                   </p>
@@ -525,6 +449,127 @@ export default function CrmAnalyticsPanel({
                   )}
                 </article>
               </div>
+            </section>
+              <article className="crm-insight-card crm-insight-people">
+                <h3>Oportunidades por criador</h3>
+                <p>Usuário que criou a oportunidade no período.</p>
+                {Array.isArray(data.byOpportunityCreator) ? <Bars disabled={loading} selected={opportunityCreator.id}
+                  onSelect={(id,label)=>setOpportunityCreator(opportunityCreator.id===id?{id:"",label:""}:{id,label})}
+                  rows={data.byOpportunityCreator.map(c=>({id:c.id,label:c.name,value:c.count,note:c.count===1?"1 oportunidade":c.count+" oportunidades"}))}/> : <div role="status"><p>Atualize os indicadores para carregar as oportunidades por criador.</p><button type="button" className="button" disabled={loading} onClick={()=>setRetry(value=>value+1)}>Recarregar oportunidades por criador</button></div>}
+              </article>
+              <article className="crm-insight-card crm-insight-people">
+                <h3>Propostas por criador</h3>
+                <p>Usuário que criou a proposta. Exclui propostas canceladas.</p>
+                {Array.isArray(data.byCreator) ? <Bars disabled={loading} selected={creator.id}
+                  onSelect={(id,label)=>setCreator(creator.id===id?{id:"",label:""}:{id,label})}
+                  rows={data.byCreator.map(c=>({id:c.id,label:c.name,value:c.count,note:money(c.value/100)+" em propostas"}))}/> : <div role="status"><p>Atualize os indicadores para carregar as propostas por criador.</p><button type="button" className="button" disabled={loading} onClick={()=>setRetry(value=>value+1)}>Recarregar gráfico por criador</button></div>}
+              </article>
+              <article className="crm-insight-card crm-insight-people">
+                <h3>Propostas por vendedor</h3>
+                <p>
+                  Vendedor cadastrado na proposta. Exclui propostas canceladas.
+                </p>
+                <Bars
+                  disabled={loading}
+                  selected={seller}
+                  onSelect={(id) => setSeller(seller === id ? "" : id)}
+                  rows={data.bySeller.map((s) => ({
+                    id: s.id,
+                    label: s.name,
+                    value: s.count,
+                    note: money(s.value / 100) + " em propostas",
+                  }))}
+                />
+              </article>
+              <article className="crm-insight-card">
+                <h3>Situação das propostas</h3>
+                <p>
+                  Etapa atual das propostas criadas no período, incluindo
+                  canceladas.
+                </p>
+                <Bars
+                  disabled={loading}
+                  selected={status.id}
+                  onSelect={(id, label) =>
+                    setStatus(
+                      status.id === id ? { id: "", label: "" } : { id, label },
+                    )
+                  }
+                  rows={data.statuses.map((s) => ({
+                    id: s.name,
+                    label: crmStatus(s.name),
+                    value: s.value,
+                  }))}
+                />
+              </article>
+            </div>
+            <div id="crm-performance" className="crm-insight-grid">
+              <article className="crm-insight-card">
+                <h3>Ticket médio por tipo de oportunidade</h3>
+                <p>
+                  Valor total ÷ propostas não canceladas criadas no período.
+                </p>
+                <Bars
+                  moneyValues
+                  disabled={loading}
+                  selected={type.id}
+                  onSelect={(id, label) =>
+                    setType(
+                      type.id === id ? { id: "", label: "" } : { id, label },
+                    )
+                  }
+                  rows={data.types.map((t) => ({
+                    id: t.id,
+                    label: t.name,
+                    value: t.ticket,
+                    note: `${count(t.proposals)} propostas na média`,
+                  }))}
+                />
+              </article>
+              <article className="crm-insight-card">
+                <h3>Conversão por tipo de oportunidade</h3>
+                <p>
+                  Oportunidades criadas no período que já geraram ao menos uma
+                  OS.
+                </p>
+                <Bars
+                  percentage
+                  disabled={loading}
+                  selected={type.id}
+                  onSelect={(id, label) =>
+                    setType(
+                      type.id === id ? { id: "", label: "" } : { id, label },
+                    )
+                  }
+                  rows={data.types.map((t) => ({
+                    id: t.id,
+                    label: t.name,
+                    value: t.conversion,
+                    note: `${count(t.converted)} convertidas de ${count(t.opportunities)} oportunidades`,
+                  }))}
+                />
+                <small className="crm-insight-caption">
+                  Oportunidades recentes ainda podem estar em negociação. Sem
+                  oportunidades, a taxa aparece como “—”.
+                </small>
+              </article>
+            </div>
+            <section className="crm-insight-card crm-insight-proposals" aria-label="Lista de propostas">
+              <h3>Propostas do período <small>{count(data.proposals?.length ?? data.summary.proposals)} registros</small></h3>
+              <p>Lista completa conforme o período e os filtros selecionados. Clique para abrir a proposta.</p>
+              {Array.isArray(data.proposals) ? data.proposals.length ? (
+                <ul className="crm-insight-proposal-list">
+                  {data.proposals.map(p=>(
+                    <li key={p.id}>
+                      <a href={`/crm/propostas/${p.id}`}>
+                        <span className="crm-insight-proposal-title"><strong>{p.number}</strong><span>{p.title || "Sem título"}</span></span>
+                        <span className="crm-insight-proposal-meta">{date(p.day)} · {p.seller} · {crmStatus(p.status)}</span>
+                        <strong className="crm-insight-proposal-value">{money(p.value)}</strong>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="crm-insight-empty">Nenhuma proposta para os filtros selecionados.</p> : <button type="button" className="button" disabled={loading} onClick={()=>setRetry(value=>value+1)}>Carregar lista de propostas</button>}
             </section>
             <details className="crm-insight-method">
               <summary>Como os indicadores são calculados</summary>
