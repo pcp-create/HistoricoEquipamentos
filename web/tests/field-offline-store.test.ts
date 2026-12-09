@@ -95,7 +95,18 @@ test("server replays offline reports across planning changes while preserving cu
     // Offline queue starts against the version downloaded before rescheduling.
     await db.query("UPDATE web_service_operations SET version=version+1,document=document||'{\"date\":\"2026-11-10\",\"time\":\"10:00\"}'::jsonb WHERE id=$1",[op]);
     await action("info_read", 0);
+    // A newer receipt from a removed session must not block historical replay.
+    const staleReceipt=randomUUID();
+    await db.query("INSERT INTO web_field_events(request_id,operation_id,actor,action,document,created_at,latitude,longitude,accuracy,located_at) VALUES($1,$2,'tech','stop','{}',$3,-27,-49,12,$3)", [staleReceipt,op,new Date(start+120*60000)]);
+    // A later real session also permits replay in the preceding free interval.
+    const later=randomUUID();
+    await db.query("INSERT INTO web_field_sessions(id,operation_id,actor,kind,state,started_at,segment_at,finished_at) VALUES($1,$2,'tech','work','finished',$3,$4,$4)",[later,op,new Date(start+100*60000),new Date(start+110*60000)]);
+    await assert.rejects(action("start_work",105),/Conflito de horários/);
     const work = await action("start_work", 1);
+    await assert.rejects(action("stop",105,{sessionId:work.requestId}),/Conflito de horários/);
+    await db.query("DELETE FROM web_field_sessions WHERE id=$1",[later]);
+    await db.query("DELETE FROM web_field_events WHERE request_id=$1",[staleReceipt]);
+
     await db.exec(
       "CREATE TABLE web_service_checklist_photos(id bigserial PRIMARY KEY,operation_id uuid,stage_id text,field_id text,filename text,mime text,content bytea,created_by text);",
     );

@@ -315,10 +315,7 @@ export async function fieldAction(b: any, email: string) {
       if (!Number.isInteger(expected) || expected < 1)
         throw new FieldError("Versão do registro offline inválida. Preserve as pendências para conferência.");
       b.version = p.version;
-      const timerAction=["start_work","start_travel","pause","resume","stop"].includes(b.action);
-      const last = timerAction?(await c.query("SELECT max(created_at) AS at FROM web_field_events WHERE actor=$1 AND action IN ('start_work','start_travel','pause','resume','stop')", [email])).rows[0]?.at:null;
-      if (last && occurredMs < new Date(last).getTime())
-        throw new FieldError("Conflito de horários com outro apontamento. Confira os registros antes de sincronizar.");
+
     }
     const {location,exception:locationException} = replayLocation(b,email,occurredMs);
     const s = {
@@ -348,6 +345,24 @@ export async function fieldAction(b: any, email: string) {
         [email],
       )
     ).rows[0];
+    // Offline events may arrive after newer, independent sessions or after a
+    // corrected/deleted session. Audit events are not occupied time intervals.
+    if (b.offline && ["start_work", "start_travel", "pause", "resume", "stop"].includes(b.action)) {
+      const starting = b.action === "start_work" || b.action === "start_travel";
+      const from = starting ? occurredAt : active?.started_at;
+      if (from) {
+        const conflict = (await c.query(
+          `SELECT 1 FROM web_field_sessions
+           WHERE actor=$1 AND ($4::uuid IS NULL OR id<>$4::uuid)
+             AND started_at <= $3::timestamptz
+             AND coalesce(finished_at,'infinity'::timestamptz)>$2::timestamptz
+             AND ($2::timestamptz=$3::timestamptz OR started_at<$3::timestamptz)
+           LIMIT 1`,
+          [email,from,occurredAt,starting ? null : active?.id],
+        )).rows.length>0;
+        if(conflict) throw new FieldError("Conflito de horários com outro apontamento. Confira os registros antes de sincronizar.");
+      }
+    }
     let details: any = {};
     let operationUpdated = false;
     if (b.action === "info_read") {
