@@ -424,7 +424,7 @@ export function TaskDrawer({
                     ? "Cadastro manual"
                     : sourceNames[t.source_status] || t.source_status}
                 </dd>
-                {orderClosingTask(t) && <><dt>Conclusão</dt><dd>Automática quando a OS for Processada. Prazo: 1 dia útil desde a criação da tarefa.</dd></>}
+                {orderClosingTask(t) && <><dt>Conclusão</dt><dd>Automática quando a OS for Processada. Prazo: 2 dias úteis desde a criação da tarefa.</dd></>}
                 <dt>Vencimento do processo{t.process_deadline_managed && <small> · Automático, conforme a etapa atual</small>}</dt>
                 <dd>{t.due_at ? new Date(t.due_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}) : t.process_deadline_managed ? "Sem prazo configurado" : date(day(t.due_date))}{t.deadline_start_unknown && <small> · Contagem iniciada na ativação do controle de prazos; entrada histórica no fluxo indisponível.</small>}</dd>
               </dl>
