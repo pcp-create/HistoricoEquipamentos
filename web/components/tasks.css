@@ -1010,20 +1010,15 @@
 .task-completion-footer .task-complete-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; }
 @media (max-width: 640px) { .task-completion-footer .task-complete-action { width: 100%; } }
 
-/* Proposal navigation must stand apart from the task's descriptive metadata. */
-.task-kanban-card .task-proposal-link {
-  display: flex; align-items: center; justify-content: center; gap: 8px; margin: 9px 0;
-  padding: 7px 10px; min-height: 36px; border: 1px solid #bed4eb;
-  border-radius: 9px; background: #edf5ff; color: #205d99;
-  text-decoration: none; cursor: pointer; box-sizing: border-box;
+.task-kanban-card .task-process-link {
+  display: inline-flex; align-items: center; align-self: flex-start; gap: 4px;
+  margin: 5px 0; padding: 0; border: 0; background: transparent;
+  color: #205d99; font-size: 13px; line-height: 1.4;
+  text-decoration: underline; text-underline-offset: 3px;
 }
-.task-proposal-link > svg { flex-shrink: 0; margin: 0; }
-.task-proposal-link-content { display: flex; align-items: center; justify-content: center; flex: 0 1 auto; min-width: 0; text-align: center; }
-.task-proposal-link-content strong { font-size: 13px; line-height: 1.4; }
-.task-proposal-link-content > span { font-size: 12px; line-height: 1.45; color: #476786; overflow-wrap: anywhere; }
-.task-kanban-card .task-proposal-link:hover { background: #deecfc; border-color: #6f9fcd; }
-.task-proposal-link:hover strong { text-decoration: underline; text-underline-offset: 3px; }
-.task-proposal-link:focus-visible { outline: 3px solid #2878bd; outline-offset: 2px; }
+.task-process-link > svg { flex-shrink: 0; margin: 0; }
+.task-kanban-card .task-process-link:hover { color: #123e69; }
+.task-process-link:focus-visible { outline: 2px solid #2878bd; outline-offset: 3px; }
 
 .task-proposal-action { display: flex; justify-content: flex-start; margin: 14px 0 22px; }
 .task-proposal-action .task-proposal-action-button {

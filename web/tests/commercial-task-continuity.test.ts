@@ -26,6 +26,7 @@ test('commercial task follows proposal and order flow, preserves identity and re
  INSERT INTO web_service_flow_recipients VALUES('Compras','buyer');
  `);
  await db.exec(readFileSync('sql/148_commercial_task_continuity.sql','utf8'));
+ await db.exec(readFileSync('sql/150_planning_process_assignee.sql','utf8'));
  await db.exec(`INSERT INTO crm_opportunities VALUES('${o}',75,'open','{"stage":"prospecting"}');
  INSERT INTO web_tasks(id,source_key) VALUES(1,'manual:crm-opportunity:${o}');`);
  const task=async()=> (await db.query<any>('SELECT * FROM web_tasks WHERE id=1')).rows[0];
@@ -64,5 +65,23 @@ test('commercial task follows proposal and order flow, preserves identity and re
  assert.equal(history[0].label,'Visita técnica');assert.ok(history[0].exited_at);
  assert.match(history[1].label,/Qualificação/);
 
+ await db.exec(`INSERT INTO web_user_access VALUES('atendimento2@rjcompressores.com.br',true),('atendimento@rjcompressores.com.br',true);
+ INSERT INTO web_service_flow_owners VALUES(8,'Planejamento');
+ INSERT INTO web_tasks(id,source_key,assigned_to,order_company,order_id) VALUES
+ (10,'manual:crm-review:${p}:revision','buyer',1,15683),
+ (11,'manual:crm-review:${p}:ana','atendimento@rjcompressores.com.br',1,15683),
+ (12,'manual:order-report-task:review','buyer',1,15683);
+ UPDATE m8_ordens_servico SET status_lancamento_id=8,status_lancamento_nome='Serviço agendado';`);
+ assert.equal((await task()).assigned_to,'atendimento2@rjcompressores.com.br');
+ const assigned=async(id:number)=>(await db.query<any>('SELECT assigned_to FROM web_tasks WHERE id=$1',[id])).rows[0].assigned_to;
+ assert.equal(await assigned(10),'atendimento2@rjcompressores.com.br');
+ assert.equal(await assigned(11),'atendimento@rjcompressores.com.br');
+ assert.equal(await assigned(12),'buyer');
+ await db.exec("UPDATE web_tasks SET assigned_to='atendimento@rjcompressores.com.br' WHERE id=1");
+ await db.query('SELECT refresh_commercial_task($1::uuid)',[o]);
+ assert.equal((await task()).assigned_to,'atendimento@rjcompressores.com.br');
+ const assignmentNotes=(await db.query("SELECT * FROM web_task_notes WHERE title='Responsável ajustado pelo fluxo da OS'")).rows.length;
+ await db.query('SELECT refresh_commercial_task($1::uuid)',[o]);
+ assert.equal((await db.query("SELECT * FROM web_task_notes WHERE title='Responsável ajustado pelo fluxo da OS'")).rows.length,assignmentNotes);
  }finally{await db.close()}
 });

@@ -1,4 +1,6 @@
 "use client";
+import TaskProcessLink from "./task-process-link";
+import {taskProcessLinks} from "@/lib/tasks/process-link";
 import {reportTaskStage} from "@/lib/tasks/report-stage";
 import {tableFilterValues} from "@/lib/table-filter-values";
 import TaskMultiFilter from "./task-multi-filter";
@@ -67,13 +69,6 @@ import {
 import { useSearchParams } from "next/navigation";
 import SiteHeader from "./site-header";
 import TaskSettings from "./task-settings";
-function TaskProposalLink({href}:{href:string}) {
-  return <a className="task-proposal-link" href={href} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
-    <FileText size={19} aria-hidden="true"/>
-    <span className="task-proposal-link-content"><strong>Abrir proposta</strong></span>
-    <ArrowUpRight size={17} aria-hidden="true"/>
-  </a>;
-}
 function requestAssignmentReason(onError:(message:string)=>void): string | null {
   const value = window.prompt("Justifique a mudança de responsável:");
   if (value === null) return null;
@@ -1706,8 +1701,7 @@ export default function TasksDashboard() {
                               <p>{t.equipment_name}</p>
                               <small>{t.customer || "Não informado"}</small>
                               <small>{t.origin}</small>
-                              {!t.redacted&&t.linked_proposals?.map((p:any)=><TaskProposalLink key={p.id} href={"/crm/propostas/"+p.id}/>)}
-                              {!t.redacted && crmReviewProposalPath(t.source_key) && <TaskProposalLink href={crmReviewProposalPath(t.source_key)!}/>}
+                              {taskProcessLinks(t).map(link=><TaskProcessLink key={link.href} href={link.href} title={link.title} onChanged={()=>{void load().catch(e=>setError(e.message))}}/>)}
                               <small>
                                 {t.assignee_name ||
                                   (t.assigned_to
