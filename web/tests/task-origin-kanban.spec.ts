@@ -14,10 +14,8 @@ test("origin kanban groups preventive tasks together and separates report review
  await page.route("**/api/tasks**",r=>r.fulfill({json:r.request().method()==="POST"?{created:0,completed:0}:{tasks,users:[],email:"test@example.com",syncedAt:new Date().toISOString()}}));
  await page.goto("/tarefas");
  await page.getByLabel("Agrupar Kanban por").selectOption("origin");
- await expect(page.getByRole("region",{name:"Preventivas",exact:true}).locator(".task-kanban-card")).toHaveCount(2);
- await expect(page.getByRole("region",{name:"Revisão de relatórios",exact:true}).locator(".task-kanban-card")).toHaveCount(1);
- await expect(page.getByRole("region",{name:"Efetuar Fechamento",exact:true}).locator(".task-kanban-card")).toHaveCount(1);
- await expect(page.getByRole("region",{name:"Gerar Orçamento",exact:true}).locator(".task-kanban-card")).toHaveCount(1);
+ await expect(page.getByRole("region",{name:"Controle de Preventivas",exact:true}).locator(".task-kanban-card")).toHaveCount(2);
+ await expect(page.getByRole("region",{name:"Revisão de Relatório",exact:true}).locator(".task-kanban-card")).toHaveCount(3);
  await expect(page.locator(".task-kanban-add")).toHaveCount(0);
  for(const card of await page.locator(".task-kanban-card").all()) await expect(card).toHaveAttribute("draggable","false");
 });

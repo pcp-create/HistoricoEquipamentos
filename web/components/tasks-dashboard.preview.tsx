@@ -1,4 +1,6 @@
 "use client";
+import {reportTaskStage} from "@/lib/tasks/report-stage";
+import {tableFilterValues} from "@/lib/table-filter-values";
 import TaskMultiFilter from "./task-multi-filter";
 import ModuleHeaderActions from "./module-header-actions";
 import {useSessionAccess} from "./session-access";
@@ -47,7 +49,7 @@ import {
   Columns3,
   ChartNoAxesColumnIncreasing,
 } from "lucide-react";
-import { taskColumn, taskColumns, type TaskColumn } from "@/lib/tasks/kanban";
+import { taskStageColumns, taskStageBoardColumns, taskColumn, taskColumns, type TaskColumn } from "@/lib/tasks/kanban";
 import {
   allowedTaskAttachment,
   taskAttachmentAccept,
@@ -742,7 +744,6 @@ export default function TasksDashboard() {
         ?.focus({ preventScroll: true });
     }
   }, [creating]);
-  const [stageRole,setStageRole]=useState<string | null>(null);
   const [stages,setStages]=useState<any[]>([]),[stagesLoading,setStagesLoading]=useState(false),[newStage,setNewStage]=useState<string|null>(null);
   useEffect(()=>{if(tab!=="tasks")return;let alive=true;setStagesLoading(true);api('/api/task-stages').then(b=>{if(alive)setStages(b.stages);}).catch(e=>{if(alive)setError(e.message);}).finally(()=>{if(alive)setStagesLoading(false);});return()=>{alive=false;};},[tab]);
   const lastCardDrag = useRef(0);
@@ -824,11 +825,6 @@ export default function TasksDashboard() {
     if(!creatorOptions.has(key))creatorOptions.set(key,task.creator_name||(key==='sistema'?'Sistema':'Usuário sem nome cadastrado'));
   }
   const matchesCreator = (task:any) => creator==='all' || (!task.redacted && typeof task.created_by==='string' && task.created_by.trim().toLowerCase()===creator);
-  const stageRoles = new Map<string,string>();
-  for(const stage of stages)stageRoles.set(stage.job_title.trim().toLowerCase(),stage.job_title);
-  const currentUserRole = (data?.users?.find((user:any) => user.email.toLowerCase() === data?.email?.toLowerCase())?.job_title || "").trim().toLowerCase();
-  const selectedStageRole = stageRole ?? currentUserRole;
-  const activeStageRole=stageRoles.has(selectedStageRole)?selectedStageRole:"";
   const followsTask = (task:any) => !!data?.email && (task.followers || []).some((email:string) => email.trim().toLowerCase() === data.email.trim().toLowerCase());
   const chartTasks = (data?.tasks || []).filter((t: any) =>
     matchesCreator(t) && matchesResponsibility(t) &&
@@ -837,11 +833,12 @@ export default function TasksDashboard() {
     (!params.get("inspection") || t.source_key === "inspection:"+params.get("inspection")) &&
     (!params.get("equipment") || String(t.equipment_id) === params.get("equipment")),
   );
-  const rows = (data?.tasks || []).filter(
-    (t: any) =>
-      matchesCreator(t) && matchesResponsibility(t) &&
+  const matchesTaskFilters = (t:any, skip="") =>
+      (skip==="creator" || matchesCreator(t)) &&
+      (skip==="responsible" || responsible===undefined || responsible.includes(t.assigned_to?.trim().toLowerCase() || "unassigned")) &&
+      (skip==="department" || departments===undefined || departments.includes(taskDepartment(t) || "__none")) &&
       (!following || followsTask(t)) &&
-      (view!=="kanban" || kanbanView!=="stage" || !activeStageRole || t.process_managed || !t.stage_id || stages.some(s=>s.id===t.stage_id&&s.job_title.trim().toLowerCase()===activeStageRole)) &&
+
       (!mine ||
         t.is_mine === true ||
         (t.is_mine === undefined &&
@@ -850,8 +847,8 @@ export default function TasksDashboard() {
       (!params.get("equipment") ||
         String(t.equipment_id) === params.get("equipment")) &&
       (!params.get("inspection")||t.source_key==="inspection:"+params.get("inspection"))&&
-      (originFilter === "all" || t.origin === originFilter) &&
-      (period === "all" ||
+      (skip==="origin" || originFilter === "all" || t.origin === originFilter) &&
+      (skip==="period" || period === "all" ||
         (() => {
           const today = new Date().toLocaleDateString("sv-SE", {
             timeZone: "America/Sao_Paulo",
@@ -865,13 +862,28 @@ export default function TasksDashboard() {
             ? delta === 0
             : delta >= 0 && delta <= (period === "week" ? 7 : 30);
         })()) &&
-      (status === "all" || status === "active"
-        ? status === "all" || t.status !== "completed"
+      (skip==="status" || status === "all" || status === "active"
+        ? skip==="status" || status === "all" || t.status !== "completed"
         : taskColumn(t) === status) &&
       (!query ||
         matchesSearch(`${t.id} ${t.title} ${t.equipment_name} ${t.customer} ${t.origin} ${t.assignee_name || ""}`
-          .toLocaleLowerCase("pt-BR"), query.toLocaleLowerCase("pt-BR"))),
-  );
+          .toLocaleLowerCase("pt-BR"), query.toLocaleLowerCase("pt-BR")));
+
+  const rows = (data?.tasks || []).filter((t:any)=>matchesTaskFilters(t));
+  const filterValue=(t:any,column:string):string=>column==="responsible"?(t.assigned_to?.trim().toLowerCase() || "unassigned"):column==="department"?(taskDepartment(t)||"__none"):column==="creator"?(!t.redacted?t.created_by?.trim().toLowerCase()||"":""):t.origin||"";
+  const availableValues=(column:string)=>tableFilterValues<any>((data?.tasks || []).filter((t:any)=>matchesTaskFilters(t,column)),column,{},filterValue);
+  const availableResponsible=new Set(availableValues("responsible"));
+  const availableDepartments=new Set(availableValues("department"));
+  const availableCreators=new Set(availableValues("creator"));
+  const statusCandidates=(data?.tasks || []).filter((t:any)=>matchesTaskFilters(t,"status"));
+  const availableStatuses=new Set(statusCandidates.map((t:any)=>taskColumn(t)));
+  const periodCandidates=(data?.tasks || []).filter((t:any)=>matchesTaskFilters(t,"period"));
+  const availablePeriod=(days:number)=>periodCandidates.some((t:any)=>{
+    const today=new Date().toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"});
+    const delta=(Date.parse(day(t.due_date)+"T12:00:00Z")-Date.parse(today+"T12:00:00Z"))/86400000;
+    return delta>=0 && delta<=days;
+  });
+
   // Completed tasks remain below open tasks in every ordering.
   const statusOrder = { overdue: 0, pending: 1, in_progress: 2, completed: 3 };
   rows.sort((a: any, b: any) => {
@@ -910,7 +922,7 @@ export default function TasksDashboard() {
   }
   function boardColumn(t: any): string {
     if (kanbanView === "origin") return taskOriginGroup(t);
-    if(kanbanView === "stage")return t.process_managed ? "linked-process" : t.stage_id || "no-stage";
+    if (kanbanView === "stage") return taskStageColumns(t)[0][0];
     if (kanbanView === "responsible")
       return t.assigned_to?.toLowerCase() || "unassigned";
     if (t.status === "completed") return "completed";
@@ -945,8 +957,7 @@ export default function TasksDashboard() {
           ];
   if (kanbanView === "origin") boardColumns = [...new Set<string>(rows.map((t:any) => taskOriginGroup(t)))].sort((a,b)=>a.localeCompare(b,"pt-BR")).map(origin=>[origin,origin]);
   if(kanbanView === "stage"){
-    boardColumns=[["linked-process","Processos vinculados"],["no-stage","Sem etapa"],...([...stages].filter(s=>!activeStageRole||s.job_title.trim().toLowerCase()===activeStageRole).sort((a,b)=>a.job_title.localeCompare(b.job_title,'pt-BR')||a.sort_order-b.sort_order).map(s=>[s.id,s.name] as [string,string]))];
-    for(const task of rows)if(task.stage_id&&!boardColumns.some(([key])=>key===task.stage_id))boardColumns.push([task.stage_id,stagesLoading?"Carregando etapa…":"Etapa indisponível"]);
+    boardColumns = taskStageBoardColumns(rows);
   }
   if (kanbanView === "responsible") {
     if (mine) {
@@ -982,14 +993,8 @@ export default function TasksDashboard() {
     )
       return;
     if(kanbanView === "stage"){
-      if(task.process_managed||column==="linked-process"){setError("Abra a tarefa para continuar a etapa no processo vinculado.");setDragging(null);return;}
-      if(stagesLoading || (column!=="no-stage"&&!stages.some(s=>s.id===column)))return;
-      const preview={...task,stage_id:column==="no-stage"?null:column,status:task.status==="not_started"?"in_progress":task.status,kanban_column:task.status==="not_started"?"in_progress":task.kanban_column};
-      optimisticTask.current=preview;snapshotRevision.current++;setBusy(true);setError('');
-      setData((d:any)=>({...d,tasks:d.tasks.map((t:any)=>String(t.id)===id?preview:t)}));
-      try{const result=await api('/api/tasks',{action:'stage',id,version:task.version,stageId:preview.stage_id});optimisticTask.current=null;snapshotRevision.current++;setData((d:any)=>({...d,tasks:d.tasks.map((t:any)=>String(t.id)===id?{...t,...result.task}:t)}));}
-      catch(e){optimisticTask.current=null;snapshotRevision.current++;setData((d:any)=>({...d,tasks:d.tasks.map((t:any)=>String(t.id)===id?task:t)}));setError((e as Error).message);}
-      finally{setBusy(false);setDragging(null);}
+      setError("As macroetapas acompanham o processo automaticamente. Abra a tarefa para consultar ou alterar sua etapa no processo de origem.");
+      setDragging(null);
       return;
     }
     if (kanbanView !== "responsible") {
@@ -1378,24 +1383,24 @@ export default function TasksDashboard() {
                   value={status}
                   onChange={(e) => setStatus(e.target.value)}
                 >
-                  <option value="active">Em aberto</option>
+                  {(status==="active" || statusCandidates.some((t:any)=>t.status!=="completed"))&&<option value="active">Em aberto</option>}
                   <option value="all">Todas</option>
-                  {Object.entries(taskColumns).map(([k, v]) => (
+                  {Object.entries(taskColumns).filter(([key])=>key===status || availableStatuses.has(key)).map(([k, v]) => (
                     <option key={k} value={k}>
                       {v}
                     </option>
                   ))}
                 </select>
               </label>
-              <TaskMultiFilter onSort={direction=>setResponsibilitySort({field:"responsible",direction})} label="Responsável" options={[{id:"unassigned",name:"Não atribuído"}, ...[...responsibleOptions.entries()].sort((a,b)=>a[1].localeCompare(b[1],"pt-BR")).map(([id,name])=>({id,name}))]}
+              <TaskMultiFilter onSort={direction=>setResponsibilitySort({field:"responsible",direction})} label="Responsável" options={[{id:"unassigned",name:"Não atribuído"}, ...[...responsibleOptions.entries()].sort((a,b)=>a[1].localeCompare(b[1],"pt-BR")).map(([id,name])=>({id,name}))].filter(option=>availableResponsible.has(option.id))}
                 selected={mine ? [data?.email?.toLowerCase() || ""] : responsible}
                 onChange={value=>{setMine(false);setResponsible(value);}} />
-              <TaskMultiFilter onSort={direction=>setResponsibilitySort({field:"department",direction})} label="Setor do responsável" options={departmentOptions} selected={departments} onChange={setDepartments} />
+              <TaskMultiFilter onSort={direction=>setResponsibilitySort({field:"department",direction})} label="Setor do responsável" options={departmentOptions.filter(option=>availableDepartments.has(option.id))} selected={departments} onChange={setDepartments} />
               <label>
                 Criado por
                 <select aria-label="Criado por" value={creator} onChange={e=>setCreator(e.target.value)}>
                   <option value="all">Todos os criadores</option>
-                  {[...creatorOptions.entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')).map(([key,name])=><option key={key} value={key}>{name}</option>)}
+                  {[...creatorOptions.entries()].filter(([key])=>availableCreators.has(key)).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')).map(([key,name])=><option key={key} value={key}>{name}</option>)}
                 </select>
               </label>
               <label>
@@ -1405,14 +1410,7 @@ export default function TasksDashboard() {
                   onChange={(e) => setOriginFilter(e.target.value)}
                 >
                   <option value="all">Todas as origens</option>
-                  {[
-                    ...new Set<string>(
-                      (data?.tasks || [])
-                        .map((t: any) => t.origin)
-                        .filter(Boolean),
-                    ),
-                  ]
-                    .sort((a, b) => a.localeCompare(b, "pt-BR"))
+                  {availableValues("origin").filter(Boolean)
                     .map((origin) => (
                       <option key={origin} value={origin}>
                         {origin}
@@ -1427,9 +1425,9 @@ export default function TasksDashboard() {
                   onChange={(e) => setPeriod(e.target.value)}
                 >
                   <option value="all">Todas as datas</option>
-                  <option value="today">Vence hoje</option>
-                  <option value="week">Próximos 7 dias</option>
-                  <option value="month">Próximos 30 dias</option>
+                  {(period==="today" || availablePeriod(0))&&<option value="today">Vence hoje</option>}
+                  {(period==="week" || availablePeriod(7))&&<option value="week">Próximos 7 dias</option>}
+                  {(period==="month" || availablePeriod(30))&&<option value="month">Próximos 30 dias</option>}
                 </select>
               </label>
               <div className="filter-actions">
@@ -1489,7 +1487,7 @@ export default function TasksDashboard() {
                     <select
                       aria-label="Agrupar Kanban por"
                       value={kanbanView}
-                      onChange={(e) => {setKanbanView(e.target.value); if(e.target.value === "stage") setStageRole(null);}}
+                      onChange={(e) => setKanbanView(e.target.value)}
                     >
                       <option value="progress">Andamento</option>
                       <option value="deadline">Prazo</option>
@@ -1499,10 +1497,7 @@ export default function TasksDashboard() {
                     </select>
                   </label>
                 )}
-                {view === "kanban" && kanbanView === "stage" && <label className="task-compact-select" title={`Cargo da etapa: ${stageRoles.get(activeStageRole)||"Todos"}`}>
-                  <UserRound size={16} aria-hidden="true"/><span>Cargo da etapa</span><ChevronDown size={14} aria-hidden="true"/>
-                  <select aria-label="Cargo da etapa" value={activeStageRole} disabled={stagesLoading} onChange={e=>setStageRole(e.target.value)}><option value="">Todos os cargos</option>{[...stageRoles.entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>
-                </label>}
+
                 <label className="task-compact-select" title={`Ordenar por: ${{status: "Status", recent: "Criação (mais recente)", oldest: "Criação (mais antiga)", due: "Vencimento"}[sort]}`}>
                   <ListFilter size={16} aria-hidden="true" />
                   <span>Ordenar por</span>
@@ -1532,7 +1527,7 @@ export default function TasksDashboard() {
               <>
                 <div className="task-kanban-controls">
                   <small>
-                    {kanbanView === "origin" ? "Tarefas agrupadas automaticamente pelo processo de origem. Abra uma tarefa para consultar ou atualizar seu andamento." : kanbanView === "stage" ? "Arraste para alterar a etapa. As colunas seguem a ordem configurada por cargo; tarefas concluídas não podem ser movimentadas." : kanbanView === "deadline"
+                    {kanbanView === "origin" ? "Tarefas agrupadas automaticamente pelo processo de origem. Abra uma tarefa para consultar ou atualizar seu andamento." : kanbanView === "stage" ? "As macroetapas acompanham o processo automaticamente. A etapa atual aparece em cada cartão; tarefas sem processo ficam em Outras Etapas Manuais." : kanbanView === "deadline"
                       ? "Prazo calculado pelo vencimento. Somente tarefas manuais podem ser arrastadas para Concluído."
                       : kanbanView === "responsible"
                         ? "Arraste para alterar o responsável. Tarefas concluídas permanecem no histórico."
@@ -1591,7 +1586,7 @@ export default function TasksDashboard() {
                 >
                   {boardColumns.map(([key, label]) => {
                     const cards = rows.filter(
-                      (t: any) => boardColumn(t) === key,
+                      (t: any) => kanbanView === "stage" ? taskStageColumns(t).some(([column])=>column===key) : boardColumn(t) === key,
                     );
                     return (
                       <section
@@ -1642,7 +1637,7 @@ export default function TasksDashboard() {
                                   return;
                                 open(t.id);
                               }}
-                              draggable={kanbanView !== "origin" && !busy && !t.redacted && t.status !== "completed"}
+                              draggable={kanbanView !== "origin" && kanbanView !== "stage" && !busy && !t.redacted && t.status !== "completed"}
                               onDragStart={(e) => {
                                 e.dataTransfer.setData(
                                   "text/plain",
@@ -1719,7 +1714,7 @@ export default function TasksDashboard() {
                                     ? "Funcionário sem nome cadastrado"
                                     : "Não atribuído")}
                               </small>
-                              {!t.redacted && <small>Etapa: {t.process_managed ? (t.process_label||"Processo vinculado") : t.stage_id ? (stages.find(stage => stage.id === t.stage_id)?.name || (stagesLoading ? "Carregando…" : "Etapa indisponível")) : "Não definida"}</small>}
+                              {!t.redacted && <small>Etapa: {reportTaskStage(t) || (t.process_managed ? (t.process_label||"Processo vinculado") : t.stage_id ? (stages.find(stage => stage.id === t.stage_id)?.name || (stagesLoading ? "Carregando…" : "Etapa indisponível")) : "Não definida")}</small>}
                               <div className="task-card-date">
                                 <small>
                                   <CalendarDays size={13} />{" "}
@@ -1766,7 +1761,7 @@ export default function TasksDashboard() {
                             <p className="task-kanban-empty">Nenhuma tarefa</p>
                           )}
                         </div>
-                        {kanbanView !== "origin" && <button
+                        {kanbanView !== "origin" && (kanbanView !== "stage" || key === "manual") && <button
                           type="button"
                           className="task-kanban-add"
                           disabled={busy}
@@ -1777,7 +1772,7 @@ export default function TasksDashboard() {
                                 ? key
                                 : "",
                             );
-                            setNewStage(kanbanView === "stage" && key!=="no-stage" ? key : null);
+                            setNewStage(null);
                             setNewTaskType("standard");setCreating(true);
                             createForm.current?.scrollIntoView({
                               behavior: "smooth",

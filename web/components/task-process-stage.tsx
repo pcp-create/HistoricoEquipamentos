@@ -10,12 +10,12 @@ export default function TaskProcessStage({task,disabled}:{task:any;disabled:bool
    <label>Continuar processo
     <select aria-label={`Continuar ${process.title}`} value="" disabled={disabled} onChange={e=>{if(e.target.value)window.location.assign(process.href);}}>
      <option value="">Selecione a próxima ação</option>
-     {(process.kind==='operation'?['Continuar execução / revisão / liberação da OS']:process.kind==='visit'?['Registrar / editar visita']:processActions(process.stage,process.kind)).map(action=><option key={action} value={action}>{action}</option>)}
+     {((process.kind==='operation'||process.kind==='order')?['Continuar execução / revisão / liberação da OS']:process.kind==='visit'?['Registrar / editar visita']:processActions(process.stage,process.kind)).map(action=><option key={action} value={action}>{action}</option>)}
     </select>
    </label>
    <a href={process.href}>Abrir processo <ArrowUpRight size={14}/></a>
   </div>)}
-  {!task.processes?.some((p:any)=>p.kind==='opportunity'||p.kind==='proposal')&&<TaskStartProposal task={task} disabled={disabled}/>}
+  {!task.processes?.some((p:any)=>p.kind==='opportunity'||p.kind==='proposal'||p.kind==='order')&&<TaskStartProposal task={task} disabled={disabled}/>}
   <small>A etapa acompanha o processo de origem. Continue pela tela correspondente para cumprir os requisitos da próxima etapa.</small>
  </div>;
 }

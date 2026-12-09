@@ -20,6 +20,10 @@ test('creator filter selects creators and system without exposing restricted tas
  await sectors.getByRole('button',{name:'Aplicar',exact:true}).click();
  await expect(page.locator('.task-kanban-card')).toHaveCount(1);
  await expect(page.locator('.task-kanban-card')).toContainText('Tarefa da Ana');
+ await page.getByRole('button',{name:'Filtrar Responsável',exact:true}).click();
+ await expect(people.getByLabel('Ana',{exact:true})).toHaveCount(1);
+ await expect(people.getByLabel('Beto',{exact:true})).toHaveCount(0);
+ await people.getByRole('button',{name:'Cancelar',exact:true}).click();
  await page.getByRole('button',{name:'Filtrar Setor do responsável',exact:true}).click();
  await expect(sectors).toHaveCSS('overflow-y','hidden');
  await sectors.getByLabel('Compras',{exact:true}).check();

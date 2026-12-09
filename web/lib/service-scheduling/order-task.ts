@@ -31,7 +31,7 @@ export async function createOrderTask(body:any,email:string,deps={pdf:orderRepor
   const order=(await c.query('SELECT numero_sequencia FROM m8_ordens_servico WHERE company_id=$1 AND id_m8=$2',[schedule.company_id,schedule.order_id])).rows[0];
   const result=await deps.create({taskType:input.taskType,title:`${action? action.name+" · OS":"Tarefa da OS"} ${order?.numero_sequencia||schedule.order_id}${body.operationId?" · Operação "+String(operations[0].position).padStart(2,"0"):""}`,description:input.description,assignedTo:input.assignedTo,priority:'normal',dueDate:'',orderCompany:String(schedule.company_id),orderId:String(schedule.order_id)}, {id:email,email,user_metadata:{display_name:user.display_name||email}},c);
   const taskId=String(result.task.id);
-  await c.query("UPDATE web_tasks SET source_key=$2,origin=$3,action_id=$4,action_name=$5 WHERE id=$1",[taskId,source,action?.name||'Revisão de relatório',action?.id||null,action?.name||null]);
+  await c.query("UPDATE web_tasks SET source_key=$2,origin=$3,action_id=$4,action_name=$5 WHERE id=$1",[taskId,source,'Revisão de Relatório',action?.id||null,action?.name||null]);
   await c.query('INSERT INTO web_task_attachments(task_id,filename,content_type,content,created_by,created_name) VALUES($1,$2,$3,$4,$5,$6)',[taskId,pdf.filename,'application/pdf',Buffer.from(pdf.bytes),email,user.display_name||email]);
   await c.query('COMMIT');return {taskId};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

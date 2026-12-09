@@ -29,9 +29,12 @@ test('order task actions persist, group by Kanban origin and keep assignee, scop
  let pdfs=0,created=0,selection:any,createdInput:any;
  const deps:any={pdf:async(s:any)=>{pdfs++;selection=s;return {filename:'operacao.pdf',bytes:new Uint8Array([37,80,68,70])};},create:async(b:any)=>{created++;createdInput=b;return {task:(await db.query("INSERT INTO web_tasks(title,assigned_to,status) VALUES($1,$2,'not_started') RETURNING id",[b.title,b.assignedTo])).rows[0]};}};
  const input={scheduleId:'1',requestId:randomUUID(),operationId:operation,assignedTo:'responsible',description:'Preparar orçamento',reportMode:'budget',actionId:choices[1].id};
+ const main=(await db.query<any>("INSERT INTO web_tasks(source_key,title,origin,status,assigned_to) VALUES('manual:crm-opportunity:main','Acompanhar OS','Ordem de Serviço','in_progress','billing') RETURNING *")).rows[0];
  const result=await createOrderTask(input,'planner',deps);
+ assert.notEqual(String(result.taskId),String(main.id));
+ assert.deepEqual((await db.query('SELECT * FROM web_tasks WHERE id=$1',[main.id])).rows[0],main);
  const task=(await db.query<any>('SELECT * FROM web_tasks WHERE id=$1',[result.taskId])).rows[0];
- assert.equal(task.assigned_to,'responsible');assert.equal(task.action_name,'Gerar Orçamento');assert.equal(task.origin,'Gerar Orçamento');assert.equal(taskOriginGroup(task),'Gerar Orçamento');assert.match(task.title,/Gerar Orçamento.*15284.*01/);
+ assert.equal(task.assigned_to,'responsible');assert.equal(task.action_name,'Gerar Orçamento');assert.equal(task.origin,'Revisão de Relatório');assert.equal(taskOriginGroup(task),'Revisão de Relatório');assert.match(task.title,/Gerar Orçamento.*15284.*01/);
  assert.deepEqual(selection.operationIds,[operation]);assert.equal((await db.query('SELECT * FROM web_task_attachments')).rows.length,1);
  assert.equal((await createOrderTask(input,'planner',deps)).taskId,result.taskId);assert.equal(pdfs,1);assert.equal(created,1);
  await assert.rejects(createOrderTask({...input,actionId:custom.action.id},'planner',deps),/outra ação/);

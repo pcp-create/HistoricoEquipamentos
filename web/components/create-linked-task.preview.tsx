@@ -1,4 +1,5 @@
 "use client";
+import {createPortal} from "react-dom";
 import {EquipmentEditDialog} from "./equipment-edit-button";
 import ActionNotice from "./action-notice";
 import { useEffect, useRef, useState } from "react";
@@ -23,6 +24,8 @@ type LinkContext = {
   equipmentActivityBusy?:boolean;
 };
 export default function CreateLinkedTask(props: LinkContext) {
+  const [mounted,setMounted]=useState(false);
+  useEffect(()=>setMounted(true),[]);
   const [editingEquipment,setEditingEquipment]=useState(false);
   const [creating, setCreating] = useState(false),
     [created, setCreated] = useState<string | null>(null);
@@ -60,6 +63,7 @@ export default function CreateLinkedTask(props: LinkContext) {
       >
         <MoreVertical size={17} />
       </button>
+      {mounted && createPortal(<>
       <div ref={menu} onToggle={(e) => setMenuOpen(e.newState === "open")} popover="auto" className="linked-task-menu">
         <button
           type="button"
@@ -100,6 +104,7 @@ export default function CreateLinkedTask(props: LinkContext) {
           onChanged={() => {}}
         />
       )}
+      </>, document.body)}
     </span>
   );
 }
@@ -163,6 +168,7 @@ function LinkedTaskForm({
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            e.stopPropagation();
             setBusy(true);
             setError("");
             try {
