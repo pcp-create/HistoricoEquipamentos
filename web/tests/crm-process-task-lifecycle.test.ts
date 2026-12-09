@@ -9,7 +9,7 @@ test('opportunity tasks cannot be completed manually, including linked manual ta
  assert.equal(manuallyCompletableTask({source_key:'manual:other',processes:[{kind:'opportunity'}]}),false);
  assert.equal(manuallyCompletableTask({source_key:'manual:other'}),true);
 });
-test('same task closes only after all orders are billed and all operations reviewed; retries are idempotent',async()=>{
+test('same task closes when all orders are processed, independently of operation review; retries are idempotent',async()=>{
  const db=new PGlite();try{
  await db.exec(`CREATE TABLE crm_opportunities(id uuid,status text);
  CREATE TABLE crm_task_opportunities(task_id int,opportunity_id uuid);
@@ -31,7 +31,7 @@ test('same task closes only after all orders are billed and all operations revie
  const state=async()=> (await db.query<any>('SELECT status FROM web_tasks WHERE id=96')).rows[0].status;
  await completeBilledOpportunityTasks(db);assert.equal(await state(),'in_progress');
  await db.exec("UPDATE m8_ordens_servico SET status='Processado',status_lancamento_id=19");
- await completeBilledOpportunityTasks(db);assert.equal(await state(),'in_progress');
+ await completeBilledOpportunityTasks(db);assert.equal(await state(),'completed');
  await db.exec("UPDATE web_service_operations SET status='reviewed'");
  await completeBilledOpportunityTasks(db);assert.equal(await state(),'completed');
  await completeBilledOpportunityTasks(db);

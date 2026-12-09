@@ -9,7 +9,7 @@ export async function hydrateTaskProcesses(db:any,tasks:any[],email:string){
  if(!visible.length)return;
  const links=(await db.query(`SELECT task_id::text,opportunity_id::text FROM crm_task_opportunities WHERE task_id=ANY($1::bigint[]) UNION SELECT t.id::text,p.opportunity_id::text FROM web_tasks t JOIN crm_order_links l ON l.order_id=t.order_id AND l.company_id=t.order_company JOIN crm_proposals p ON p.id=l.proposal_id WHERE t.id=ANY($1::bigint[])`,[visible.map(t=>String(t.id))])).rows;
  const visitIds=visible.map(t=>nativeProcess(t)).filter(p=>p?.kind==='visit').map(p=>p!.id);
- const visits=visitIds.length?(await db.query('SELECT id::text,status FROM web_sales_visits WHERE id=ANY($1::uuid[])',[visitIds])).rows:[];
+ const visits=visitIds.length?(await db.query('SELECT v.id::text,v.status,p.name purpose FROM web_sales_visits v LEFT JOIN web_sales_visit_purposes p ON p.id=v.purpose_id WHERE v.id=ANY($1::uuid[])',[visitIds])).rows:[];
  const sources=visible.map(t=>({task:t,...commercialSource(t.source_key),linked:links.filter((l:any)=>l.task_id===String(t.id)).map((l:any)=>l.opportunity_id)}));
  const oids=[...new Set(sources.flatMap(s=>[s.opportunityId,...s.linked].filter(Boolean)))];
  const pids=[...new Set(sources.map(s=>s.proposalId).filter(Boolean))];
@@ -23,12 +23,14 @@ export async function hydrateTaskProcesses(db:any,tasks:any[],email:string){
   const ps=proposals.filter((p:any)=>p.id===s.proposalId||ids.includes(p.opportunity_id));
   s.task.processes=[...os.map((o:any)=>({kind:'opportunity',id:o.id,title:`OP-${o.number}`,stage:o.status==='open'?o.stage||'prospecting':o.status,href:`/crm?tab=opportunities&opportunity=${o.id}`})),...ps.map((p:any)=>({kind:'proposal',id:p.id,title:p.proposal_code||p.title,stage:p.stage,href:`/crm/propostas/${p.id}`}))];
   const native=nativeProcess(s.task);
-  if(native){if(native.kind==='visit')native.stage=visits.find((v:any)=>v.id===native.id)?.status||native.stage;else if(native.stage==='reviewed')native.stage='reviewed_operation';s.task.processes.unshift(native);s.task.process_managed=true;}
+  if(native){if(native.kind==='visit')native.stage=visits.find((v:any)=>v.id===native.id)?.purpose||visits.find((v:any)=>v.id===native.id)?.status||native.stage;else if(native.stage==='reviewed')native.stage='reviewed_operation';s.task.processes.unshift(native);s.task.process_managed=true;}
   s.task.process_label=s.task.processes.map((p:any)=>`${p.title}: ${processLabels[p.stage]||p.stage}`).join(' · ');
+  if(ids.length && s.task.source_status && s.task.source_status!=="manual")s.task.process_label=s.task.source_status;
+
  }
 }
 export async function taskHasCommercialProcess(db:any,task:any){
  const source=commercialSource(task.source_key);
- if(source.opportunityId||source.proposalId||nativeProcess(task))return true;
+ if(task.source_key?.startsWith('manual:merged-process:')||source.opportunityId||source.proposalId||nativeProcess(task))return true;
  return !!(await db.query(`SELECT 1 FROM crm_task_opportunities WHERE task_id=$1 UNION ALL SELECT 1 FROM web_tasks t JOIN crm_order_links l ON l.order_id=t.order_id AND l.company_id=t.order_company WHERE t.id=$1`,[task.id])).rows.length;
 }
