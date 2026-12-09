@@ -42,6 +42,7 @@ import {
   SlidersHorizontal,
   UserRound,
   Eye,
+  ClockAlert,
   X,
   Circle,
   LoaderCircle,
@@ -423,8 +424,8 @@ export function TaskDrawer({
                     ? "Cadastro manual"
                     : sourceNames[t.source_status] || t.source_status}
                 </dd>
-                <dt>Vencimento do processo</dt>
-                <dd>{date(day(t.due_date))}</dd>
+                <dt>Vencimento do processo{t.process_deadline_managed && <small> · Automático, conforme a etapa atual</small>}</dt>
+                <dd>{t.due_at ? new Date(t.due_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}) : t.process_deadline_managed ? "Sem prazo configurado" : date(day(t.due_date))}{t.deadline_start_unknown && <small> · Contagem iniciada na ativação do controle de prazos; entrada histórica no fluxo indisponível.</small>}</dd>
               </dl>
               <fieldset disabled={busy || t.status === "completed" || t.source_key?.startsWith("time-request:")}>
                 <label>
@@ -823,6 +824,7 @@ export default function TasksDashboard() {
   const followsTask = (task:any) => !!data?.email && (task.followers || []).some((email:string) => email.trim().toLowerCase() === data.email.trim().toLowerCase());
   const chartTasks = (data?.tasks || []).filter((t: any) =>
     matchesCreator(t) && matchesResponsibility(t) &&
+    (status !== "overdue" || taskColumn(t) === "overdue") &&
     (!following || followsTask(t)) &&
     (!mine || t.is_mine === true || (t.is_mine === undefined && t.assigned_to?.trim().toLowerCase() === data?.email?.trim().toLowerCase())) &&
     (!params.get("inspection") || t.source_key === "inspection:"+params.get("inspection")) &&
@@ -925,7 +927,7 @@ export default function TasksDashboard() {
       const today = new Date().toLocaleDateString("sv-SE", {
         timeZone: "America/Sao_Paulo",
       });
-      return t.due_date && String(t.due_date).slice(0, 10) < today
+      return taskColumn(t) === "overdue"
         ? "overdue"
         : "on_time";
     }
@@ -1451,6 +1453,12 @@ export default function TasksDashboard() {
             <div className="task-results-toolbar">
               <div className="task-scope-controls">
                 <strong>{view === "chart" ? chartTasks.length : rows.length} tarefas</strong>
+                <button type="button" className="task-mine-toggle task-overdue-toggle"
+                  aria-label="Tarefas em atraso" aria-pressed={status === "overdue"}
+                  title={status === "overdue" ? "Mostrar tarefas em aberto" : "Mostrar somente tarefas em atraso"}
+                  onClick={() => setStatus(status === "overdue" ? "active" : "overdue")}>
+                  <ClockAlert size={15} aria-hidden="true" /><span>Tarefas em atraso</span>
+                </button>
                 <button type="button" className="task-mine-toggle" aria-label="Em acompanhamento"
                   aria-pressed={following}
                   title={following ? "Mostrar todas as tarefas" : "Mostrar tarefas que acompanho"}
@@ -1616,7 +1624,7 @@ export default function TasksDashboard() {
                           {cards.map((t: any) => (
                             <article
                               key={t.id}
-                              className="task-kanban-card"
+                              className={"task-kanban-card"+(taskColumn(t)==="overdue"?" task-kanban-card-overdue":"")}
                               onPointerDown={() => {
                                 lastCardDrag.current = 0;
                               }}
@@ -1712,7 +1720,7 @@ export default function TasksDashboard() {
                               <div className="task-card-date">
                                 <small>
                                   <CalendarDays size={13} />{" "}
-                                  {date(day(t.due_date))}
+                                  {t.due_at ? new Date(t.due_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}) : t.process_deadline_managed ? "Sem prazo configurado" : date(day(t.due_date))}
                                 </small>
                                 <span
                                   className="task-assignee-avatar"
@@ -1831,7 +1839,7 @@ export default function TasksDashboard() {
                           <TaskStatus task={t} />
                           <small>{waiting(t)}</small>
                         </td>
-                        <td>{date(day(t.due_date))}</td>
+                        <td>{t.due_at ? new Date(t.due_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}) : t.process_deadline_managed ? "Sem prazo configurado" : date(day(t.due_date))}</td>
                         <td>
                           {t.modifier_name ||
                             (t.updated_by === "Sistema"

@@ -1,3 +1,4 @@
+import {businessMilliseconds} from '../crm/business-time';
 import {reportTaskStage} from "./report-stage";
 export const taskColumns = {
   pending: "Pendentes",
@@ -9,6 +10,9 @@ export type TaskColumn = keyof typeof taskColumns;
 export function taskColumn(
   task: {
     status: string;
+    due_at?:string|null;
+    process_deadline_managed?:boolean;
+    deadline_clock?:string;
     kanban_column?: string | null;
     due_date?: string | Date | null;
   },
@@ -17,6 +21,7 @@ export function taskColumn(
   }),
 ): TaskColumn {
   if (task.status === "completed") return "completed";
+  if(task.process_deadline_managed)return task.due_at && (task.deadline_clock==="business"?businessMilliseconds(Date.parse(task.due_at),Date.now())>0:Date.parse(task.due_at)<Date.now())?"overdue":task.status==="in_progress"?"in_progress":"pending";
   const due =
     task.due_date instanceof Date
       ? task.due_date.toISOString().slice(0, 10)

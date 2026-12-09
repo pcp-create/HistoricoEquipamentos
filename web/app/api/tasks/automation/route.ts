@@ -1,3 +1,5 @@
+import {hydrateTaskProcesses} from "@/lib/tasks/process-store";
+import {hydrateProcessDeadlines} from "@/lib/tasks/process-deadlines";
 import {dailyNotificationsAllowed} from "@/lib/tasks/notification-hours";
 import {claimProposalFollowups,acknowledgeProposalFollowup} from '@/lib/crm/followups';
 import {claimStageDelays,acknowledgeStageDelay} from '@/lib/crm/stage-delay-notifications';
@@ -56,9 +58,14 @@ export async function POST(req: Request) {
       const db = database();
       const tasks = (
         await db.query(
-          "SELECT assigned_to,status,kanban_column,due_date FROM web_tasks WHERE status<>'completed'",
+          "SELECT * FROM web_tasks WHERE status<>'completed'",
         )
       ).rows;
+      for(const email of new Set(tasks.map(t=>t.assigned_to).filter(Boolean))){
+        const assigned=tasks.filter(t=>t.assigned_to===email);
+        await hydrateTaskProcesses(db,assigned,email);
+        await hydrateProcessDeadlines(db,assigned);
+      }
       const users = (
         await db.query(
           "SELECT email,display_name,phone,enabled FROM web_user_access",

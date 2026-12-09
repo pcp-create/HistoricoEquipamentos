@@ -25,6 +25,7 @@ export function validRegistry(kind: string) {
 export async function listRegistry(kind: string) {
   if (!validRegistry(kind)) throw new Error("Cadastro inválido.");
   const owners = kind === "flow-statuses" ? await flowOwnerRows() : [];
+  const deadlines=kind==='flow-statuses'?(await database().query('SELECT flow_status_id::text id,limit_minutes,clock,version FROM web_service_flow_deadlines')).rows:[];
   return {
     rows: (
       await database().query(
@@ -33,7 +34,7 @@ export async function listRegistry(kind: string) {
       )
     ).rows.map((row) =>
       kind === "flow-statuses"
-        ? { ...row, flowArea: flowAreaFromRows(owners, row.id, row.name) }
+        ? { ...row, flowArea: flowAreaFromRows(owners, row.id, row.name), deadline:deadlines.find(d=>String(d.id)===String(row.id))||null }
         : row,
     ),
     lastManualUpdate: await lastManualUpdate(kind as RegistryKey),

@@ -1055,3 +1055,8 @@
 .tasks-page .task-multi-filter .territory-save{background:#246194;color:white}
 .tasks-page .task-multi-filter .territory-filter-values label{margin:0;flex-direction:row}
 .tasks-page .task-multi-filter .territory-column-filter>input{height:36px;flex-shrink:0}
+
+.task-kanban-card.task-kanban-card-overdue { border-color: #d92d20; background: #fff5f4; }
+.task-kanban-card-overdue .task-title { color: #b42318; }
+
+.tasks-page .task-overdue-toggle[aria-pressed="true"] { color: #b42318; border-color: #d92d20; background: #fff5f4; }

@@ -1,3 +1,4 @@
+import {hydrateProcessDeadlines} from "./process-deadlines";
 import {completeBilledOpportunityTasks} from '../crm/canonical-task';
 import {commercialStageName} from './process-flow';
 import {hydrateTaskProcesses,taskHasCommercialProcess} from './process-store';
@@ -263,6 +264,7 @@ export async function listTasks(p: URLSearchParams, user: AuthUser) {
   const visibleRows=administrator ? rows : rows.map(t => !canViewTask(t,user.email) ? restrictedTaskSummary(t) : t);
   await taskProposalLinks(db,visibleRows,user.email);
   await hydrateTaskProcesses(db,visibleRows,user.email);
+  await hydrateProcessDeadlines(db,visibleRows);
   return {
     tasks: visibleRows,
     users,
@@ -281,7 +283,7 @@ export async function taskDetail(id: string, user?: AuthUser) {
     )
   ).rows[0];
   if (!task) throw new TaskInputError("Tarefa não encontrada.");
-  if(user){await taskProposalLinks(db,[task],user.email);await hydrateTaskProcesses(db,[task],user.email);}
+  if(user){await taskProposalLinks(db,[task],user.email);await hydrateTaskProcesses(db,[task],user.email);await hydrateProcessDeadlines(db,[task]);}
   const notes = (
     await db.query(
       "SELECT * FROM web_task_notes WHERE task_id=$1 ORDER BY created_at DESC,id DESC",
@@ -362,6 +364,7 @@ export async function updateTask(body: any, user: AuthUser, transaction?: PoolCl
       await c.query("SELECT * FROM web_tasks WHERE id=$1 FOR UPDATE", [id])
     ).rows[0];
     if (!t) throw new TaskInputError("Tarefa não encontrada.");
+    if(('dueDate' in body || 'due_date' in body || 'due_at' in body) && ((t.order_id&&!t.source_key?.startsWith('manual:order-report-task:'))||await taskHasCommercialProcess(c,t)))throw new TaskInputError('O vencimento acompanha o prazo do processo e não pode ser alterado manualmente.');
     const recordNote:typeof note=async(client,taskId,title,description,actor)=>{
       await note(client,taskId,title,description,actor);
       await recordWorkshopTaskEvent(client,String(taskId),t.source_key,title,description,actor?.email||'Sistema');

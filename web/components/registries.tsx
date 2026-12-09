@@ -1,7 +1,7 @@
 "use client";
 import ActionNotice from "./action-notice";
 import OrderTypeEquipmentSelect from "./order-type-equipment-select";
-import { FlowAreaSelect } from "./schedule-flow-responsibilities";
+import { FlowAreaSelect, FlowDeadlineInput } from "./schedule-flow-responsibilities";
 import { matchesSearch } from "@/lib/filters";
 
 import { useEffect, useState, useRef } from "react";
@@ -23,6 +23,7 @@ import ServiceOrderRegistryEditor from "./service-order-registry-editor";
 type Row = OrderType & {
   collected_at: string;
   flowArea?: string;
+  deadline?: {limit_minutes:number|null;clock:string;version:number}|null;
   creates_maintenance_plan?: boolean;
   maintenance_interval_hours?: number | string | null;
   warranty_id?: number;
@@ -286,6 +287,7 @@ export default function Registries() {
                     })
                   : "ainda não realizada"}
               </p>
+              {opened === "flow-statuses" && <p>Prazo contado desde a entrada no fluxo. Dias úteis consideram segunda a sexta, 24 horas por dia, sem feriados. Deixe vazio para não monitorar. Para OSs anteriores à ativação deste controle, a contagem começa na ativação, pois a data histórica de entrada não está disponível.</p>}
               <div className="registry-table">
                 <table>
                   <thead>
@@ -294,7 +296,7 @@ export default function Registries() {
                       <th>Nome</th>
                       <th>Ativo</th>
                       {opened === "flow-statuses" && (
-                        <th>Responsável Status Fluxo</th>
+                        <><th>Responsável Status Fluxo</th><th>Prazo da etapa</th></>
                       )}
                       {opened === "order-types" && (
                         <>
@@ -333,13 +335,13 @@ export default function Registries() {
                           </span>
                         </td>
                         {opened === "flow-statuses" && (
-                          <td>
+                          <><td>
                             <FlowAreaSelect
                               id={r.id}
                               name={r.name}
                               area={r.flowArea || "Outro"}
                             />
-                          </td>
+                          </td><td><FlowDeadlineInput id={String(r.id)} name={r.name} deadline={r.deadline}/></td></>
                         )}
                         {opened === "order-types" && (
                           <>

@@ -1,4 +1,6 @@
 import "server-only";
+import {hydrateTaskProcesses} from "../tasks/process-store";
+import {hydrateProcessDeadlines} from "../tasks/process-deadlines";
 import { database } from "../db";
 import { Forbidden } from "../auth";
 import {shiftDay} from "./model";
@@ -66,13 +68,17 @@ export async function calendarEvents(
   ).rows;
   const tasks = (
     await db.query(
-      `SELECT t.id::text,t.due_date::text AS day,t.title,t.customer,t.status,t.equipment_name description,t.assigned_to employee
+      `SELECT t.*,t.id::text,t.due_date::text AS day,t.equipment_name description,t.assigned_to employee
  FROM web_tasks t WHERE ($1::text IS NULL OR t.assigned_to=$1 OR $1=ANY(COALESCE(t.followers,'{}'::text[])))
  AND (COALESCE(to_jsonb(t)->>'restricted','false')<>'true' OR $4::boolean)
- AND t.due_date BETWEEN $2::date AND $3::date`,
+ AND (t.due_date BETWEEN $2::date AND $3::date OR t.status<>'completed')`,
       [scope, start, end, user.role === "admin"],
     )
   ).rows;
+  const processTasks=tasks.filter((t:any)=>t.source_key&&t.status!=="completed");
+  await hydrateTaskProcesses(db,processTasks,email);
+  await hydrateProcessDeadlines(db,processTasks);
+  for(const t of tasks){if(t.process_deadline_managed)t.day=t.due_date;}
   const events: CalendarEvent[] = [
     ...operations.map((r: any) => ({
       id: "operation:" + r.id,
@@ -111,13 +117,13 @@ export async function calendarEvents(
             : "pending",
       href: "/visitas?visit=" + encodeURIComponent(r.id),
     })),
-    ...tasks.map((r: any) => ({
+    ...tasks.filter((r:any)=>r.day&&r.day>=start&&r.day<=end).map((r: any) => ({
       id: "task:" + r.id,
       source: "tasks",
       sourceId: r.id,
       employee: employees.find((u:any)=>u.id===r.employee)?.name || r.employee || "",
       day: r.day,
-      time: "",
+      time: r.due_at?new Date(r.due_at).toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"}):"",
       title: `TAR-${r.id} · ${r.title}`,
       customer: r.customer || "",
       description: r.description || "",
