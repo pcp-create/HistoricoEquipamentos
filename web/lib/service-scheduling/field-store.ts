@@ -13,7 +13,8 @@ import { randomUUID } from "node:crypto";
 import { database } from "../db";
 import { Forbidden } from "../auth";
 import { combineMultipleOrderItems } from "./linked-items";
-import { locationOf, odometer, sessionTotals } from "./field-model";
+import {replayLocation} from "./replay-location";
+import { odometer, sessionTotals } from "./field-model";
 import { updateChecklist, prepareChecklistSubmission } from "./checklist-store";
 import { materialBalance, materialQuantity } from "./material-balance";
 import { calendarEnd, planningStatus } from "./model";
@@ -319,7 +320,7 @@ export async function fieldAction(b: any, email: string) {
       if (last && occurredMs < new Date(last).getTime())
         throw new FieldError("Conflito de horários com outro apontamento. Confira os registros antes de sincronizar.");
     }
-    const location = locationOf(b.location, occurredMs);
+    const {location,exception:locationException} = replayLocation(b,email,occurredMs);
     const s = {
       id: p.schedule_id,
       company_id: p.company_id,
@@ -615,7 +616,7 @@ export async function fieldAction(b: any, email: string) {
       );
 
     const resultVersion = (await c.query("SELECT version FROM web_service_operations WHERE id=$1", [p.id])).rows[0].version;
-    details = {...details, resultVersion, ...(b.offline ? {offline:true,receivedAt:new Date().toISOString()} : {})};
+    details = {...details, ...(locationException?{locationException}:{}), resultVersion, ...(b.offline ? {offline:true,receivedAt:new Date().toISOString()} : {})};
     await c.query(
       `INSERT INTO web_field_events(request_id,operation_id,actor,action,latitude,longitude,accuracy,located_at,document,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
       [

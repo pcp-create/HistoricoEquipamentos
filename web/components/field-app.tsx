@@ -46,6 +46,7 @@ import FieldTimeLogs from "./field-time-logs";
 import FieldCalendar, { fieldToday } from "./field-calendar";
 import { fieldOperationOverdue } from "@/lib/service-scheduling/field-overdue";
 import FieldReportScreen from "./field-report-screen";
+import {capturedPosition} from "@/lib/service-scheduling/captured-position";
 import FieldLocationGate from "./field-location-gate";
 import ScheduleChecklistRun from "./schedule-checklist-run";
 import { statusNames } from "@/lib/service-scheduling/model";
@@ -81,13 +82,10 @@ async function capturePosition() {
     );
   return new Promise((resolve, reject) =>
     navigator.geolocation.getCurrentPosition(
-      (p) =>
-        resolve({
-          latitude: p.coords.latitude,
-          longitude: p.coords.longitude,
-          accuracy: p.coords.accuracy,
-          at: new Date(p.timestamp).toISOString(),
-        }),
+      (p) => {
+        try { resolve(capturedPosition(p)); }
+        catch(error) { reject(error); }
+      },
       (error) =>
         reject(
           Error(

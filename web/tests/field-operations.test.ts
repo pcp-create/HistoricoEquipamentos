@@ -78,7 +78,8 @@ test("field actions enforce dispatch, own assignment, material review, shared ve
           "utf8",
         ),
       );
-    await db.exec(`CREATE TABLE m8_ordens_servico(company_id integer,id_m8 bigint,numero_sequencia bigint,cliente_nome text,equipamento text,cliente_id bigint,observacao text);
+    await db.exec(`CREATE TABLE crm_order_links(proposal_id uuid,company_id int,order_id bigint);CREATE TABLE crm_proposals(id uuid,opportunity_id uuid);
+ CREATE TABLE m8_ordens_servico(company_id integer,id_m8 bigint,numero_sequencia bigint,cliente_nome text,equipamento text,cliente_id bigint,observacao text);
    CREATE TABLE m8_customer_directory(company_id integer,person_id bigint,payload jsonb);
    CREATE TABLE m8_os_produtos(company_id integer,ordem_servico_id bigint,id_m8 bigint,produto_id bigint,produto_nome text,quantidade numeric,unidade_nome text,esta_excluido boolean,aprovado text);
    CREATE TABLE integracao_m8_os_sync(company_id integer,ordem_servico_id bigint,finalized boolean,last_detail_at timestamptz);
