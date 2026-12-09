@@ -1,10 +1,14 @@
 import 'server-only';
+import {orderClosingTask} from './completion-policy';
 import {opportunityStageSinceSql,proposalStageSinceSql,proposalDisplayStatusSql} from '../crm/stage-sql';
 import {commercialSource} from './process-flow';
 import {stageLimit} from '../crm/stage-limits';
 import {processDeadline,deadlineDay} from './deadline';
 export async function hydrateProcessDeadlines(db:any,tasks:any[]){
- const managed=tasks.filter(t=>!t.redacted&&t.process_managed);
+ for(const task of tasks.filter(t=>!t.redacted&&orderClosingTask(t))){
+  task.process_deadline_managed=true;task.deadline_clock='business';task.due_at=processDeadline(task.created_at,1440);task.due_date=deadlineDay(task.due_at);
+ }
+ const managed=tasks.filter(t=>!t.redacted&&t.process_managed&&!orderClosingTask(t));
  if(!managed.length)return;
  const processes=managed.flatMap(t=>t.processes||[]);
  const ids=(kind:string)=>[...new Set(processes.filter((p:any)=>p.kind===kind).map((p:any)=>p.id))];

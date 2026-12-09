@@ -149,7 +149,7 @@ export async function saveOpportunity(raw:any,actor:string){
  const contactId=details.contactId?uuid(details.contactId):'';
  if(contactId&&!(await c.query("SELECT 1 FROM web_customer_contacts WHERE id=$1 AND customer_key=$2 AND deleted_at IS NULL",[contactId,lead?'lead:'+lead:'m8:'+customer])).rows.length)throw new CrmError('Selecione um contato do cliente ou lead da oportunidade.');
  const origin=text(details.origin??old?.commercial?.origin??'',40,false,'Origem');
- if(!['','visit','preventive','customer_contact'].includes(origin))throw new CrmError('Selecione uma origem válida para a oportunidade.');
+ if(!['','visit','preventive','customer_contact','report_review'].includes(origin))throw new CrmError('Selecione uma origem válida para a oportunidade.');
  if(!stages.includes(stage)||!Number.isFinite(probability)||probability<0||probability>100||(amount&&!/^\d{1,10}(\.\d{1,2})?$/.test(amount))||(closeDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(closeDate)||!Number.isFinite(Date.parse(closeDate))||new Date(closeDate).toISOString().slice(0,10)!==closeDate)))throw new CrmError('Confira fase, probabilidade, valor e data de fechamento.');
  const profile=customerProfile(details.customerProfile??(accountChanged?{}:old?.commercial?.customerProfile)??{});
  const cancellationReason=(raw.status??old?.status)==='cancelled'

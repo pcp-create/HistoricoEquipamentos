@@ -54,7 +54,7 @@ export function taskMacroStage(task: {
   if(source.startsWith("manual:order-report-task:")&&!kinds.has("opportunity")&&!kinds.has("proposal"))return "manual";
   // Commercial tasks with multiple OSs have no single order_id; their live stage
   // is the consolidated OS stage written by refresh_commercial_task.
-  if (task.order_id || kinds.has("operation") || kinds.has("order") ||
+  if ((task.order_id&&!source.startsWith("manual:order-report-task:")) || kinds.has("operation") || kinds.has("order") ||
       source.startsWith("manual:schedule-operation:") ||
       (/^OS \d+:/.test(task.source_status || "") && kinds.has("opportunity"))) return "order";
   if (kinds.has("proposal") || /^manual:crm-(review|price):/.test(source)) return "proposal";

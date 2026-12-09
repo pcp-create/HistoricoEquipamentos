@@ -4,7 +4,7 @@ import {commercialStageName} from './process-flow';
 import {hydrateTaskProcesses,taskHasCommercialProcess} from './process-store';
 import {taskProposalLinks} from './proposal-links';
 import {priceManager} from '../crm/price-manager';
-import {operationTask,proposalReviewTask,taskCompletionAccess,opportunityTask,lossAnalysisTask} from './completion-policy';
+import {orderClosingTask,operationTask,proposalReviewTask,taskCompletionAccess,opportunityTask,lossAnalysisTask} from './completion-policy';
 import {releaseSchedule} from '../service-scheduling/release';
 import {recordWorkshopTaskEvent} from "../workshop/task-history";
 import {repairOrderReportTasks} from "./order-task-repair";
@@ -380,6 +380,7 @@ export async function updateTask(body: any, user: AuthUser, transaction?: PoolCl
       throw new TaskConflict(
         "A tarefa foi atualizada. Recarregue antes de salvar.",
       );
+    if(orderClosingTask(t)&&(body.action==='reopen'||body.action==='approval_close'||body.action==='move'&&body.column==='completed'||body.status==='completed'||'dueDate' in body||'due_date' in body||'due_at' in body))throw new TaskInputError('Efetuar Fechamento tem prazo de 1 dia útil e só é concluída automaticamente quando a OS é Processada.');
     if(['reopen','approval_close'].includes(body.action)||body.action==='move'&&body.column==='completed'){
       const linked=(await c.query('SELECT 1 FROM crm_task_opportunities WHERE task_id=$1',[id])).rows.length;
       if(opportunityTask(t)||linked)throw new TaskInputError('Esta tarefa acompanha o processo da oportunidade e não pode ser concluída manualmente. Finalize a análise da perda ou aguarde o faturamento da OS e a revisão da programação.');

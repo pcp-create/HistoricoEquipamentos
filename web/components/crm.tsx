@@ -1114,6 +1114,7 @@ export function OpportunityDialog({
                 <option value="visit">Visita comercial</option>
                 <option value="preventive">Controle de preventiva</option>
                 <option value="customer_contact">Contato do cliente</option>
+                <option value="report_review">Revisão de Relatório</option>
               </select>
             </label>
             {accountKind==='lead' && <small className="crm-opportunity-account-hint">Para gerar a OS, vincule a oportunidade a um cliente cadastrado no M8.</small>}

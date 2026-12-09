@@ -29,3 +29,5 @@ test('OS columns follow live flow statuses and deduplicate shared statuses',()=>
  assert.equal(taskStageBoardColumns([task,task]).filter(([key])=>key.startsWith('order:')).length,2);
  assert.equal(taskStageBoardColumns([task]).some(([key])=>key==='order'),false);
 });
+
+ test('report-generated opportunity keeps origin OS out of current macro stage',()=>{assert.equal(taskMacroStage({order_id:'10',source_key:'manual:order-report-task:1',processes:[{kind:'opportunity'}]}),'opportunity');assert.equal(taskMacroStage({order_id:'10',source_key:'manual:order-report-task:1',processes:[{kind:'opportunity'},{kind:'proposal'}]}),'proposal');assert.equal(taskMacroStage({order_id:'20',source_key:'manual:order-report-task:1',processes:[{kind:'opportunity'},{kind:'order'}]}),'order');});

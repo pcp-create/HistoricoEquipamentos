@@ -1,4 +1,5 @@
 import 'server-only';
+import {createReportOpportunity} from '../crm/report-opportunity';
 import {selectedOrderTaskAction} from '../tasks/order-actions';
 import {repairOrderReportTasks} from '../tasks/order-task-repair';
 import {database} from '../db';
@@ -23,16 +24,18 @@ export async function createOrderTask(body:any,email:string,deps={pdf:orderRepor
   const existing=(await c.query('SELECT id::text,action_id FROM web_tasks WHERE source_key=$1',[source])).rows[0];
   if(existing){if(body.actionId&&String(existing.action_id)!==String(body.actionId))throw new TaskInputError('Este envio já criou uma tarefa com outra ação. Consulte a tarefa antes de reenviar.');await c.query('COMMIT');return {taskId:existing.id};}
   const action=await selectedOrderTaskAction(c,body.actionId);
+  const generatesOpportunity=['gerar oportunidade','gerar orçamento'].includes(action?.name?.trim().toLocaleLowerCase('pt-BR')||'');
   const allOperations=(await c.query("SELECT * FROM web_service_operations WHERE schedule_id=$1 AND status<>'cancelled' ORDER BY position,id FOR UPDATE",[schedule.id])).rows.filter(o=>o.document.checklistId||o.document.checklistRun);
   const operations=body.operationId?allOperations.filter(o=>String(o.id)===String(body.operationId)):allOperations;
   if(!operations.length)throw new TaskInputError('A OS não possui relatório técnico para anexar.');
   if(operations.some(o=>!['reviewed','completed'].includes(o.status)||!o.document.checklistRun))throw new TaskInputError('Conclua a revisão das operações selecionadas antes de gerar a tarefa. O anexo deve ser o relatório final.');
   const pdf=await deps.pdf({scheduleId:String(schedule.id),operationIds:operations.map(o=>o.id),mode:input.reportMode},email,false,c);
   const order=(await c.query('SELECT numero_sequencia FROM m8_ordens_servico WHERE company_id=$1 AND id_m8=$2',[schedule.company_id,schedule.order_id])).rows[0];
-  const result=await deps.create({taskType:input.taskType,title:`${action? action.name+" · OS":"Tarefa da OS"} ${order?.numero_sequencia||schedule.order_id}${body.operationId?" · Operação "+String(operations[0].position).padStart(2,"0"):""}`,description:input.description,assignedTo:input.assignedTo,priority:'normal',dueDate:'',orderCompany:String(schedule.company_id),orderId:String(schedule.order_id)}, {id:email,email,user_metadata:{display_name:user.display_name||email}},c);
+  const result=await deps.create({taskType:generatesOpportunity?'standard':input.taskType,title:`${action? action.name+" · OS":"Tarefa da OS"} ${order?.numero_sequencia||schedule.order_id}${body.operationId?" · Operação "+String(operations[0].position).padStart(2,"0"):""}`,description:input.description,assignedTo:input.assignedTo,priority:'normal',dueDate:'',orderCompany:String(schedule.company_id),orderId:String(schedule.order_id)}, {id:email,email,user_metadata:{display_name:user.display_name||email}},c);
   const taskId=String(result.task.id);
   await c.query("UPDATE web_tasks SET source_key=$2,origin=$3,action_id=$4,action_name=$5 WHERE id=$1",[taskId,source,'Revisão de Relatório',action?.id||null,action?.name||null]);
   await c.query('INSERT INTO web_task_attachments(task_id,filename,content_type,content,created_by,created_name) VALUES($1,$2,$3,$4,$5,$6)',[taskId,pdf.filename,'application/pdf',Buffer.from(pdf.bytes),email,user.display_name||email]);
+  if(generatesOpportunity)await createReportOpportunity(c,taskId,Number(schedule.company_id),String(schedule.order_id),input.description,email);
   await c.query('COMMIT');return {taskId};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }

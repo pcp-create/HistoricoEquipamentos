@@ -8,7 +8,7 @@ import ModuleHeaderActions from "./module-header-actions";
 import {useSessionAccess} from "./session-access";
 import UnifiedCalendar from "./unified-calendar";
 import ActionNotice from "./action-notice";
-import {operationTask,manuallyCompletableTask,proposalReviewTask,opportunityTask} from "@/lib/tasks/completion-policy";
+import {orderClosingTask,operationTask,manuallyCompletableTask,proposalReviewTask,opportunityTask} from "@/lib/tasks/completion-policy";
 import TaskNoteDescription from "./task-note-description";
 import { taskOriginGroup } from "@/lib/tasks/origin-group";
 import {crmReviewProposalPath,crmOpportunityPath} from "@/lib/tasks/crm-review-link";
@@ -424,6 +424,7 @@ export function TaskDrawer({
                     ? "Cadastro manual"
                     : sourceNames[t.source_status] || t.source_status}
                 </dd>
+                {orderClosingTask(t) && <><dt>Conclusão</dt><dd>Automática quando a OS for Processada. Prazo: 1 dia útil desde a criação da tarefa.</dd></>}
                 <dt>Vencimento do processo{t.process_deadline_managed && <small> · Automático, conforme a etapa atual</small>}</dt>
                 <dd>{t.due_at ? new Date(t.due_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}) : t.process_deadline_managed ? "Sem prazo configurado" : date(day(t.due_date))}{t.deadline_start_unknown && <small> · Contagem iniciada na ativação do controle de prazos; entrada histórica no fluxo indisponível.</small>}</dd>
               </dl>

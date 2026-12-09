@@ -32,7 +32,7 @@ export async function hydrateTaskProcesses(db:any,tasks:any[],email:string){
   if(native){if(native.kind==='visit')native.stage=visits.find((v:any)=>v.id===native.id)?.purpose||visits.find((v:any)=>v.id===native.id)?.status||native.stage;else if(native.stage==='reviewed')native.stage='reviewed_operation';s.task.processes.unshift(native);s.task.process_managed=true;}
   const independentReport=s.task.source_key?.startsWith("manual:order-report-task:")&&!ids.length&&!s.proposalId;
   const taskOrders=independentReport?[]:orders.filter((order:any)=>ps.some((p:any)=>p.id===order.proposal_id)||
-    (String(order.order_id)===String(s.task.order_id)&&Number(order.company_id)===Number(s.task.order_company)));
+    (!s.task.source_key?.startsWith("manual:order-report-task:")&&String(order.order_id)===String(s.task.order_id)&&Number(order.company_id)===Number(s.task.order_company)));
   const uniqueOrders=[...new Map(taskOrders.map((order:any)=>[`${order.company_id}:${order.order_id}`,order])).values()] as any[];
   s.task.order_flows=uniqueOrders.map(order=>({id:order.flow_id||'unknown',name:order.flow_name}));
   if(uniqueOrders.length){

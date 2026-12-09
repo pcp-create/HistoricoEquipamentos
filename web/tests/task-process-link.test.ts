@@ -14,3 +14,5 @@ test('link follows visit, opportunity, proposal and generated OS without duplica
  assert.equal(taskProcessLinks({order_id:'10'})[0].href,'/programacao?OS=10');
  assert.deepEqual(taskProcessLinks({}),[]);
 });
+
+ test('report follow-up opens new commercial process instead of original OS',()=>{assert.equal(taskProcessLinks({order_id:'10',source_key:'manual:order-report-task:1',processes:[{kind:'opportunity',id:'new',href:'/crm?opportunity=new'}]})[0].href,'/crm?opportunity=new');});

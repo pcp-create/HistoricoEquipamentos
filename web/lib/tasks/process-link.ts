@@ -5,7 +5,7 @@ export function taskProcessLinks(task:{redacted?:boolean;source_key?:string;orde
  const processes=task.processes||[];
  const orders=processes.filter(p=>p.kind==='order'&&p.href);
  if(orders.length)return orders.map(p=>({href:p.href!,title:p.title||'Ordem de Serviço'}));
- if(task.order_id)return [{href:'/programacao?OS='+encodeURIComponent(task.order_number||task.order_id),title:'Ordem de Serviço'}];
+ if(task.order_id&&!processes.some(p=>p.kind==='opportunity'||p.kind==='proposal'))return [{href:'/programacao?OS='+encodeURIComponent(task.order_number||task.order_id),title:'Ordem de Serviço'}];
  const proposalPath=crmReviewProposalPath(task.source_key);
  const proposals=processes.filter(p=>p.kind==='proposal'&&p.href);
  const active=proposals.filter(p=>!['cancelled','lost','not_selected'].includes(p.stage||''));
