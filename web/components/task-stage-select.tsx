@@ -1,7 +1,7 @@
 "use client";
 import {reportTaskStage} from "@/lib/tasks/report-stage";
 import {commercialStageName} from "@/lib/tasks/process-flow";
-import TaskProcessStage, {TaskStartProposal} from "./task-process-stage";
+import TaskProcessStage from "./task-process-stage";
 import ActionNotice from "./action-notice";
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
@@ -61,7 +61,7 @@ export default function TaskStageSelect({
     onChange(id);
   }
   const reviewAction=reportTaskStage(task);
-  if(reviewAction)return <div className="task-stage-field"><strong>Etapa da tratativa</strong><span>{reviewAction}</span><small>Ação definida na revisão do relatório técnico. Independente do Status Fluxo da OS.</small><TaskStartProposal task={task} disabled={disabled}/></div>;
+  if(reviewAction)return <div className="task-stage-field"><strong>Etapa da tratativa</strong><span>{reviewAction}</span><small>Ação definida na revisão do relatório técnico. Independente do Status Fluxo da OS.</small></div>;
   if(task.process_managed)return <><TaskProcessStage task={task} disabled={disabled}/>
     {task.source_key?.startsWith('manual:schedule-operation:')&&<label>Liberação da OS
       <select aria-label="Liberação da OS" value="" disabled={disabled||loading} onChange={e=>{if(e.target.value)onChange(e.target.value);}}>
@@ -128,7 +128,6 @@ export default function TaskStageSelect({
             : "Selecione uma etapa entre os cargos configurados."}
         </small>
       )}
-      <TaskStartProposal task={task} disabled={disabled}/>
     </div>
   );
 }
