@@ -7,7 +7,7 @@ import {chromium,expect} from '@playwright/test';
 test('map separates owners at identical coordinates, opens OS details and reports unmapped orders',async()=>{
  const bundle=await build({stdin:{contents:`import React from 'react';import{createRoot}from'react-dom/client';import Map from './components/sales-orders-map';const rows=['Planejamento','Compras','Comercial'].map((owner,i)=>({id:String(i+1),company:1,kind:'salesPending',name:'Cliente '+(i+1),date:'2026-12-10',amount:100,workshop:i===0?{name:'Oficina Rio do Sul',label:'Em manutenção'}:undefined,fields:{flowOwner:owner,expected:'2026-12-10',orderType:'MPA - Manutenção Preventiva Avulsa',serviceType:'Lubrificado preventiva 2.000 horas'}}));const root=createRoot(document.getElementById('root'));let refresh=0;const render=()=>root.render(<Map period="2026-12" refresh={refresh} rows={[...rows]}/>);window.refreshMap=()=>{refresh++;render();};render();`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,jsx:'automatic',outdir:'out',loader:{'.css':'empty'},plugins:[{name:'details',setup(b){b.onResolve({filter:/^\.\/order-detail-link$/},()=>({path:'details',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({loader:'tsx',resolveDir:process.cwd(),contents:`import React from 'react';export default p=><button onClick={()=>window.opened=p.id}>{p.children}</button>`}));}}]});
  const js=bundle.outputFiles.find(f=>f.path.endsWith('.js'))!.text;
- const css=readFileSync('node_modules/leaflet/dist/leaflet.css','utf8')+readFileSync('components/sales-orders-map.css','utf8');
+ const css=readFileSync('node_modules/leaflet/dist/leaflet.css','utf8')+readFileSync('components/sales-orders-map.css','utf8')+readFileSync('components/schedule-status-colors.css','utf8');
  let failFirst=true;const saved:any[]=[];
  const server=createServer(async(req,res)=>{if(req.url==='/api/sales-projection/saved-routes'){res.setHeader('Content-Type','application/json');if(req.method==='POST'){let raw='';for await(const chunk of req)raw+=chunk;const b=JSON.parse(raw);const route={id:'test-route',name:b.name,version:1,document:{stops:b.stops.map((s:any)=>({...s,custom:true})),roundTrip:b.roundTrip,vehicle:b.vehicle}};saved.push(route);res.end(JSON.stringify({route}));}else res.end(JSON.stringify({routes:saved}));return;}if(req.url==='/api/sales-projection/route/search'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({results:[{label:'Hotel Teste, Chapecó, SC',latitude:-27.1,longitude:-49.1,precision:'address'}]}));return;}if(req.url==='/api/sales-projection/route'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({distance:12500,time:1800,legs:[{distance:12500,time:1800}],lines:[[[-27,-49],[-27.01,-49.01]]]}));return;}if(req.url?.startsWith('/api/')){if(failFirst){failFirst=false;res.statusCode=500;res.end('Internal Server Error');return;}res.setHeader('Content-Type','application/json');res.end(JSON.stringify({locations:[1,2].map(id=>({key:'1:'+id,latitude:-27,longitude:-49,address:'Rua de teste',precision:'address'}))}));return;}res.setHeader('Content-Type','text/html');res.end('<style>'+css+'</style><div id="root"></div><script>'+js+'</script>');});
  await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -20,21 +20,25 @@ test('map separates owners at identical coordinates, opens OS details and report
  await expect(page.getByRole('alert')).toContainText('Não foi possível carregar as localizações.');
  await page.getByRole('button',{name:'Tentar novamente',exact:true}).click();
  await expect(page.getByText('2 de 3 OSs no mapa',{exact:false})).toBeVisible();
- const plan=page.getByRole('button',{name:'Planejamento · 1 OS · 1 com equipamento em oficina',exact:true}),buy=page.getByRole('button',{name:'Compras · 1 OS',exact:true});
+ const plan=page.getByRole('button',{name:/^Planejamento · 1 OS · 1 com equipamento em oficina(?: · Programação: Sem programação)?$/,exact:true}),buy=page.getByRole('button',{name:/^Compras · 1 OS(?: · Programação: Sem programação)?$/,exact:true});
  await expect(plan).toBeVisible();await expect(buy).toBeVisible();
+ await expect(plan.locator('.sales-map-programming-badge')).toHaveCSS('border-top-color','rgb(154, 173, 192)');
  await expect(plan).toHaveCSS('width','36px');
  const a=await plan.boundingBox(),b=await buy.boundingBox();assert.ok(a&&b&&Math.abs(a.x-b.x)>=36);
  await expect(plan.locator(':scope > svg')).toHaveCount(1);
- for(let i=0;i<4;i++){await page.getByRole('button',{name:'Zoom out',exact:true}).click();await page.waitForTimeout(300);}
+ await expect(plan.locator('.sales-map-programming-badge')).toHaveCount(1);
+ for(let i=0;i<4;i++){await page.getByRole('button',{name:'Zoom out',exact:true}).click();await page.waitForTimeout(700);}
  await expect(plan.locator(':scope > svg')).toHaveCount(0);
+ await expect(plan.locator('.sales-map-programming-badge')).toHaveCount(0);
  await expect(plan).toHaveCSS('width','26px');
  await page.evaluate(()=>(window as any).refreshMap());
  await expect(page.getByText('2 de 3 OSs no mapa',{exact:false})).toBeVisible();
  await expect(plan).toHaveCSS('width','26px');
  await expect(plan.locator('.sales-map-workshop-badge')).toBeVisible();
  await expect(buy.locator('.sales-map-workshop-badge')).toHaveCount(0);
- for(let i=0;i<4;i++){await page.getByRole('button',{name:'Zoom in',exact:true}).click();await page.waitForTimeout(300);}
+ for(let i=0;i<4;i++){await page.getByRole('button',{name:'Zoom in',exact:true}).click();await page.waitForTimeout(700);}
  await expect(plan.locator(':scope > svg')).toHaveCount(1);
+ await expect(plan.locator('.sales-map-programming-badge')).toHaveCount(1);
  await expect(plan).toHaveCSS('width','36px');
  await plan.click();await expect(page.getByRole('button',{name:'OS-1',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'OS-1',exact:true}).click();assert.equal(await page.evaluate(()=>(window as any).opened),'1');
@@ -103,7 +107,7 @@ test('map separates owners at identical coordinates, opens OS details and report
  await expect(page.locator('.sales-map-branch-marker')).toHaveCount(6);
  for(const name of ['RJ Industria','Serrana','Criciúma','Oeste','Residente Blumenau','Residente Videira'])await expect(page.locator('.sales-map-branch-label').filter({hasText:name})).toHaveCount(1);
  await page.setViewportSize({width:1200,height:900});
- for(let i=0;i<6;i++){await page.getByRole('button',{name:'Zoom out',exact:true}).click();await page.waitForTimeout(300);}
+ for(let i=0;i<6;i++){await page.getByRole('button',{name:'Zoom out',exact:true}).click();await page.waitForTimeout(700);}
  await page.locator('.sales-map-branch-marker[title="Estabelecimento: RJ Industria"]').click();
  await expect(page.locator('.sales-map-branch-popup')).toContainText('Rua Plásio Bilk Júnior');
  await page.getByRole('button',{name:'Usar como partida',exact:true}).click();

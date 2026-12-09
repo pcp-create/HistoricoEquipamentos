@@ -580,7 +580,7 @@
 .task-search-panel > summary::-webkit-details-marker { display: none; }
 .task-search-panel:not([open]) > summary > svg { transform: rotate(-90deg); }
 .task-search-panel > summary:focus-visible { outline: 2px solid #337cc1; outline-offset: -3px; }
-.task-search-panel .task-filter-panel { border: 0; border-radius: 0; box-shadow: none; padding: 0 20px 20px; grid-template-columns: minmax(200px,2fr) repeat(5,minmax(115px,1fr)); }
+.task-search-panel .task-filter-panel { border: 0; border-radius: 0; box-shadow: none; padding: 0 20px 20px; grid-template-columns: minmax(200px,2fr) repeat(6,minmax(115px,1fr)); }
 .tasks-page .task-search-panel .task-clear-filters { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; box-shadow: none; text-decoration: none; color: #8a96a6; padding: 0 3px; height: 37px; font-size: 11px; }
 .tasks-page .task-search-panel .task-clear-filters:hover { color: #2e5d93; }
 @media(max-width:1100px) { .task-search-panel .task-filter-panel { grid-template-columns: repeat(3,minmax(0,1fr)); } }
@@ -1012,13 +1012,13 @@
 
 /* Proposal navigation must stand apart from the task's descriptive metadata. */
 .task-kanban-card .task-proposal-link {
-  display: flex; align-items: flex-start; gap: 9px; margin: 9px 0;
-  padding: 10px; min-height: 44px; border: 1px solid #bed4eb;
+  display: flex; align-items: center; justify-content: center; gap: 8px; margin: 9px 0;
+  padding: 7px 10px; min-height: 36px; border: 1px solid #bed4eb;
   border-radius: 9px; background: #edf5ff; color: #205d99;
   text-decoration: none; cursor: pointer; box-sizing: border-box;
 }
-.task-proposal-link > svg { flex-shrink: 0; margin-top: 2px; }
-.task-proposal-link-content { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.task-proposal-link > svg { flex-shrink: 0; margin: 0; }
+.task-proposal-link-content { display: flex; align-items: center; justify-content: center; flex: 0 1 auto; min-width: 0; text-align: center; }
 .task-proposal-link-content strong { font-size: 13px; line-height: 1.4; }
 .task-proposal-link-content > span { font-size: 12px; line-height: 1.45; color: #476786; overflow-wrap: anywhere; }
 .task-kanban-card .task-proposal-link:hover { background: #deecfc; border-color: #6f9fcd; }
@@ -1039,3 +1039,24 @@
 .task-completion-footer{display:flex;gap:12px;align-items:center}.task-completion-footer .task-close-action,.task-completion-footer .task-complete-action{flex:1;width:auto;min-width:0;justify-content:center}
 
 .task-completion-footer{flex-wrap:wrap}.task-completion-help{flex-basis:100%;margin:0;color:#61758a;font-size:13px}.task-completion-footer button:disabled{opacity:.55}
+
+.task-filter-panel .schedule-multi-filter{display:grid;gap:8px;min-width:0;font-size:12px}
+.task-filter-panel .schedule-multi-filter-trigger{height:42px;font-size:13px}
+
+.tasks-page .task-filter-panel > label,
+.tasks-page .task-filter-panel > .schedule-multi-filter { margin: 0; gap: 7px; }
+.tasks-page .task-filter-panel > .schedule-multi-filter > span { font-weight: 600; color: #526077; }
+.tasks-page .task-filter-panel .schedule-multi-filter-trigger { box-sizing: border-box; background: white; }
+.tasks-page .schedule-multi-filter-panel label { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; margin: 0; gap: 9px; }
+.tasks-page .schedule-multi-filter-panel label > input[type=checkbox] { flex: 0 0 16px; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; order: 0; }
+.tasks-page .schedule-multi-filter-panel label > span { order: 1; text-align: left; }
+
+.tasks-page .task-multi-filter{display:flex;flex-direction:column;gap:7px;min-width:0;font-size:12px}
+.tasks-page .task-multi-filter>span{font-weight:600;color:#526077}
+.tasks-page .task-multi-filter>.territory-filter-field-trigger{display:flex;align-items:center;justify-content:space-between;width:100%;height:42px;box-sizing:border-box;background:white;font-size:13px}
+.task-multi-filter>.territory-filter-field-trigger>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tasks-page .task-multi-filter .territory-column-filter button{border-radius:0}
+.tasks-page .task-multi-filter .territory-filter-sort{background:transparent;border:0;justify-content:flex-start}
+.tasks-page .task-multi-filter .territory-save{background:#246194;color:white}
+.tasks-page .task-multi-filter .territory-filter-values label{margin:0;flex-direction:row}
+.tasks-page .task-multi-filter .territory-column-filter>input{height:36px;flex-shrink:0}

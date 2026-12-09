@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {salesMapLocations} from '../lib/sales-projection/map';
-import {salesMapGroups,salesOrderMapKey} from '../lib/sales-projection/map-model';
+import {salesMapGroups,salesOrderMapKey,salesMapStatusGroups} from '../lib/sales-projection/map-model';
 import {addressIdentity} from '../lib/service-scheduling/map-model';
 import type {Detail} from '../lib/sales-projection/model';
 const row=(id:string,owner:string,source=1):Detail=>({id,company:1,kind:'salesPending',name:'Cliente',date:'2026-12-10',amount:100,fields:{flowOwner:owner,sourceCompany:source}});
@@ -28,4 +28,11 @@ test('sales locations use order delivery selection, invalidate stale positions a
  assert.equal(result[1].latitude,null);assert.match(result[1].reason,/sem localização/);
  assert.equal(result[2].latitude,null);assert.match(result[2].reason,/Selecione/);
  assert.equal(JSON.parse(queries[0][0])[0].company,29164);
+});
+
+test('map keeps different programming statuses distinct even under the same owner',()=>{
+ const a=row('1','Planejamento'),b=row('2','Planejamento'),c=row('3','Planejamento');
+ a.programming={status:'executing',label:'Em execução'};b.programming={status:'scheduled',label:'Programado'};
+ const groups=salesMapStatusGroups([a,b,c].map(row=>({row})));
+ assert.equal(groups.length,3);assert.ok(groups.every(([,items])=>items.length===1));
 });

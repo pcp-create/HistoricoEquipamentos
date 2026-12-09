@@ -20,3 +20,7 @@ Referência aprovada: Divisão Comercial (`web/components/task-territories.previ
 - Calcule as opções sobre todos os registros do conjunto consultado, antes da paginação ou do limite de linhas visíveis. Caso exista pesquisa geral ou recorte da consulta, aplique-o antes de calcular as opções.
 - Preserve a seleção das demais colunas ao aplicar ou limpar um filtro. Seleção vazia representa nenhum resultado; filtro ausente representa todos os valores.
 - Valide na interface: filtrar A restringe as opções de B; o filtro de B não oculta suas próprias alternativas válidas; limpar A restaura as opções de B. Inclua registros fora da primeira página na validação quando houver paginação.
+
+## Campos de seleção múltipla
+
+Quando solicitado um campo de seleção múltipla, usar o modelo da Divisão Comercial (`TerritoryColumnFilter` e `territory-sheet.css`), inclusive fora de tabelas: pesquisa, classificação A–Z/Z–A, checkboxes à esquerda, contador e ações Limpar filtro/Cancelar/Aplicar. Somente a lista de opções deve rolar. Para campos com IDs e nomes, preservar os IDs ao aplicar a seleção.

@@ -1,4 +1,5 @@
 "use client";
+import TaskMultiFilter from "./task-multi-filter";
 import ModuleHeaderActions from "./module-header-actions";
 import {useSessionAccess} from "./session-access";
 import UnifiedCalendar from "./unified-calendar";
@@ -706,7 +707,9 @@ export default function TasksDashboard() {
     [busy, setBusy] = useState(false),
     [mine, setMine] = useState(params.get("mine") === "1"),
     [following, setFollowing] = useState(false),
-    [responsible, setResponsible] = useState("all"),
+    [responsible, setResponsible] = useState<string[] | undefined>(undefined),
+    [responsibilitySort,setResponsibilitySort] = useState<{field:string;direction:number}|null>(null),
+    [departments, setDepartments] = useState<string[] | undefined>(undefined),
     [creator, setCreator] = useState("all"),
     [originFilter, setOriginFilter] = useState("all"),
     [period, setPeriod] = useState("all"),
@@ -808,6 +811,12 @@ export default function TasksDashboard() {
         t.assigned_to.toLowerCase(),
         t.assignee_name || "Funcionário sem nome cadastrado",
       );
+  const userDepartments = new Map<string,string>((data?.users || []).map((u:any)=>[u.email.trim().toLowerCase(),(u.department || "").trim()]));
+  const taskDepartment = (t:any) => (t.assignee_department || userDepartments.get(t.assigned_to?.trim().toLowerCase()) || "").trim();
+  const departmentOptions = [{id:"__none",name:"Sem setor"}, ...Array.from(new Set<string>([...userDepartments.values(),...(data?.tasks || []).map(taskDepartment)].filter(Boolean))).sort((a,b)=>a.localeCompare(b,"pt-BR")).map(name=>({id:name,name}))];
+  const matchesResponsibility = (t:any) =>
+    (responsible===undefined || responsible.includes(t.assigned_to?.trim().toLowerCase() || "unassigned")) &&
+    (departments===undefined || departments.includes(taskDepartment(t) || "__none"));
   const creatorOptions = new Map<string,string>();
   for (const task of data?.tasks || []) {
     if(task.redacted || typeof task.created_by !== 'string' || !task.created_by.trim())continue;
@@ -822,7 +831,7 @@ export default function TasksDashboard() {
   const activeStageRole=stageRoles.has(selectedStageRole)?selectedStageRole:"";
   const followsTask = (task:any) => !!data?.email && (task.followers || []).some((email:string) => email.trim().toLowerCase() === data.email.trim().toLowerCase());
   const chartTasks = (data?.tasks || []).filter((t: any) =>
-    matchesCreator(t) &&
+    matchesCreator(t) && matchesResponsibility(t) &&
     (!following || followsTask(t)) &&
     (!mine || t.is_mine === true || (t.is_mine === undefined && t.assigned_to?.trim().toLowerCase() === data?.email?.trim().toLowerCase())) &&
     (!params.get("inspection") || t.source_key === "inspection:"+params.get("inspection")) &&
@@ -830,7 +839,7 @@ export default function TasksDashboard() {
   );
   const rows = (data?.tasks || []).filter(
     (t: any) =>
-      matchesCreator(t) &&
+      matchesCreator(t) && matchesResponsibility(t) &&
       (!following || followsTask(t)) &&
       (view!=="kanban" || kanbanView!=="stage" || !activeStageRole || t.process_managed || !t.stage_id || stages.some(s=>s.id===t.stage_id&&s.job_title.trim().toLowerCase()===activeStageRole)) &&
       (!mine ||
@@ -856,10 +865,6 @@ export default function TasksDashboard() {
             ? delta === 0
             : delta >= 0 && delta <= (period === "week" ? 7 : 30);
         })()) &&
-      (responsible === "all" ||
-        (responsible === "unassigned"
-          ? !t.assigned_to
-          : t.assigned_to?.toLowerCase() === responsible)) &&
       (status === "all" || status === "active"
         ? status === "all" || t.status !== "completed"
         : taskColumn(t) === status) &&
@@ -870,6 +875,7 @@ export default function TasksDashboard() {
   // Completed tasks remain below open tasks in every ordering.
   const statusOrder = { overdue: 0, pending: 1, in_progress: 2, completed: 3 };
   rows.sort((a: any, b: any) => {
+    if(responsibilitySort){const value=(t:any)=>responsibilitySort.field==="department"?taskDepartment(t):(responsibleOptions.get(t.assigned_to?.toLowerCase())||"Não atribuído");const result=value(a).localeCompare(value(b),"pt-BR")*responsibilitySort.direction;if(result)return result;}
     const completed =
       Number(a.status === "completed") - Number(b.status === "completed");
     if (completed) return completed;
@@ -1381,28 +1387,10 @@ export default function TasksDashboard() {
                   ))}
                 </select>
               </label>
-              <label>
-                Responsável
-                <select
-                  value={
-                    mine ? data?.email?.toLowerCase() || "all" : responsible
-                  }
-                  onChange={(e) => {
-                    setMine(false);
-                    setResponsible(e.target.value);
-                  }}
-                >
-                  <option value="all">Todos os usuários</option>
-                  <option value="unassigned">Não atribuído</option>
-                  {[...responsibleOptions.entries()]
-                    .sort((a, b) => a[1].localeCompare(b[1], "pt-BR"))
-                    .map(([email, name]) => (
-                      <option key={email} value={email}>
-                        {name}
-                      </option>
-                    ))}
-                </select>
-              </label>
+              <TaskMultiFilter onSort={direction=>setResponsibilitySort({field:"responsible",direction})} label="Responsável" options={[{id:"unassigned",name:"Não atribuído"}, ...[...responsibleOptions.entries()].sort((a,b)=>a[1].localeCompare(b[1],"pt-BR")).map(([id,name])=>({id,name}))]}
+                selected={mine ? [data?.email?.toLowerCase() || ""] : responsible}
+                onChange={value=>{setMine(false);setResponsible(value);}} />
+              <TaskMultiFilter onSort={direction=>setResponsibilitySort({field:"department",direction})} label="Setor do responsável" options={departmentOptions} selected={departments} onChange={setDepartments} />
               <label>
                 Criado por
                 <select aria-label="Criado por" value={creator} onChange={e=>setCreator(e.target.value)}>
@@ -1450,7 +1438,8 @@ export default function TasksDashboard() {
                 className="text-button task-clear-filters"
                 onClick={() => {
                   setQuery("");
-                  setResponsible("all");
+                  setDepartments(undefined);
+                  setResponsible(undefined);
                   setCreator("all");
                   setOriginFilter("all");
                   setStatus("active");
@@ -1472,7 +1461,7 @@ export default function TasksDashboard() {
                 <button type="button" className="task-mine-toggle" aria-label="Em acompanhamento"
                   aria-pressed={following}
                   title={following ? "Mostrar todas as tarefas" : "Mostrar tarefas que acompanho"}
-                  onClick={() => {setFollowing(!following);setMine(false);setResponsible("all");}}>
+                  onClick={() => {setFollowing(!following);setMine(false);setResponsible(undefined);}}>
                   <Eye size={15} aria-hidden="true" /><span>Em acompanhamento</span>
                 </button>
                 <button
@@ -1484,7 +1473,7 @@ export default function TasksDashboard() {
                   onClick={() => {
                     setMine(!mine);
                     setFollowing(false);
-                    setResponsible("all");
+                    setResponsible(undefined);
                   }}
                 >
                   <UserRound size={15} aria-hidden="true" />

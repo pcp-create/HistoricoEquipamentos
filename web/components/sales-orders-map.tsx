@@ -3,7 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import type * as Leaflet from 'leaflet';
 import {CalendarDays,Receipt,Package,BriefcaseBusiness,ShoppingCart,CircleHelp,LocateFixed,X,Wrench,Route,House} from 'lucide-react';
 import {clusterMapPoints} from '@/lib/service-scheduling/map-clusters';
-import {salesMapOwners,salesMapOwner,salesMapGroups,salesOrderMapKey,type SalesMapLocation} from '@/lib/sales-projection/map-model';
+import {salesMapOwners,salesMapOwner,salesMapGroups,salesMapStatusGroups,salesMapProgramming,salesOrderMapKey,type SalesMapLocation} from '@/lib/sales-projection/map-model';
 import {positionLabel,validPoint} from '@/lib/service-scheduling/map-model';
 import type {Detail} from '@/lib/sales-projection/model';
 import OrderDetailLink from './order-detail-link';
@@ -12,6 +12,7 @@ import SalesMapRoute,{type RouteStop} from './sales-map-route';
 import {MAX_ROUTE_STOPS} from '@/lib/sales-projection/routing';
 import 'leaflet/dist/leaflet.css';
 import './sales-orders-map.css';
+import './schedule-status-colors.css';
 const icons={calendar:CalendarDays,receipt:Receipt,box:Package,briefcase:BriefcaseBusiness,cart:ShoppingCart,help:CircleHelp};
 function OwnerIcon({owner}:{owner:string}){const Icon=icons[(salesMapOwners[owner]||salesMapOwners.Outro).symbol as keyof typeof icons];return <Icon size={18} aria-hidden="true"/>;}
 const markerPaths:Record<string,string>={
@@ -95,7 +96,7 @@ export default function SalesOrdersMap({rows,period,refresh=0}:{rows:Detail[];pe
    layer.clearLayers();
    const detailed=m.getZoom()>=11,size=detailed?36:26;
    for(const group of clusterMapPoints(located,e=>m.latLngToLayerPoint([e.location.latitude!,e.location.longitude!]),65)){
-    const groups=salesMapGroups(group.items);
+    const groups=detailed?salesMapStatusGroups(group.items):salesMapGroups(group.items);
     const content=document.createElement('div');content.className='sales-map-marker-group';
     for(const [owner,items] of groups){
      const button=document.createElement('button');button.type='button';button.className='sales-map-pin'+(detailed?'':' sales-map-pin-compact');button.style.background=(salesMapOwners[owner]||salesMapOwners.Outro).color;
@@ -104,6 +105,14 @@ export default function SalesOrdersMap({rows,period,refresh=0}:{rows:Detail[];pe
      const count=document.createElement('span');count.textContent=String(items.length);button.append(count);
      const workshopCount=items.filter(item=>!!item.row.workshop).length;
      button.title=owner+' · '+items.length+' OS'+(workshopCount?' · '+workshopCount+' com equipamento em oficina':'');button.setAttribute('aria-label',button.title);
+     if(detailed){
+     const programming=salesMapProgramming(items[0].row);
+     const statusBadge=document.createElement('span');
+     statusBadge.className='sales-map-programming-badge operation-status';statusBadge.classList.add(programming.status);
+     statusBadge.title='Programação: '+programming.label;statusBadge.setAttribute('aria-hidden','true');
+     button.title+=' · Programação: '+programming.label;button.setAttribute('aria-label',button.title);
+     button.append(statusBadge);
+     }
      if(workshopCount){
       const badge=document.createElement('span');badge.className='sales-map-workshop-badge';badge.setAttribute('aria-hidden','true');
       const icon=markerIcon('Outro');icon.querySelector('path')!.setAttribute('d','M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18a2.1 2.1 0 0 0 3 3l5.3-5.3a5 5 0 0 0 6.4-6.4L14 13l-3-3 3.7-3.7Z');
@@ -128,6 +137,7 @@ export default function SalesOrdersMap({rows,period,refresh=0}:{rows:Detail[];pe
   {row.workshopComponents?.map(component=><small key={component.visit}>Somente componente em oficina: {component.name} · {component.workshop}</small>)}
   <span>{row.fields?.orderType||'Não informado'}</span>
   <span>{row.fields?.serviceType||'Não informado'}</span>
+  <span className="sales-map-programming-note"><i className={'sales-map-programming-dot operation-status '+salesMapProgramming(row).status} aria-hidden="true"/>Programação: {salesMapProgramming(row).label}</span>
   <span>{salesMapOwner(row)} · {row.fields?.flowStatus||'Fluxo não informado'}</span>
   <span>R$ {row.amount.toLocaleString('pt-BR',{minimumFractionDigits:2})} · Entrega: {String(row.fields?.expected||row.date||'Não informada').split('-').reverse().join('/')}</span>
   <span>{location.address||location.reason}</span>
@@ -135,7 +145,7 @@ export default function SalesOrdersMap({rows,period,refresh=0}:{rows:Detail[];pe
   {routing&&validPoint(location.latitude,location.longitude)&&<button className="button" type="button" disabled={!stops.some(s=>s.key===location.key)&&stops.length>=MAX_ROUTE_STOPS} onClick={()=>setStops(previous=>previous.some(s=>s.key===location.key)?previous.filter(s=>s.key!==location.key):previous.length<MAX_ROUTE_STOPS?[...previous,{...location,label:`OS-${row.fields?.number||row.id}`,customer:row.name}]:previous)}>{stops.some(s=>s.key===location.key)?'Remover da rota':'Adicionar à rota'}</button>}
  </article>;}
  return <section className="sales-map" aria-label="Mapa das OSs de vendas">
-  <div className="sales-map-toolbar"><div className="sales-map-legend">{Object.keys(salesMapOwners).filter(o=>o!=='Outro'||rows.some(r=>salesMapOwner(r)==='Outro')).map(owner=><span key={owner}><i style={{background:salesMapOwners[owner].color,color:owner==='Planejamento'?'#422006':'white'}}><OwnerIcon owner={owner}/></i>{owner}</span>)}<span className="sales-map-branch-key"><House size={17} aria-hidden="true"/>Estabelecimentos</span><span className="sales-map-resident-key"><House size={17} aria-hidden="true"/>Técnicos residentes</span><span className="sales-map-workshop-key"><Wrench size={15} aria-hidden="true"/>Equipamento em oficina</span></div><button type="button" className="button" aria-pressed={routing} onClick={()=>setRouting(v=>!v)}><Route size={17}/>{routing?"Fechar rota":"Montar rota"}</button><button type="button" className="button" onClick={fit} disabled={!located.length}><LocateFixed size={17}/>Enquadrar OSs</button></div>
+  <div className="sales-map-toolbar"><div className="sales-map-legend">{Object.keys(salesMapOwners).filter(o=>o!=='Outro'||rows.some(r=>salesMapOwner(r)==='Outro')).map(owner=><span key={owner}><i style={{background:salesMapOwners[owner].color,color:owner==='Planejamento'?'#422006':'white'}}><OwnerIcon owner={owner}/></i>{owner}</span>)}<span className="sales-map-branch-key"><House size={17} aria-hidden="true"/>Estabelecimentos</span><span className="sales-map-resident-key"><House size={17} aria-hidden="true"/>Técnicos residentes</span><span><i className="sales-map-programming-legend"/>Borda: status da programação</span><span className="sales-map-workshop-key"><Wrench size={15} aria-hidden="true"/>Equipamento em oficina</span></div><button type="button" className="button" aria-pressed={routing} onClick={()=>setRouting(v=>!v)}><Route size={17}/>{routing?"Fechar rota":"Montar rota"}</button><button type="button" className="button" onClick={fit} disabled={!located.length}><LocateFixed size={17}/>Enquadrar OSs</button></div>
   <p role="status">{loading?'Carregando localizações…':error?'Localizações indisponíveis':located.length+' de '+rows.length+' OSs no mapa · '+missing.length+' sem localização'}</p>
   {error&&<div role="alert">{error} <button type="button" className="button" onClick={()=>setRetry(n=>n+1)}>Tentar novamente</button></div>}
   <div className="sales-map-layout"><div ref={canvas} className="sales-map-canvas"/>
