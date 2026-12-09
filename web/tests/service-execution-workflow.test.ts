@@ -91,7 +91,10 @@ test("execution handoffs preserve one task; releases, customer sends and approva
       "093_service_execution_workflow",
     ])
       await db.exec(readFileSync("sql/" + name + ".sql", "utf8"));
-    await db.exec(`CREATE TABLE m8_ordens_servico(company_id int,id_m8 bigint,numero_sequencia bigint,cliente_nome text,equipamento text,situacao_nome text);
+    await db.exec(`CREATE TABLE crm_task_opportunities(task_id bigint,opportunity_id uuid);
+ CREATE TABLE crm_proposals(id uuid,opportunity_id uuid);
+ CREATE TABLE crm_order_links(proposal_id uuid,company_id int,order_id bigint);
+ CREATE TABLE m8_ordens_servico(company_id int,id_m8 bigint,numero_sequencia bigint,cliente_nome text,equipamento text,situacao_nome text);
  INSERT INTO m8_ordens_servico VALUES(1,100,15128,'Cliente','Compressor','COBRANÇA A.T.');
  CREATE TABLE m8_order_equipment_links(company_id int,order_id bigint,equipment_id bigint,stale boolean);
  CREATE TABLE m8_equipment_catalog(equipment_id bigint,name text,present boolean);
