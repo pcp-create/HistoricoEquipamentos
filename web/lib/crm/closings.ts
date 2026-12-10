@@ -6,13 +6,8 @@ import {loadEdit} from '../service-orders/edit';
 import {M8RequestError,m8Session} from '../service-orders/m8';
 import {orderConfirmation} from './order-confirmation';
 
-export async function closingSeller(db:any,company:number,customer:string){
- const registry=(await db.query('SELECT seller_user,sellers FROM web_customer_registry WHERE person_id=$1 AND company_id IN($2,1) ORDER BY (company_id=$2) DESC LIMIT 1',[customer,company])).rows[0];
- const sellers=registry?.sellers||[],seller=sellers.find((s:any)=>s.padrao)||(sellers.length===1?sellers[0]:null);
- const users=registry?.seller_user?(await db.query('SELECT email,display_name,m8_employee_id,phone FROM web_user_access WHERE lower(email)=lower($1) AND enabled',[registry.seller_user])).rows:seller?.vendedorId?(await db.query('SELECT email,display_name,m8_employee_id,phone FROM web_user_access WHERE m8_employee_id=$1 AND enabled',[seller.vendedorId])).rows:[];
- if(users.length!==1)throw new CrmError('Configure um vendedor responsável ativo e único no cadastro do cliente.');
- return users[0];
-}
+export {customerProcessSeller as closingSeller} from './customer-process-seller';
+import {customerProcessSeller as closingSeller} from './customer-process-seller';
 export async function closingOrderChoices(q:string,company:string,page=1){
  if(!Number.isSafeInteger(page)||page<1||page>100000)throw new CrmError('Página inválida.');
  const rows=(await database().query(`SELECT id_m8::text id,numero_sequencia::text "displayId",cliente_nome name,equipamento detail FROM m8_ordens_servico WHERE company_id=$1 AND status NOT IN('Processado','Processada','Cancelado','Cancelada','Excluído','Excluída') AND (coalesce(numero_sequencia,id_m8)::text ILIKE $2 OR cliente_nome ILIKE $2) ORDER BY id_m8 DESC LIMIT 31 OFFSET $3`,[positive(company),'%'+text(q||'',150)+'%',(page-1)*30])).rows;

@@ -20,7 +20,7 @@ test('order task actions persist, group by Kanban origin and keep assignee, scop
  CREATE TABLE web_service_operations(id uuid,position int,schedule_id bigint,status text,document jsonb);
  CREATE TABLE m8_ordens_servico(company_id int,id_m8 bigint,numero_sequencia bigint);INSERT INTO m8_ordens_servico VALUES(1,100,15284);`);
  await db.exec(readFileSync('sql/109_order_task_actions.sql','utf8'));
- await db.exec(`ALTER TABLE web_user_access ADD COLUMN m8_employee_id bigint;
+ await db.exec(`ALTER TABLE web_user_access ADD COLUMN m8_employee_id bigint, ADD COLUMN phone text;
  ALTER TABLE web_tasks ADD COLUMN updated_at timestamptz;
  ALTER TABLE web_task_notes ADD COLUMN created_by text;ALTER TABLE web_task_notes ADD COLUMN created_name text;
  ALTER TABLE m8_ordens_servico ADD COLUMN cliente_id bigint;ALTER TABLE m8_ordens_servico ADD COLUMN cliente_nome text;ALTER TABLE m8_ordens_servico ADD COLUMN produto_equipamento_id bigint;ALTER TABLE m8_ordens_servico ADD COLUMN equipamento text;
