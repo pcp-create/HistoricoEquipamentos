@@ -50,7 +50,7 @@ export async function updateChecklist(c:any,b:any,operation:any,schedule:any,set
    if(typeof equipmentId!=='string'||!/^\d{1,18}$/.test(equipmentId))throw Error('Selecione o equipamento vinculado à OS.');
    validateMeterDate(b.meterDate);
    if(run.equipmentId&&run.equipmentId!==equipmentId)throw Error('O equipamento desta leitura já foi definido.');
-   const linked=await isChecklistEquipmentLinked(c,equipmentId,schedule.company_id,schedule.order_id,operation.document.equipmentId);
+   const linked=await isChecklistEquipmentLinked(c,equipmentId,schedule.company_id,schedule.order_id,operation.document.equipmentId,!reviewing&&Boolean(operation.sent_at||operation.document.firstSentAt)&&operation.document.equipmentLocked===true);
    if(!linked)throw Error('O equipamento selecionado não está vinculado à OS.');
    run.equipmentId=equipmentId;run.meterDate=b.meterDate;
   }
