@@ -40,6 +40,7 @@ export const taskMacroColumns: [string, string][] = [
   ["visit", "Visita"],
   ["opportunity", "Oportunidade"],
   ["proposal", "Proposta"],
+  ["closing", "Fechamento"],
   ["order", "Ordem de Serviço"],
   ["manual", "Outras Etapas Manuais"],
 ];
@@ -47,7 +48,7 @@ export function taskMacroStage(task: {
   source_key?: string | null;
   source_status?: string | null;
   order_id?: string | number | null;
-  processes?: { kind: string }[];
+  processes?: { kind: string;closing?:boolean }[];
 }): string {
   const source = task.source_key || "";
   const kinds = new Set(task.processes?.map(process => process.kind));
@@ -57,6 +58,7 @@ export function taskMacroStage(task: {
   if ((task.order_id&&!source.startsWith("manual:order-report-task:")) || kinds.has("operation") || kinds.has("order") ||
       source.startsWith("manual:schedule-operation:") ||
       (/^OS \d+:/.test(task.source_status || "") && kinds.has("opportunity"))) return "order";
+  if(task.processes?.some(p=>p.kind==='proposal'&&p.closing))return "closing";
   if (kinds.has("proposal") || /^manual:crm-(review|price):/.test(source)) return "proposal";
   if (kinds.has("opportunity") || /^manual:crm-(opportunity|visit):/.test(source)) return "opportunity";
   if (kinds.has("visit") || /^(manual:)?visit:/.test(source)) return "visit";

@@ -116,3 +116,10 @@ test('public item notes appear in both PDF modes while internal notes remain pri
  assert.ok(!content.includes(Buffer.from('PRIVATE ITEM NOTE').toString('hex').toUpperCase()));
  }
 });
+
+test('closing PDF identifies closing and omits proposal validity while retaining pricing',async()=>{
+ const pdf=await PDFDocument.load(await proposalPdf({...proposal,closing:{order_id:100,company_id:1}},{},{},{},{includeTaxes:false}));
+ const content=pdf.context.enumerateIndirectObjects().filter(([,object])=>object instanceof PDFRawStream).map(([,object])=>Buffer.from(decodePDFRawStream(object as PDFRawStream).decode()).toString('latin1')).join('');
+ const contains=(text:string)=>content.includes(Buffer.from(text,'latin1').toString('hex').toUpperCase());
+ assert.ok(contains('FECHAMENTO Nº'));assert.ok(contains('OS: 100'));assert.ok(!contains('Validade: 15 dias úteis'));assert.ok(contains('ELEMENTO FILTRO DE AR'));
+});

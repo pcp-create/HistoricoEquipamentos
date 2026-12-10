@@ -19,3 +19,8 @@ export const proposalStageSinceSql=`CASE
  WHEN p.status='pending' THEN GREATEST(COALESCE(CASE WHEN w.state='sent' THEN w.customer_state_at END,w.updated_at,p.created_at),(SELECT max(l.updated_at) FROM crm_order_links l WHERE l.proposal_id=p.id AND l.state='validation_failed'))
  ELSE COALESCE((SELECT max(e.created_at) FROM crm_events e WHERE e.proposal_id=p.id AND e.action=CASE p.status
  WHEN 'converting' THEN 'conversion_requested' WHEN 'won' THEN 'proposal_converted' WHEN 'cancelled' THEN 'cancel_proposal' END),p.updated_at) END`;
+
+// Closings advance manually through their five stages; a customer response is not billing confirmation.
+export const closingAwareProposalStatusSql=`CASE WHEN EXISTS(SELECT 1 FROM crm_closings cl WHERE cl.proposal_id=p.id)
+ THEN CASE WHEN p.status='won' THEN 'order' WHEN p.status<>'pending' THEN p.status ELSE coalesce(w.state,'creating') END
+ ELSE ${proposalDisplayStatusSql} END`;

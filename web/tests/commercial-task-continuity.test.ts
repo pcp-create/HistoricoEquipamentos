@@ -27,6 +27,7 @@ test('commercial task follows proposal and order flow, preserves identity and re
  `);
  await db.exec(readFileSync('sql/148_commercial_task_continuity.sql','utf8'));
  await db.exec(readFileSync('sql/150_planning_process_assignee.sql','utf8'));
+ await db.exec(readFileSync('sql/156_cancelled_commercial_tasks.sql','utf8'));
  await db.exec(`INSERT INTO crm_opportunities VALUES('${o}',75,'open','{"stage":"prospecting"}');
  INSERT INTO web_tasks(id,source_key) VALUES(1,'manual:crm-opportunity:${o}');`);
  const task=async()=> (await db.query<any>('SELECT * FROM web_tasks WHERE id=1')).rows[0];
@@ -34,11 +35,28 @@ test('commercial task follows proposal and order flow, preserves identity and re
  await db.exec(`INSERT INTO crm_proposals(id,opportunity_id,status,title,proposal_code) VALUES('${p}','${o}','pending','Proposta','MAN0039');
  INSERT INTO crm_proposal_workflows VALUES('${p}','sent','negotiation');`);
  assert.match((await task()).source_status,/Em negociação/);
+ // Proposal cancellation alone must not end an open opportunity.
+ await db.exec(`UPDATE crm_proposals SET status='cancelled' WHERE id='${p}'`);
+ assert.notEqual((await task()).status,'completed');
+ await db.exec(`UPDATE crm_opportunities SET status='cancelled' WHERE id='${o}'`);
+ assert.equal((await task()).status,'completed');
+ assert.equal((await task()).source_resolved,true);
+ assert.ok((await task()).completed_at);
+ const cancellationNotes=async()=> (await db.query("SELECT * FROM web_task_notes WHERE title='Tarefa encerrada por cancelamento do processo'")).rows.length;
+ assert.equal(await cancellationNotes(),1);
+ await db.query('SELECT refresh_commercial_task($1::uuid)',[o]);
+ assert.equal(await cancellationNotes(),1);
+ // A live proposal prevents closure even if the opportunity was cancelled.
+ await db.exec(`UPDATE crm_proposals SET status='pending' WHERE id='${p}'`);
+ assert.notEqual((await task()).status,'completed');
  await db.exec(`INSERT INTO crm_order_links VALUES('${p}',1,15683);`);
  assert.match((await task()).source_status,/Aguardando sincronização/);
  await db.exec("INSERT INTO m8_ordens_servico VALUES(1,15683,15683,'Pendente',22,'O.S. Faltando peças')");
  assert.equal((await task()).order_id,15683);assert.equal((await task()).assigned_to,'buyer');
  assert.match((await task()).source_status,/Faltando peças/);
+ await db.exec(`UPDATE crm_proposals SET status='cancelled' WHERE id='${p}'`);
+ assert.notEqual((await task()).status,'completed'); // Existing OS takes precedence.
+
  const count=async()=>Number((await db.query<any>('SELECT count(*) n FROM web_task_process_stages')).rows[0].n);
  const before=await count();await db.query('SELECT refresh_commercial_task($1::uuid)',[o]);assert.equal(await count(),before);
  await db.exec("UPDATE m8_ordens_servico SET status='Processado'");

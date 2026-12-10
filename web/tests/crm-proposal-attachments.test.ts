@@ -16,10 +16,10 @@ test('proposal attachments are scoped, audited, validated and limited',async()=>
   const list=await proposalAttachments(id);assert.equal(list.length,1);assert.equal(list[0].filename,'proposta.pdf');assert.equal(list[0].created_name,'Usuário');assert.equal(Buffer.from((await proposalAttachment(id,added.id)).content).toString(),'documento');
   await assert.rejects(proposalAttachment(other,added.id),/não encontrado/);await assert.rejects(removeProposalAttachment(other,added.id,'user@test'),/não encontrado/);
   await assert.rejects(addProposalAttachment(id,new File(['x'],'arquivo.html'),'user@test'),/Envie fotos/);
-  await assert.rejects(addProposalAttachment(id,new File([new Uint8Array(proposalAttachmentMaxBytes+1)],'grande.pdf'),'user@test'),/até 3 MB/);
+  await assert.rejects(addProposalAttachment(id,new File([new Uint8Array(proposalAttachmentMaxBytes+1)],'grande.pdf'),'user@test'),/até 10 MB/);
   await removeProposalAttachment(id,added.id,'user@test');assert.equal((await proposalAttachments(id)).length,0);
   assert.deepEqual((await query<any>('SELECT action FROM crm_events ORDER BY action')).rows.map(r=>r.action),['attachment_added','attachment_removed']);
-  for(let i=0;i<20;i++)await addProposalAttachment(id,new File(['x'],`${i}.png`),'user@test');
-  await assert.rejects(addProposalAttachment(id,new File(['x'],'extra.png'),'user@test'),/Limite de 20/);
+  for(let i=0;i<10;i++)await addProposalAttachment(id,new File(['x'],`${i}.png`),'user@test');
+  await assert.rejects(addProposalAttachment(id,new File(['x'],'extra.png'),'user@test'),/Limite de 10/);
  }finally{g.historyPool=old;await db.close();}
 });

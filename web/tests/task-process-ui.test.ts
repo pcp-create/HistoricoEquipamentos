@@ -15,7 +15,6 @@ test('task shows live stages and routes actions through CRM; unlinked proposal r
  await page.goto('http://localhost/tarefas?manual=1');await page.addScriptTag({content:bundle.outputFiles[0].text});
  page.once('dialog',dialog=>{expect(dialog.message()).toContain('necessário uma oportunidade');void dialog.dismiss();});
  await page.getByRole('combobox',{name:'Etapa da tarefa'}).selectOption('proposal');await expect(page).toHaveURL('http://localhost/tarefas?manual=1');
- page.once('dialog',dialog=>void dialog.accept());
- await page.getByRole('button',{name:'Proposta · continuar no CRM'}).click();await expect(page).toHaveURL('http://localhost/crm?tab=opportunities&taskOpportunity=2');expect(writes).toBe(0);
+ await expect(page.getByRole('button',{name:'Proposta · continuar no CRM'})).toHaveCount(0);expect(writes).toBe(0);
  }finally{await browser.close();}
 });

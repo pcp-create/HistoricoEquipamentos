@@ -13,6 +13,8 @@ test('proposal review creates one task and records who completed it',async()=>{
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated;
    CREATE TABLE web_user_access(email text PRIMARY KEY,enabled boolean,role text,modules jsonb,display_name text,m8_employee_id bigint,phone text DEFAULT '5547999999999');
    INSERT INTO web_user_access(email,enabled,role,modules,display_name,m8_employee_id) VALUES ('solicitante',true,'user','["crm"]','Solicitante',1),('revisor',true,'user','["crm"]','Revisor',2),('admin',true,'admin','["crm"]','Administrador',3),('gestor',true,'manager','["crm"]','Gestor',4);
+   CREATE TABLE crm_closings(proposal_id uuid);
+   CREATE TABLE crm_task_opportunities(task_id bigint,opportunity_id uuid);
    CREATE TABLE crm_opportunities(id uuid PRIMARY KEY,customer_name text,lead_id uuid,status text DEFAULT 'open',updated_at timestamptz,version integer DEFAULT 1);
    CREATE TABLE crm_proposals(id uuid PRIMARY KEY,opportunity_id uuid,number int,status text,version int,names jsonb,document jsonb,updated_by text,updated_at timestamptz,type_id bigint DEFAULT 1);
    CREATE TABLE crm_proposal_types(id bigint PRIMARY KEY); INSERT INTO crm_proposal_types VALUES(1);
@@ -23,7 +25,7 @@ test('proposal review creates one task and records who completed it',async()=>{
    CREATE TABLE m8_customer_directory(person_id bigint,company_id integer,document text,payload jsonb);
    CREATE TABLE m8_equipment_catalog(equipment_id bigint,name text,model text,serial text);
    CREATE TABLE m8_product_catalog(company_id integer,product_id bigint,payload jsonb);
-   CREATE TABLE web_tasks(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,source_key text,cycle text,origin text,title text,equipment_name text,customer text,source_status text,priority text,assigned_to text,first_assigned_at timestamptz,created_by text,updated_by text,followers text[],status text DEFAULT 'not_started',kanban_column text,source_resolved boolean,completed_at timestamptz,updated_at timestamptz,version integer DEFAULT 1);
+   CREATE TABLE web_tasks(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,source_key text,cycle text,origin text,title text,equipment_name text,customer text,source_status text,priority text,assigned_to text,first_assigned_at timestamptz,created_by text,updated_by text,followers text[],status text DEFAULT 'not_started',kanban_column text,due_date date,task_type text,source_resolved boolean,completed_at timestamptz,updated_at timestamptz,version integer DEFAULT 1);
    CREATE TABLE web_task_notes(task_id bigint,title text,description text,automatic boolean,created_by text,created_name text);
    CREATE TABLE web_task_notifications(task_id bigint,task_version int,recipient text,kind text,assignment_reason text);`);
   await db.exec(readFileSync(new URL('../sql/125_crm_proposal_review_workflow.sql',import.meta.url),'utf8'));
@@ -162,13 +164,13 @@ test('proposal review creates one task and records who completed it',async()=>{
   assert.equal(handedOff[0].source_status,'Aguardando separação de peças');
   assert.equal((await query<any>('SELECT recipient FROM web_task_notifications ORDER BY task_version DESC LIMIT 1')).rows[0].recipient,'paulo@rjcompressores.com.br');
   const cancelVersion=(await query<any>('SELECT version FROM crm_proposals WHERE id=$1',[id])).rows[0].version;
-  await assert.rejects(cancelProposal({id,version:cancelVersion-1},'solicitante'),/alterada/);
+  await assert.rejects(cancelProposal({id,reason:'Cancelamento solicitado pelo cliente',version:cancelVersion-1},'solicitante'),/alterada/);
   await query("INSERT INTO crm_order_links(proposal_id,order_id,state) VALUES($1,123,'complete')",[id]);
-  await assert.rejects(cancelProposal({id,version:cancelVersion},'solicitante'),/pedido criado/);
+  await assert.rejects(cancelProposal({id,reason:'Cancelamento solicitado pelo cliente',version:cancelVersion},'solicitante'),/pedido criado/);
   await query('DELETE FROM crm_order_links WHERE proposal_id=$1',[id]);
-  await cancelProposal({id,version:cancelVersion},'solicitante');
+  await cancelProposal({id,reason:'Cancelamento solicitado pelo cliente',version:cancelVersion},'solicitante');
   assert.equal((await query<any>('SELECT status FROM crm_proposals WHERE id=$1',[id])).rows[0].status,'cancelled');
   assert.equal((await query<any>("SELECT count(*)::int n FROM crm_events WHERE proposal_id=$1 AND action='cancel_proposal'",[id])).rows[0].n,1);
-  await assert.rejects(cancelProposal({id,version:cancelVersion+1},'solicitante'),/encerrada/);
+  await assert.rejects(cancelProposal({id,reason:'Cancelamento solicitado pelo cliente',version:cancelVersion+1},'solicitante'),/encerrada/);
  } finally {g.historyPool=old;await db.close();}
 });

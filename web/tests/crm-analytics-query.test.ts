@@ -15,6 +15,7 @@ test("analytics queries full cohorts with distinct OS conversion, effective work
  INSERT INTO crm_proposals SELECT 'p'||i,i,'Proposta',now(),now(),'o1',1,'pending',10000,'{}'::jsonb FROM generate_series(1,35) i;
  ALTER TABLE crm_proposals ADD COLUMN created_by text DEFAULT 'ana@test';
  CREATE TABLE crm_proposal_workflows(proposal_id text,state text,customer_state text,customer_state_at timestamptz,updated_at timestamptz);INSERT INTO crm_proposal_workflows VALUES('p1','sent','negotiation',now()-interval '2 hours',now()-interval '2 hours');
+ CREATE TABLE crm_closings(proposal_id text);
  CREATE TABLE crm_order_links(proposal_id text,order_id text,state text,updated_at timestamptz);INSERT INTO crm_order_links VALUES('p2','os1','complete',now()),('p2','os2','complete',now());
  CREATE TABLE crm_events(proposal_id text,action text,created_at timestamptz);
  CREATE TABLE crm_stage_limit_settings(id int,limits jsonb,version int,updated_at timestamptz);INSERT INTO crm_stage_limit_settings VALUES(1,'{"proposal:negotiation":60}',1,now());`);

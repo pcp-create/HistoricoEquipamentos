@@ -1,4 +1,5 @@
 "use client";
+import {closingText} from "@/lib/crm/closing-model";
 import { proposalCode } from "@/lib/crm/proposal-code";
 
 import { useEffect, useId, useRef, useState } from "react";
@@ -77,38 +78,38 @@ export default function CrmProposalPdf({
         <button ref={exportButton} type="button" className="button crm-pdf-export-trigger"
           aria-label={busy ? "Preparando PDF" : proposal.workflow?.state === 'sent' ? "PDF enviado" : "Exportar PDF"}
           disabled={disabled || busy} aria-expanded={options} aria-controls={optionsId}
-          title={disabled ? "Salve a proposta para gerar o PDF atualizado." : undefined}
+          title={disabled ? closingText("Salve a proposta para gerar o PDF atualizado.",!!proposal.closing) : undefined}
           onClick={() => proposal.workflow?.state === 'sent' ? void generate(true) : setOptions(value => !value)}>
           <span className="crm-pdf-file-icon" aria-hidden="true"><FileText size={22}/><b>PDF</b></span>
           <span className="crm-top-action-label">{busy ? "Preparando PDF…" : proposal.workflow?.state === 'sent' ? "PDF enviado" : "Exportar PDF"}</span>
           {proposal.workflow?.state !== 'sent' && <ChevronDown size={15} aria-hidden="true" />}
         </button>
         {options && <div id={optionsId} className="crm-pdf-export-options" role="group" aria-label="Opções de exportação">
-          <button type="button" aria-label="Gerar Proposta com Impostos"
+          <button type="button" aria-label={closingText("Gerar Proposta com Impostos",!!proposal.closing)}
             disabled={!!proposal.lead_id} title={proposal.lead_id?'Vincule a oportunidade a um cliente no M8 para calcular impostos.':undefined}
             onClick={() => { setOptions(false); void generate(true); }}>
             <Receipt size={20} aria-hidden="true" />
-            <span><strong>Gerar Proposta com Impostos</strong><small>{proposal.lead_id?'Disponível após vincular um cliente no M8.':'Calcula e exibe os impostos dos produtos.'}</small></span>
+            <span><strong>{closingText("Gerar Proposta com Impostos",!!proposal.closing)}</strong><small>{proposal.lead_id?'Disponível após vincular um cliente no M8.':'Calcula e exibe os impostos dos produtos.'}</small></span>
           </button>
-          <button type="button" aria-label="Gerar Proposta sem Impostos"
+          <button type="button" aria-label={closingText("Gerar Proposta sem Impostos",!!proposal.closing)}
             onClick={() => { setOptions(false); void generate(false); }}>
             <FileText size={20} aria-hidden="true" />
-            <span><strong>Gerar Proposta sem Impostos</strong><small>Gera a proposta sem calcular ou exibir impostos.</small></span>
+            <span><strong>{closingText("Gerar Proposta sem Impostos",!!proposal.closing)}</strong><small>{closingText("Gera a proposta sem calcular ou exibir impostos.",!!proposal.closing)}</small></span>
           </button>
         </div>}
       </div>
       {preview && (
-        <dialog ref={previewDialog} aria-label="Pré-visualização da proposta"
+        <dialog ref={previewDialog} aria-label={closingText("Pré-visualização da proposta",!!proposal.closing)}
           onCancel={closePreview}
           style={{ width: "95vw", maxWidth: "1400px", height: "90dvh", padding: "16px", border: "1px solid #cbd5e1", borderRadius: "12px" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
-            <strong>Proposta {proposalCode(proposal)}</strong>
+            <strong>{closingText("Proposta",!!proposal.closing)} {proposalCode(proposal)}</strong>
             <div className="crm-actions">
-              <a className="button" href={preview} download={`proposta-${proposalCode(proposal)}.pdf`}>Baixar PDF</a>
+              <a className="button" href={preview} download={`${proposal.closing?'fechamento':'proposta'}-${proposalCode(proposal)}.pdf`}>Baixar PDF</a>
               <button type="button" aria-label="Fechar pré-visualização" onClick={closePreview}>Fechar</button>
             </div>
           </div>
-          <iframe title="PDF da proposta" src={preview} style={{ width: "100%", height: "calc(100% - 65px)", border: 0 }} />
+          <iframe title={closingText("PDF da proposta",!!proposal.closing)} src={preview} style={{ width: "100%", height: "calc(100% - 65px)", border: 0 }} />
         </dialog>
       )}
 

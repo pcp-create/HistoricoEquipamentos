@@ -12,7 +12,7 @@ import {emailRecipients} from '../service-scheduling/email-recipients';
 import {validateCustomerEmail} from '../service-scheduling/customer-email-template';
 import {cleanEmailBodyHtml} from '../service-scheduling/email-body-html';
 
-export async function proposalEmailSettings(){const row=(await database().query('SELECT document FROM crm_proposal_email_settings WHERE id=1')).rows[0];return validateCustomerEmail(row?.document);}
+export async function proposalEmailSettings(closing=false){const row=(await database().query(`SELECT document FROM ${closing?'crm_closing_email_settings':'crm_proposal_email_settings'} WHERE id=1`)).rows[0];return validateCustomerEmail(row?.document);}
 export async function proposalEmailDetails(id:string,actor?:string,input?:any){
  const proposal=await getProposal(uuid(id)),db=database();
  const customerKey=proposal.lead_id?'lead:'+proposal.lead_id:proposal.document.customer?'m8:'+proposal.document.customer:'';
@@ -25,7 +25,7 @@ export async function proposalEmailDetails(id:string,actor?:string,input?:any){
   const c=await db.connect();try{await c.query('BEGIN READ WRITE');saved=(await c.query(`INSERT INTO web_customer_contacts(id,customer_key,name,phone,email,job_title,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(customer_key,name,phone) WHERE m8_id IS NULL DO UPDATE SET email=EXCLUDED.email,job_title=EXCLUDED.job_title RETURNING id,name,phone,email,job_title`,[randomUUID(),customerKey,name,phone,emails[0],job,actor])).rows[0];await c.query('COMMIT');}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  const [settings,contacts,customer,responsible]=await Promise.all([
-  db.query('SELECT document FROM crm_proposal_email_settings WHERE id=1'),
+  db.query(`SELECT document FROM ${proposal.closing?'crm_closing_email_settings':'crm_proposal_email_settings'} WHERE id=1`),
   db.query(`SELECT id,COALESCE(to_jsonb(c)->'field_overrides'->>'name',name) name,COALESCE(to_jsonb(c)->'field_overrides'->>'email',email) email,job_title FROM web_customer_contacts c WHERE customer_key=$1 AND to_jsonb(c)->>'deleted_at' IS NULL ORDER BY lower(name),id`,[customerKey]),
   db.query("SELECT payload->>'email' email FROM m8_customer_directory WHERE person_id=$1 AND company_id=$2 LIMIT 1",[proposal.document.customer||null,proposal.company_id]),
   db.query("SELECT display_name FROM web_user_access WHERE lower(email)=lower($1) LIMIT 1",[actor||'']),
@@ -33,10 +33,10 @@ export async function proposalEmailDetails(id:string,actor?:string,input?:any){
  const responsibleName=String(responsible.rows[0]?.display_name||'').trim();
  return {responsibleName:responsibleName&&!responsibleName.includes('@')?responsibleName:'Equipe RJ Compressores',filename:await crmProposalFilename(proposal),config:validateCustomerEmail(settings.rows[0]?.document),contacts:contacts.rows,saved,canCreate:!!customerKey,defaultEmail:customer.rows[0]?.email||'',customer:proposal.customer_name,equipment:proposal.names?.equipment||'',number:proposal.number};
 }
-export async function saveProposalEmailSettings(input:any,actor:string){
+export async function saveProposalEmailSettings(input:any,actor:string,closing=false){
  const config=validateCustomerEmail(input);
  if(config.bodyHtml)config.bodyHtml=cleanEmailBodyHtml(config.bodyHtml)!;
- const c=await database().connect();try{await c.query('BEGIN READ WRITE');await c.query('UPDATE crm_proposal_email_settings SET document=$1::jsonb,updated_by=$2,updated_at=now() WHERE id=1',[JSON.stringify(config),actor]);await c.query('COMMIT');return config;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ const c=await database().connect();try{await c.query('BEGIN READ WRITE');await c.query(`UPDATE ${closing?'crm_closing_email_settings':'crm_proposal_email_settings'} SET document=$1::jsonb,updated_by=$2,updated_at=now() WHERE id=1`,[JSON.stringify(config),actor]);await c.query('COMMIT');return config;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
 
 async function markAttempt(id:string,state:'failed'|'uncertain',error:string){
@@ -76,7 +76,7 @@ async function renderProposalEmail(input:any,deps=defaultEmailDeps){
 }
 export async function prepareProposalEmail(input:any){
  const prepared=await renderProposalEmail(input);
- return {raw:prepared.raw,filename:`Proposta-${proposalCode(prepared.proposal)}-Rev-${prepared.revision}.eml`};
+ return {raw:prepared.raw,filename:`${prepared.proposal.closing?'Fechamento':'Proposta'}-${proposalCode(prepared.proposal)}-Rev-${prepared.revision}.eml`};
 }
 /** A reserved attempt prevents an ambiguous Gmail response from causing a duplicate send. */
 export async function sendProposalEmail(input:any,actor:string,send:typeof fetch=fetch,deps=defaultEmailDeps){

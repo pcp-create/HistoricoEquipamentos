@@ -1,3 +1,4 @@
+import {closingText} from './closing-model';
 import {opportunityProcessTask} from './canonical-task';
 import { proposalCode } from "./proposal-code";
 import 'server-only';
@@ -28,6 +29,7 @@ export async function proposalSeller(c:Pick<PoolClient,'query'>,document:any){
 }
 /** Caller holds the proposal/workflow lock. Assignment and outbox are committed together. */
 export async function assignProposalTask(c:Pick<PoolClient,'query'>,proposal:any,workflow:any,recipient:string,actor:string,status:string,title:string,reason:string,followActor=true){
+ title=closingText(title,!!proposal.closing);
  const canonical=proposal.opportunity_id?await opportunityProcessTask(c,proposal.opportunity_id):null;
  if(canonical){
   if(workflow.review_task_id&&String(workflow.review_task_id)!==String(canonical.id)){

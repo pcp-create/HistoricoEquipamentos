@@ -15,7 +15,7 @@ export function validateCustomerEmail(value:any){
  if(typeof config.gmailClientId!=='string'||(config.gmailClientId&&!/^[a-zA-Z0-9._-]+\.apps\.googleusercontent\.com$/.test(config.gmailClientId)))throw Error('Informe um Client ID Google válido ou deixe em branco.');
  return {subject:config.subject.trim(),filenameTemplate:config.filenameTemplate.trim(),body:config.body.trim(),bodyHtml:config.bodyHtml.trim(),gmailClientId:config.gmailClientId};
 }
-export function fillCustomerEmail(template:string,values:Record<string,string>){return template.replace(/\{(os|proposta|revisao|cliente|equipamento(?:_\d{2,3})?|empresa|responsavel)\}/g,(_,key)=>values[key]||'');}
+export function fillCustomerEmail(template:string,values:Record<string,string>){return template.replace(/\{(os|proposta|fechamento|revisao|cliente|equipamento(?:_\d{2,3})?|empresa|responsavel)\}/g,(_,key)=>values[key]||'');}
 
 /** Template values are text, even when inserted into formatted messages. */
 export function fillCustomerEmailHtml(template:string,values:Record<string,string>){

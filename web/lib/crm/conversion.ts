@@ -37,6 +37,7 @@ export async function beginConversion(raw:any,actor:string,deps:ConversionDeps=d
  const link=await transaction(async c=>{
  const p=(await c.query('SELECT p.*,o.status opportunity_status,o.customer_id FROM crm_proposals p JOIN crm_opportunities o ON o.id=p.opportunity_id WHERE p.id=$1 FOR UPDATE OF p,o',[proposal])).rows[0];
  if(!p)throw new CrmError('Proposta não encontrada.');
+ if((await c.query('SELECT 1 FROM crm_closings WHERE proposal_id=$1',[proposal])).rows.length)throw new CrmError('Use a liberação para faturamento do fechamento. Não é permitida uma nova OS.');
  if(!p.customer_id)throw new CrmError('Para gerar a OS, vincule primeiro a oportunidade a um cliente cadastrado no M8.');
  const old=(await c.query('SELECT l.*,NOT t.equipment_required proposal_equipment_optional FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id JOIN crm_proposal_types t ON t.id=p.type_id WHERE l.id=$1',[id])).rows[0];
  if(old){if(old.actor!==actor||old.proposal_id!==proposal)throw new CrmError('Envio pertence a outro usuário.');if(old.state==='validation_failed')throw new CrmError('Corrija e salve a proposta antes de uma nova tentativa.');return old;}

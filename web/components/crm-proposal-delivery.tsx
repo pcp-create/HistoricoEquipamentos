@@ -1,4 +1,5 @@
 "use client";
+import {closingText} from "@/lib/crm/closing-model";
 import { proposalCode } from "@/lib/crm/proposal-code";
 
 import { useEffect, useRef, useState } from "react";
@@ -24,7 +25,7 @@ export default function CrmProposalDelivery({
     [taxes, setTaxes] = useState(!proposal.lead_id);
   const [message, setMessage] = useState(() => `Olá! Tudo bem?
 
-Segue nossa proposta comercial ${proposalCode(proposal)}${proposal.title ? ` — ${proposal.title}` : ''}, em PDF, para sua avaliação.
+Segue ${proposal.closing?'nosso fechamento':'nossa proposta comercial'} ${proposalCode(proposal)}${proposal.title ? ` — ${proposal.title}` : ''}, em PDF, para sua avaliação.
 
 Ficamos à disposição para esclarecer dúvidas e ajustar o que for necessário.
 
@@ -97,7 +98,7 @@ RJ Compressores`);
         setBusy(true);
         await navigator.share({
           files: [prepared.file],
-          title: `Proposta ${proposalCode(proposal)}`,
+          title: `${proposal.closing?'Fechamento':'Proposta'} ${proposalCode(proposal)}`,
           text: message,
         });
         setOpened(true);
@@ -151,19 +152,17 @@ RJ Compressores`);
     <dialog
       ref={dialog}
       className="crm-dialog crm-proposal-flow-dialog"
-      aria-label="Enviar proposta ao cliente"
+      aria-label={closingText("Enviar proposta ao cliente",!!proposal.closing)}
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) onClose();
       }}
     >
-      <h2>{prepared ? "Enviar via WhatsApp" : "Enviar proposta ao cliente"}</h2>
+      <h2>{prepared ? "Enviar via WhatsApp" : closingText("Enviar proposta ao cliente",!!proposal.closing)}</h2>
       {proposal.workflow?.state === "sent" && <p>O reenvio utiliza o mesmo PDF da revisão enviada, com os impostos originais.</p>}
       {!ready && (
         <p>
-          Conclua a revisão na etapa Aguardando Envio antes de registrar ou enviar a
-          proposta ao cliente.
-        </p>
+          {closingText("Conclua a revisão na etapa Aguardando Envio antes de registrar ou enviar a\n          proposta ao cliente.",!!proposal.closing)}</p>
       )}
       {error && <p role="alert">{error}</p>}
       {!prepared ? (
@@ -174,8 +173,7 @@ RJ Compressores`);
               <span>
                 <strong>Enviar via e-mail</strong>
                 <small>
-                  Selecionar destinatários e enviar a proposta por e-mail.
-                </small>
+                  {closingText("Selecionar destinatários e enviar a proposta por e-mail.",!!proposal.closing)}</small>
               </span>
             </button>
             <button
@@ -196,7 +194,7 @@ RJ Compressores`);
             >
               <CheckCheck size={22} />
               <span>
-                <strong>Proposta já enviada</strong>
+                <strong>{closingText("Proposta já enviada",!!proposal.closing)}</strong>
                 <small>Registrar como enviada, sem enviar uma mensagem.</small>
               </span>
             </button>
@@ -210,7 +208,7 @@ RJ Compressores`);
             onClick={() => setTaxes(value => !value)}
           >
             <span className="crm-delivery-tax-track" aria-hidden="true"><span /></span>
-            <span>Incluir impostos no PDF do WhatsApp ou no registro da proposta já enviada</span>
+            <span>{closingText("Incluir impostos no PDF do WhatsApp ou no registro da proposta já enviada",!!proposal.closing)}</span>
           </button>
         </>
       ) : (

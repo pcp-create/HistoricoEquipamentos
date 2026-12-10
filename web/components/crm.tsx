@@ -1,4 +1,6 @@
 "use client";
+import CrmClosingCreate from "./crm-closing-create";
+import {closingStages,closingStatus} from "@/lib/crm/closing-model";
 import {TaskDrawer} from "./tasks-dashboard";
 import CrmAnalyticsPanel from "./crm-analytics";
 import { proposalCode } from "@/lib/crm/proposal-code";
@@ -53,7 +55,8 @@ const crmTabs = [
   ["contacts", "Contatos"],
   ["opportunities", "Oportunidades"],
   ["proposals", "Propostas"],
-  ["orders", "Pedidos (OSs)"],
+  ["closings", "Fechamentos"],
+  ["orders", "Pedidos de Venda (OS)"],
 ];
 const LeadDialog = dynamic(() => import("./crm-lead-dialog"), { ssr: false });
 const stages: Record<string, string> = {
@@ -96,22 +99,24 @@ export default function Crm() {
     }, 300);
     return () => window.clearTimeout(timer);
   }, [kind, q, search]);
+  const [creatingClosing,setCreatingClosing]=useState(false);
   const [emailSettings, setEmailSettings] = useState<any>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => {
     let active = true;
-    crmApi("?proposalEmailSettings=1")
+    setEmailSettings(null);setSettingsOpen(false);
+    crmApi("?proposalEmailSettings=1"+(kind==='closings'?'&mode=closing':''))
       .then((value) => { if (active) setEmailSettings(value); })
       .catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [kind]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [views, setViews] = useState<Record<string, "list" | "kanban">>({});
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("crm-view-preferences") || "{}");
       const restored: Record<string, "list" | "kanban"> = {};
-      for (const key of ["opportunities", "proposals"]) {
+      for (const key of ["opportunities", "proposals", "closings"]) {
         if (saved?.[key] === "list" || saved?.[key] === "kanban") restored[key] = saved[key];
       }
       setViews(restored);
@@ -123,7 +128,7 @@ export default function Crm() {
     setPage(1);
     try { localStorage.setItem("crm-view-preferences", JSON.stringify(next)); } catch {}
   }
-  const kanban = ["opportunities", "proposals"].includes(kind) && views[kind] === "kanban";
+  const kanban = ["opportunities", "proposals", "closings"].includes(kind) && views[kind] === "kanban";
   const [rawResult, setResult] = useState<any>(null),
     [overview, setOverview] = useState<any>(null),
     [catalog, setCatalog] = useState<any>(null),
@@ -132,10 +137,10 @@ export default function Crm() {
     [creatingLead, setCreatingLead] = useState(false),
     [opportunity, setOpportunity] = useState<any>(null),
     [contact, setContact] = useState<any>(null);
-  const overdue = kind === "proposals" && overdueOnly;
+  const overdue = ["proposals","closings"].includes(kind) && overdueOnly;
   const overdueRows = overdue ? (rawResult?.rows || []).filter((row:any)=>stageOverdue(row,filterClock)) : [];
   const result = overdue && rawResult ? {...rawResult,total:overdueRows.length,rows:kanban?overdueRows:overdueRows.slice((page-1)*30,page*30)} : rawResult;
-  const mine = Boolean(mineTabs[kind]) && ["opportunities","proposals"].includes(kind);
+  const mine = Boolean(mineTabs[kind]) && ["opportunities","proposals","closings"].includes(kind);
   useEffect(() => {
     if (kind === "overview") { setLoading(false); return; }
     const c = new AbortController();
@@ -385,6 +390,7 @@ export default function Crm() {
               {!loading && <span>{count.toLocaleString("pt-BR")} registros</span>}
             </div>
 
+            {kind==='closings'&&<button type="button" className="button primary" onClick={()=>setCreatingClosing(true)}><Plus size={17}/>Criar fechamento</button>}
             {kind === "contacts" && <button type="button" className="button primary" onClick={()=>setContact({})}><Plus size={17}/> Adicionar contato</button>}
             {kind === "leads" && (
               <button type="button" className="button primary" onClick={() => setCreatingLead(true)}>
@@ -437,8 +443,8 @@ export default function Crm() {
                   <option value="">Todos</option>
                   {(kind === "opportunities"
                     ? ["open", "lost", "cancelled"]
-                    : kind === "proposals"
-                      ? ["creating", "in_review", "reviewed", "sent", "negotiation", "financial", "order", "converting", "not_selected", "lost", "cancelled"]
+                    : ["proposals","closings"].includes(kind)
+                      ? kind==='closings'?closingStages.map(([key])=>key):["creating", "in_review", "reviewed", "sent", "negotiation", "financial", "order", "converting", "not_selected", "lost", "cancelled"]
                       : [
                           "complete",
                           "preparing",
@@ -451,7 +457,7 @@ export default function Crm() {
                         ]
                   ).map((s) => (
                     <option key={s} value={s}>
-                      {crmStatus(s)}
+                      {kind==='closings'?closingStatus(s):crmStatus(s)}
                     </option>
                   ))}
                 </select>
@@ -461,9 +467,9 @@ export default function Crm() {
             {!directSearch && <button type="button" className="button crm-filter-toggle" aria-expanded={filtersOpen} aria-controls={directory ? "crm-search-field" : "crm-search-field crm-status-filter"} onClick={() => setFiltersOpen(value => !value)}>
               <Funnel size={16}/><span>Filtros{(status || search) ? ` (${Number(Boolean(status)) + Number(Boolean(search))})` : ""}</span>
             </button>}
-            {kind === "proposals" && <button type="button" className="button crm-mine-toggle" aria-label="Em Atraso" aria-pressed={overdueOnly} title="Mostrar somente propostas em atraso" onClick={()=>{setOverdueOnly(value=>!value);setPage(1);setFilterClock(Date.now());}}><Clock3 size={16} aria-hidden="true"/><span>Em Atraso</span></button>}
-            {["opportunities", "proposals"].includes(kind) && !result?.sellerRestricted && <button type="button" className="button crm-mine-toggle" aria-label={kind === "proposals" ? "Minhas propostas" : "Minhas oportunidades"} title={kind === "proposals" ? "Minhas propostas" : "Minhas oportunidades"} aria-pressed={mine} onClick={() => {setMineTabs(value=>({...value,[kind]:!mine}));setPage(1);}}><UserRound size={16} aria-hidden="true"/><span>{kind === "proposals" ? "Minhas propostas" : "Minhas oportunidades"}</span></button>}
-            {["opportunities", "proposals"].includes(kind) && <div className="crm-view-switch" role="group" aria-label="Visualização">
+            {["proposals","closings"].includes(kind) && <button type="button" className="button crm-mine-toggle" aria-label="Em Atraso" aria-pressed={overdueOnly} title="Mostrar somente propostas em atraso" onClick={()=>{setOverdueOnly(value=>!value);setPage(1);setFilterClock(Date.now());}}><Clock3 size={16} aria-hidden="true"/><span>Em Atraso</span></button>}
+            {["opportunities", "proposals", "closings"].includes(kind) && !result?.sellerRestricted && <button type="button" className="button crm-mine-toggle" aria-label={["proposals","closings"].includes(kind) ? "Minhas propostas" : "Minhas oportunidades"} title={["proposals","closings"].includes(kind) ? "Minhas propostas" : "Minhas oportunidades"} aria-pressed={mine} onClick={() => {setMineTabs(value=>({...value,[kind]:!mine}));setPage(1);}}><UserRound size={16} aria-hidden="true"/><span>{["proposals","closings"].includes(kind) ? "Minhas propostas" : "Minhas oportunidades"}</span></button>}
+            {["opportunities", "proposals", "closings"].includes(kind) && <div className="crm-view-switch" role="group" aria-label="Visualização">
               <button type="button" className="button" aria-pressed={!kanban} onClick={() => selectView("list")}><List size={16}/> Lista</button>
               <button type="button" className="button" aria-pressed={kanban} onClick={() => selectView("kanban")}><Columns3 size={16}/> Kanban</button>
             </div>}
@@ -479,7 +485,7 @@ export default function Crm() {
           ) : (
             <>
               {kanban ? <CrmKanban kind={kind} rows={result?.rows || []} open={open}/> : <>
-              <div className={`table-scroll crm-records${kind === "proposals" ? " crm-proposals-list" : kind === "customers" ? " crm-customers-list" : kind === "contacts" ? " crm-contacts-list" : ""}`}>
+              <div className={`table-scroll crm-records${["proposals","closings"].includes(kind) ? " crm-proposals-list" : kind === "customers" ? " crm-customers-list" : kind === "contacts" ? " crm-contacts-list" : ""}`}>
                 <table>
                   <thead>
                     <tr>
@@ -496,15 +502,15 @@ export default function Crm() {
                             "Tipo",
                             "Propostas / OSs",
                           ]
-                        : kind === "proposals"
+                        : ["proposals","closings"].includes(kind)
                           ? [
-                              "Proposta",
+                              kind==='closings'?"Fechamento":"Proposta",
                               "Cliente / conta",
                               "Equipamento",
                               "Vendedor",
                               "Criado por",
-                              "Oportunidade",
-                              "Tipo de proposta",
+                              kind==='closings'?"Origem do fechamento":"Oportunidade",
+                              kind==='closings'?"Tipo de fechamento":"Tipo de proposta",
                               "Status",
                               "Valor total",
                               "OS",
@@ -613,29 +619,29 @@ export default function Crm() {
                               <small>{row.order_count} OSs</small>
                             </td>
                           </>
-                        ) : kind === "proposals" ? (
+                        ) : ["proposals","closings"].includes(kind) ? (
                           <>
                             <td>
                               <Link
                                 className="crm-proposal-number"
-                                href={"/crm/propostas/" + row.id}
+                                href={(kind==='closings'?"/crm/fechamentos/":"/crm/propostas/") + row.id}
                               >
                                 {proposalCode(row)}
                               </Link>
                               <strong>{row.title}</strong>
-                              <CrmProposalTiming proposal={row}/>
+                              <CrmProposalTiming proposal={row} label={kind==='closings'?"Tempo do fechamento":"Tempo da proposta"}/>
                             </td>
                             <td>{row.customer_name}</td>
                             <td>{row.equipment_name || "Não informado"}</td>
                             <td>{row.seller_name || "Não informado"}</td>
                             <td>{row.creator_name || "Não informado"}</td>
                             <td>
-                              <button
+                              {kind==='closings'?row.closing_origin:<button
                                 className="crm-record-link"
                                 onClick={() => void open(row.opportunity_id)}
                               >
                                 OP-{row.opportunity_number}
-                              </button>
+                              </button>}
                             </td>
                             <td>{row.type_name}</td>
                             <td>
@@ -644,7 +650,7 @@ export default function Crm() {
                                   "crm-status crm-status-" + row.status
                                 }
                               >
-                                {crmStatus(row.status)}
+                                {kind==='closings'?closingStatus(row.status):crmStatus(row.status)}
                               </span>
                             </td>
                             <td>{crmMoney(row.total_cents)}</td>
@@ -791,8 +797,9 @@ export default function Crm() {
         setPage(1);
         setRefresh(value => value + 1);
       }} />}
+      {creatingClosing&&<CrmClosingCreate onClose={()=>setCreatingClosing(false)}/>}
       {settingsOpen && (
-        <CrmEmailSettings initial={emailSettings} onClose={() => setSettingsOpen(false)} onSaved={setEmailSettings} />
+        <CrmEmailSettings closing={kind==='closings'} initial={emailSettings} onClose={() => setSettingsOpen(false)} onSaved={setEmailSettings} />
       )}
       {contact && (
         <ContactJobEditor
@@ -842,8 +849,8 @@ function CrmKanban({kind, rows, open}: {kind: string; rows: any[]; open: (id: st
   }
   const [clock,setClock]=useState(NaN);
   useEffect(()=>{setClock(Date.now());const timer=setInterval(()=>setClock(Date.now()),60000);return()=>clearInterval(timer);},[]);
-  const proposals = kind === "proposals";
-  const columns = proposals
+  const proposals = ["proposals","closings"].includes(kind);
+  const columns = kind==='closings'?closingStages.map(([key,label])=>[key,label]):proposals
     ? ["creating", "in_review", "reviewed", "sent", "negotiation", "financial", "order"].map(key => [key, crmStatus(key)])
     : [...Object.entries(stages), ["won", "Ganha"], ["lost", "Perdida"], ["cancelled", "Cancelada"]];
   const keyFor = (row: any) => proposals ? (row.status==='won'?'order':row.status) : row.order_count > 0 ? "won" : row.status !== "open" ? row.status : row.commercial?.stage || "prospecting";
@@ -860,8 +867,8 @@ function CrmKanban({kind, rows, open}: {kind: string; rows: any[]; open: (id: st
         <header><h3>{label}</h3><span>{items.length}</span></header>{proposals&&key==='financial'&&<p className="crm-kanban-empty">Desabilitado · fluxo em definição</p>}
         <div className="crm-kanban-cards">
           {items.map(row => <article className={"crm-kanban-card"+(stageOverdue(row,clock)?" crm-kanban-card-overdue":"")} key={row.id}>
-            {proposals ? <Link className="crm-kanban-proposal-link" href={"/crm/propostas/" + row.id}>{proposalCode(row)} · {row.title}</Link> : <button type="button" className="crm-record-link crm-kanban-opportunity-link" onClick={() => void open(row.id)}>OP-{row.number} · {row.title}</button>}
-            <CrmProposalTiming proposal={row} label={proposals ? "Tempo da proposta" : "Tempo da oportunidade"}/>
+            {proposals ? <Link className="crm-kanban-proposal-link" href={(kind==='closings'?"/crm/fechamentos/":"/crm/propostas/") + row.id}>{proposalCode(row)} · {row.title}</Link> : <button type="button" className="crm-record-link crm-kanban-opportunity-link" onClick={() => void open(row.id)}>OP-{row.number} · {row.title}</button>}
+            <CrmProposalTiming proposal={row} label={kind==='closings'?"Tempo do fechamento":proposals ? "Tempo da proposta" : "Tempo da oportunidade"}/>
             <p>{row.customer_name || "Cliente não informado"}</p>
             {proposals && row.equipment_name && <small>{row.equipment_name}</small>}
             <strong>{proposals ? crmMoney(row.total_cents) : (row.effective_amount != null || row.commercial?.amount) ? crmMoney(Math.round(Number(row.effective_amount ?? row.commercial.amount) * 100)) : "Valor não informado"}</strong>
@@ -869,8 +876,8 @@ function CrmKanban({kind, rows, open}: {kind: string; rows: any[]; open: (id: st
             <small>Vendedor: {row.seller_name || "Não informado"}</small>
             {proposals && <small>Criado por: {row.creator_name || "Não informado"}</small>}
             {!proposals && <small>{row.owner_name || row.created_by} · Previsão: {day(row.commercial?.closeDate)}</small>}
-            {proposals && <Link href={"/crm/propostas/"+row.id}>Abrir proposta</Link>}
-            {proposals && <small>Oportunidade OP-{row.opportunity_number}</small>}
+            {proposals && <Link href={(kind==='closings'?"/crm/fechamentos/":"/crm/propostas/")+row.id}>{kind==='closings'?'Abrir fechamento':'Abrir proposta'}</Link>}
+            {proposals && kind!=='closings' && <small>Oportunidade OP-{row.opportunity_number}</small>}
             {row.task_id && <small><a href={"/tarefas?task="+row.task_id} style={{color:"inherit",font:"inherit"}}>Tarefa TAR-{row.task_id}</a></small>}
             {proposals && row.order_id && <span className="crm-kanban-secondary-link"><OrderDetailLink id={String(row.order_id)} company={row.order_company_id}>OS-{row.order_id}</OrderDetailLink></span>}
           </article>)}

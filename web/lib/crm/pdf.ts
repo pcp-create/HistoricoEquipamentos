@@ -148,14 +148,15 @@ export async function proposalPdf(
     text(issuer.name, M + 80, 34, 10, true, white);
     text(issuer.address, M + 80, 52, 5.5, false, rgb(0.68, 0.78, 0.91));
     rect(W - M - 156, 20, 156, 64, blue);
-    text("ORÇAMENTO Nº", W - M - 145, 25, 5.5, false, white);
+    text(proposal.closing?"FECHAMENTO Nº":"ORÇAMENTO Nº", W - M - 145, 25, 5.5, false, white);
     text(number, W - M - 145, 34, 15, true, white);
     const issueDate = "Emissão: " + new Date(proposal.created_at).toLocaleDateString("pt-BR", {timeZone:"America/Sao_Paulo"});
     const issueX = W - M - 145;
     text(issueDate, issueX, 55, 6, false, white);
     const validity = `Validade: ${commercial.validity ?? "15 dias úteis"}`;
     const validitySize = Math.min(6, 137 / Math.max(1, font.widthOfTextAtSize(clean(validity), 1)));
-    text(validity, issueX, 67, validitySize, false, white);
+    if(proposal.closing)text('OS: '+String(proposal.closing.order_number||proposal.closing.order_id),issueX,67,6,false,white);
+    else text(validity, issueX, 67, validitySize, false, white);
     y = 94;
   }
   function ensure(height: number) {
@@ -255,7 +256,7 @@ export async function proposalPdf(
     const items=draft.items.filter(item=>item.kind===kind);
     if(!items.length) continue;
     const title=kind==="material"?"Produtos":"Serviços";
-    if(y+30>H-55){newPage();tableHeader("ITENS DA PROPOSTA (CONTINUAÇÃO)");}
+    if(y+30>H-55){newPage();tableHeader(proposal.closing?"ITENS DO FECHAMENTO (CONTINUAÇÃO)":"ITENS DA PROPOSTA (CONTINUAÇÃO)");}
     rect(M,y,width,16,rgb(0.91,0.95,0.98));
     text(`${title} (${items.length})`,M+8,y+4,6.5,true,blue);y+=16;
     let index=0;
@@ -347,7 +348,7 @@ export async function proposalPdf(
     });
     const taxTotal=taxValues.every(value=>typeof value==='number'&&Number.isFinite(value))
       ? 'R$ '+money(taxValues.reduce<number>((sum,value)=>sum+value!,0)) : 'Não informado';
-    text('Tributos estimados na proposta',tx+8,totalY,7,true);
+    text(proposal.closing?'Tributos estimados no fechamento':'Tributos estimados na proposta',tx+8,totalY,7,true);
     right(taxTotal,W-M-8,totalY,7,true);
     totalY+=10;
     for(const row of wrap('O eventual aproveitamento de créditos deve ser confirmado pela contabilidade do cliente.',tw-16,6)){

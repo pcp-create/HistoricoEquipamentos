@@ -1,7 +1,7 @@
 import 'server-only';
 import {commercialSource,processLabels,nativeProcess} from './process-flow';
 import {crmSellerScope,sellerVisibilitySql} from '../crm/visibility';
-import {proposalDisplayStatusSql} from '../crm/stage-sql';
+import {closingAwareProposalStatusSql} from '../crm/stage-sql';
 
 /** Batched and live: never copy CRM states into an independently editable task stage. */
 export async function hydrateTaskProcesses(db:any,tasks:any[],email:string){
@@ -15,11 +15,12 @@ export async function hydrateTaskProcesses(db:any,tasks:any[],email:string){
  const pids=[...new Set(sources.map(s=>s.proposalId).filter(Boolean))];
  const scope=await crmSellerScope(email);
  const opportunities=oids.length?(await db.query(`SELECT o.id::text,o.number,o.status,o.commercial->>'stage' stage FROM crm_opportunities o WHERE o.id=ANY($1::uuid[]) AND ($2::text IS NULL OR ${sellerVisibilitySql('$2').opportunity})`,[oids,scope||null])).rows:[];
- const proposals=oids.length||pids.length?(await db.query(`SELECT p.id::text,p.opportunity_id::text,p.title,p.proposal_code,${proposalDisplayStatusSql} stage FROM crm_proposals p JOIN crm_opportunities o ON o.id=p.opportunity_id LEFT JOIN crm_proposal_workflows w ON w.proposal_id=p.id WHERE (p.id=ANY($1::uuid[]) OR p.opportunity_id=ANY($2::uuid[])) AND ($3::text IS NULL OR ${sellerVisibilitySql('$3').proposal}) ORDER BY p.created_at,p.id`,[pids,oids,scope||null])).rows:[];
+ const proposals=oids.length||pids.length?(await db.query(`SELECT p.id::text,p.opportunity_id::text,p.title,p.proposal_code,EXISTS(SELECT 1 FROM crm_closings cl WHERE cl.proposal_id=p.id) closing,${closingAwareProposalStatusSql} stage FROM crm_proposals p JOIN crm_opportunities o ON o.id=p.opportunity_id LEFT JOIN crm_proposal_workflows w ON w.proposal_id=p.id WHERE (p.id=ANY($1::uuid[]) OR p.opportunity_id=ANY($2::uuid[])) AND ($3::text IS NULL OR ${sellerVisibilitySql('$3').proposal}) ORDER BY p.created_at,p.id`,[pids,oids,scope||null])).rows:[];
  const orders=(await db.query(`SELECT DISTINCT l.proposal_id::text,l.company_id,l.order_id::text,
  coalesce(os.numero_sequencia,l.order_id)::text number,os.status_lancamento_id::text flow_id,
  coalesce(nullif(os.status_lancamento_nome,''),'Status fluxo não informado') flow_name
  FROM (SELECT proposal_id,company_id,order_id FROM crm_order_links WHERE proposal_id=ANY($1::uuid[]) AND order_id IS NOT NULL
+ UNION ALL SELECT proposal_id,company_id,order_id FROM crm_closings WHERE proposal_id=ANY($1::uuid[]) AND state='complete'
  UNION ALL SELECT NULL::uuid,order_company,order_id FROM web_tasks WHERE id=ANY($2::bigint[]) AND order_id IS NOT NULL) l
  LEFT JOIN m8_ordens_servico os ON os.company_id=l.company_id AND os.id_m8=l.order_id`,[proposals.map((p:any)=>p.id),visible.map(t=>String(t.id))])).rows;
  for(const s of sources){
@@ -27,7 +28,7 @@ export async function hydrateTaskProcesses(db:any,tasks:any[],email:string){
   s.task.process_managed=!!(ids.length||s.proposalId);
   const os=opportunities.filter((o:any)=>ids.includes(o.id));
   const ps=proposals.filter((p:any)=>p.id===s.proposalId||ids.includes(p.opportunity_id));
-  s.task.processes=[...os.map((o:any)=>({kind:'opportunity',id:o.id,title:`OP-${o.number}`,stage:o.status==='open'?o.stage||'prospecting':o.status,href:`/crm?tab=opportunities&opportunity=${o.id}`})),...ps.map((p:any)=>({kind:'proposal',id:p.id,title:p.proposal_code||p.title,stage:p.stage,href:`/crm/propostas/${p.id}`}))];
+  s.task.processes=[...os.map((o:any)=>({kind:'opportunity',id:o.id,title:`OP-${o.number}`,stage:o.status==='open'?o.stage||'prospecting':o.status,href:`/crm?tab=opportunities&opportunity=${o.id}`})),...ps.map((p:any)=>({kind:'proposal',id:p.id,title:p.proposal_code||p.title,stage:p.stage,closing:p.closing,href:p.closing?`/crm/fechamentos/${p.id}`:`/crm/propostas/${p.id}`}))];
   const native=nativeProcess(s.task);
   if(native){if(native.kind==='visit')native.stage=visits.find((v:any)=>v.id===native.id)?.purpose||visits.find((v:any)=>v.id===native.id)?.status||native.stage;else if(native.stage==='reviewed')native.stage='reviewed_operation';s.task.processes.unshift(native);s.task.process_managed=true;}
   const independentReport=s.task.source_key?.startsWith("manual:order-report-task:")&&!ids.length&&!s.proposalId;

@@ -1,4 +1,5 @@
 "use client";
+import {closingText} from "@/lib/crm/closing-model";
 import {equipmentDisplayName} from "@/lib/equipment-display-name";
 import ModuleHeaderActions from "./module-header-actions";
 import AutoResizeTextarea from "./auto-resize-textarea";
@@ -75,7 +76,7 @@ async function api(body?: unknown, query = "") {
 export default function NewServiceOrder({
   editing, returnTo, proposal,
 }: { returnTo?: string; editing?: { company: string; id: string }; proposal?: {
- id:string;leadId?:string|null;equipmentRequired?:boolean;title:string;name?:string;createdAt?:string;typeName?:string;draft:OrderDraft;names:{customer:string;equipment:string};orderTypes:string[];locked?:boolean;
+ closing?:boolean;id:string;leadId?:string|null;equipmentRequired?:boolean;title:string;name?:string;createdAt?:string;typeName?:string;draft:OrderDraft;names:{customer:string;equipment:string};orderTypes:string[];locked?:boolean;
  opportunityLink?:React.ReactNode;overviewActions?:React.ReactNode;headerBottomActions?:React.ReactNode;stageActions?:React.ReactNode;productsFocus?:number;itemPriceApprovals?:any[];canApproveItemPrice?:boolean;onApproveItem?:(draft:OrderDraft,names:{customer:string;equipment:string},code:string)=>Promise<void>;activityTools?:React.ReactNode;headerActions?:React.ReactNode;footerActions?:React.ReactNode;saveLabel?:string;canCompleteReview?:boolean;typeControl?:React.ReactNode;orderType?:string;tools?:(validityControl:React.ReactNode)=>React.ReactNode;summaryTools?:React.ReactNode;onDirty?:(dirty:boolean)=>void;onSave:(draft:OrderDraft,names:{customer:string;equipment:string},completeReview?:boolean)=>Promise<void>;
 } } = {}) {
   const [addingEquipment,setAddingEquipment]=useState(false);
@@ -503,8 +504,8 @@ export default function NewServiceOrder({
       <main className={proposal?"new-os crm-proposal-page":"new-os"}>
         {proposal ? (
           <ModuleHeaderActions>
-            <Link href="/crm?tab=proposals" className="module-back-action" title="Voltar às propostas" aria-label="Voltar às propostas">
-              <ArrowLeft size={18} /><span>Voltar às propostas</span>
+            <Link href={proposal?.closing?"/crm?tab=closings":"/crm?tab=proposals"} className="module-back-action" title={closingText("Voltar às propostas",!!proposal?.closing)} aria-label={closingText("Voltar às propostas",!!proposal?.closing)}>
+              <ArrowLeft size={18} /><span>{closingText("Voltar às propostas",!!proposal?.closing)}</span>
             </Link>
           </ModuleHeaderActions>
         ) : (
@@ -528,12 +529,12 @@ export default function NewServiceOrder({
             </p>}
             {proposal && (
               <div className="crm-proposal-overview-card">
-              <dl className="crm-proposal-overview" aria-label="Informações da proposta">
+              <dl className="crm-proposal-overview" aria-label={closingText("Informações da proposta",!!proposal?.closing)}>
                 <div><dt>Cliente</dt><dd>{names.customer || proposal.names.customer || "Não informado"}</dd></div>
                 <div><dt>Equipamento</dt><dd>{equipmentDisplayName(names.equipment) || "Não informado"}</dd></div>
-                <div><dt>Tipo da proposta</dt><dd>{proposal.typeName || "Não informado"}</dd></div>
-                <div><dt>Valor da proposta</dt><dd>{(proposalFinancials(form.items).sale / 100).toLocaleString("pt-BR", {style:"currency",currency:"BRL"})}</dd></div>
-                <div className="crm-proposal-validity"><dt>Validade da proposta</dt><dd><span>{form.commercial?.validity ?? "15 dias úteis"}</span>{proposal.overviewActions && <div className="crm-proposal-overview-actions">{proposal.overviewActions}</div>}</dd></div>
+                <div><dt>{closingText("Tipo da proposta",!!proposal?.closing)}</dt><dd>{proposal.typeName || "Não informado"}</dd></div>
+                <div><dt>{closingText("Valor da proposta",!!proposal?.closing)}</dt><dd>{(proposalFinancials(form.items).sale / 100).toLocaleString("pt-BR", {style:"currency",currency:"BRL"})}</dd></div>
+                <div className="crm-proposal-validity">{!proposal.closing&&<dt>Validade da proposta</dt>}<dd>{!proposal.closing&&<span>{form.commercial?.validity ?? "15 dias úteis"}</span>}{proposal.overviewActions && <div className="crm-proposal-overview-actions">{proposal.overviewActions}</div>}</dd></div>
               </dl>
               </div>
             )}
@@ -642,7 +643,7 @@ export default function NewServiceOrder({
         })}/>}
         {proposal?.activityTools}
         <div className={proposal ? "crm-proposal-panel" : "os-form-panel"}>
-        {proposal&&<nav className="os-tabs crm-proposal-tabs" aria-label="Dados da proposta">{[['header','Cabeçalho'],['material','Produtos'],['service','Serviços'],['attachments','Anexos'],['summary','Resumo geral']].map(([key,label])=><button type="button" key={key} aria-pressed={tab===key} className={tab===key?'active':''} onClick={()=>setTab(key)}>{key==='header'?<ClipboardList size={18} aria-hidden="true"/>:key==='material'?<Package size={18} aria-hidden="true"/>:key==='service'?<Wrench size={18} aria-hidden="true"/>:key==='attachments'?<Paperclip size={18} aria-hidden="true"/>:<ChartNoAxesCombined size={18} aria-hidden="true"/>}<span>{label}{['material','service'].includes(key)&&` (${form.items.filter(i=>i.kind===key).length})`}{key==='attachments'&&` (${attachmentCount})`}</span></button>)}</nav>}
+        {proposal&&<nav className="os-tabs crm-proposal-tabs" aria-label={closingText("Dados da proposta",!!proposal?.closing)}>{[['header','Cabeçalho'],['material','Produtos'],['service','Serviços'],['attachments','Anexos'],['summary','Resumo geral']].map(([key,label])=><button type="button" key={key} aria-pressed={tab===key} className={tab===key?'active':''} onClick={()=>setTab(key)}>{key==='header'?<ClipboardList size={18} aria-hidden="true"/>:key==='material'?<Package size={18} aria-hidden="true"/>:key==='service'?<Wrench size={18} aria-hidden="true"/>:key==='attachments'?<Paperclip size={18} aria-hidden="true"/>:<ChartNoAxesCombined size={18} aria-hidden="true"/>}<span>{label}{['material','service'].includes(key)&&` (${form.items.filter(i=>i.kind===key).length})`}{key==='attachments'&&` (${attachmentCount})`}</span></button>)}</nav>}
         {proposal&&<div hidden={tab!=='attachments'}><CrmProposalAttachments proposalId={proposal.id} onCountChange={setAttachmentCount}/></div>}
         {proposal&&<div hidden={tab!=='summary'}>{proposal.summaryTools}</div>}
         <form className={proposal && tab === "summary" ? "crm-summary-form" : proposal && ["material", "service"].includes(tab) ? "crm-items-form" : undefined} onSubmit={submit} onKeyDown={event=>{if(proposal && event.key==='Enter' && event.target instanceof HTMLInputElement && !event.nativeEvent.isComposing)event.preventDefault();}} noValidate>
@@ -677,9 +678,9 @@ export default function NewServiceOrder({
             </nav>}
             <fieldset disabled={!form.company || Boolean(proposal?.locked)} className="os-form-fields">
               <div className={proposal?"crm-proposal-header":undefined} hidden={tab !== "header"}>
-                {proposal?.tools?.(<label>Validade da proposta<input maxLength={500} value={form.commercial?.validity ?? "15 dias úteis"} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,validity:e.target.value}}))}/></label>)}
+                {proposal?.tools?.(proposal.closing?null:<label>{closingText("Validade da proposta",!!proposal?.closing)}<input maxLength={500} value={form.commercial?.validity ?? "15 dias úteis"} onChange={e=>setForm(f=>({...f,commercial:{...f.commercial,validity:e.target.value}}))}/></label>)}
                 <div className={proposal ? "crm-proposal-data" : "os-header-data"}>
-                {proposal&&<div className="crm-proposal-section-heading"><h3>Dados da proposta</h3><p>Cliente, equipamento e informações para o pedido.</p></div>}
+                {proposal&&<div className="crm-proposal-section-heading"><h3>{closingText("Dados da proposta",!!proposal?.closing)}</h3><p>Cliente, equipamento e informações para o pedido.</p></div>}
                 <div className="os-grid">
                   {proposal&&companyField}
                   {!proposal&&select("type", "Tipo Ordem de Serviço", meta?.types || [])}
@@ -712,7 +713,7 @@ export default function NewServiceOrder({
                       editEquipment
                       value={form.equipment}
                       selectedLabel={equipmentDisplayName(names.equipment)}
-                      disabled={(!form.customer&&!proposal?.leadId) || (!proposal && !form.type)}
+                      disabled={!!proposal?.closing || (!form.customer&&!proposal?.leadId) || (!proposal && !form.type)}
                       endpoint={
                         "/api/service-orders?" +
                         new URLSearchParams({
@@ -829,10 +830,10 @@ export default function NewServiceOrder({
                       {form.commercial?.backupEnabled === 'yes' && <>
                         <label><span>Prazo de utilização (dias)</span><input type="number" min="1" max="9999" step="1" value={form.commercial?.backupDays || ''} onChange={e => setForm(f => ({...f,commercial:{...f.commercial,backupDays:e.target.value}}))}/></label>
                         <label><span>Locação embutida?</span><select value={form.commercial?.backupRentalIncluded || 'no'} onChange={e => setForm(f => ({...f,commercial:{...f.commercial,backupRentalIncluded:e.target.value}}))}><option value="no">Não</option><option value="yes">Sim</option></select></label>
-                        {form.commercial?.backupRentalIncluded === 'yes' && <label data-proposal-required-empty={!form.commercial?.backupRentalValue?.trim() ? 'true' : undefined}><span>Valor da locação embutida (uso interno) <b>*</b></span><CurrencyInput required label="Valor da locação embutida" value={form.commercial?.backupRentalValue || ''} onChange={value => setForm(f => ({...f,commercial:{...f.commercial,backupRentalValue:value}}))}/><small>Não aparece no PDF da proposta.</small></label>}
+                        {form.commercial?.backupRentalIncluded === 'yes' && <label data-proposal-required-empty={!form.commercial?.backupRentalValue?.trim() ? 'true' : undefined}><span>Valor da locação embutida (uso interno) <b>*</b></span><CurrencyInput required label="Valor da locação embutida" value={form.commercial?.backupRentalValue || ''} onChange={value => setForm(f => ({...f,commercial:{...f.commercial,backupRentalValue:value}}))}/><small>{closingText("Não aparece no PDF da proposta.",!!proposal?.closing)}</small></label>}
                       </>}
                     </div>
-                    {form.commercial?.backupEnabled === 'yes' && <label className="crm-proposal-backup-terms"><span>Condições de empréstimo na proposta</span><textarea rows={4} maxLength={4000} value={form.commercial?.backupTerms ?? DEFAULT_BACKUP_TERMS} onChange={e => setForm(f => ({...f,commercial:{...f.commercial,backupTerms:e.target.value}}))}/><small>Este texto e o prazo de utilização serão apresentados no PDF.</small></label>}
+                    {form.commercial?.backupEnabled === 'yes' && <label className="crm-proposal-backup-terms"><span>{closingText("Condições de empréstimo na proposta",!!proposal?.closing)}</span><textarea rows={4} maxLength={4000} value={form.commercial?.backupTerms ?? DEFAULT_BACKUP_TERMS} onChange={e => setForm(f => ({...f,commercial:{...f.commercial,backupTerms:e.target.value}}))}/><small>Este texto e o prazo de utilização serão apresentados no PDF.</small></label>}
                   </section>}
                   {!proposal && <label>
                     <span className="os-field-title">
@@ -1088,7 +1089,7 @@ export default function NewServiceOrder({
           </fieldset>
           <footer className={proposal ? "os-submit crm-proposal-savebar" : "os-submit"}>
             <p>
-              {proposal?"A proposta pode ser salva e enviada para revisão incompleta. Preencha os campos obrigatórios para concluir a revisão.":"Os campos marcados com * são obrigatórios. Produtos e serviços podem ser incluídos conforme a necessidade."}
+              {proposal?closingText("A proposta pode ser salva e enviada para revisão incompleta. Preencha os campos obrigatórios para concluir a revisão.",!!proposal?.closing):"Os campos marcados com * são obrigatórios. Produtos e serviços podem ser incluídos conforme a necessidade."}
             </p>
             <div className="crm-proposal-save-actions">
             {proposal && tab !== "summary" && <button type="button" disabled={disabled} onClick={() => setTab(tab === "header" ? "material" : tab === "material" ? "service" : "summary")}>
@@ -1106,7 +1107,7 @@ export default function NewServiceOrder({
               }
             >
               <Save size={18} />
-              {proposal ? busy?"Salvando proposta…":proposal.saveLabel||"Salvar proposta" : busy
+              {proposal ? busy?closingText("Salvando proposta…",!!proposal?.closing):proposal.saveLabel||closingText("Salvar proposta",!!proposal?.closing) : busy
                 ? editing
                   ? "Salvando no M8…"
                   : "Criando no M8…"
