@@ -24,7 +24,7 @@ export default function CrmSubproducts({item,disabled,customer,equipment,onChang
   <p>Materiais internos do kit. Informe a quantidade para uma unidade do produto principal. Na proposta enviada ao cliente aparece somente o item principal.</p>
   <button type="button" className="button" disabled={disabled||children.length>=100} onClick={()=>setCatalog(true)}><Plus size={16}/> Adicionar subproduto</button>
   {children.map(child=><div className="crm-subproduct-row" key={child.code}>
-   <div><strong>{child.name}</strong><small>Cód. {child.code} · {child.quote?.unit||'Unidade não informada'}</small></div>
+   <div><strong>{child.name}</strong><small>Cód. {child.code} · {child.quote?.unit||'Unidade não informada'}</small><small>Ref. fabricante: {child.manufacturerReference?.trim()||'Não informada'}</small></div>
    <label>Quantidade por kit<input aria-label={`Quantidade por kit: ${child.name}`} type="number" inputMode="decimal" min="0.001" step="0.001" disabled={disabled} value={child.quantity} onChange={e=>update(children.map(row=>row===child?{...row,quantity:e.target.value}:row))}/></label>
    <div><small>Custo médio unitário</small><strong>{money(child.averageUnitCost ?? (child.unitCostSource==='average'?child.unitCost:undefined))}</strong></div>
    <div><small>Custo da última compra</small><strong>{money(child.lastPurchaseCost)}</strong><small>Compra: {costDate(child.lastPurchaseAt)}</small></div>
