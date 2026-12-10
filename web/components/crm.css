@@ -1137,3 +1137,10 @@ body .crm-workspace nav.app-section-tabs {
 .new-os.crm-proposal-page .crm-customer-comment { display:block; margin-top:4px; color:#6782a0; font-size:11px; font-weight:400; line-height:1.4; }
 
 .new-os.crm-proposal-page .crm-customer-comment + .crm-customer-comment { margin-top:2px; }
+
+.crm-kanban-card .crm-task-link {
+  color: var(--primary, #2563a6);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
