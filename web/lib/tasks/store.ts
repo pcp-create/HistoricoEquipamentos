@@ -131,7 +131,12 @@ export async function syncTasks(
         [!!options.preventiveOnly,!!options.inspectionOnly],
       )
     ).rows;
+    const hasLinks=(await c.query("SELECT to_regclass('public.crm_task_opportunities') AS relation")).rows[0]?.relation;
+    const commercialRows=hasLinks?(await c.query('SELECT t.id::text AS task_id,t.source_key,t.cycle FROM crm_task_opportunities l JOIN web_tasks t ON t.id=l.task_id')).rows:[];
+    const commercialTasks=new Set(commercialRows.map((r:any)=>r.task_id));
+    for(const t of commercialRows)if(byKey.get(t.source_key)?.cycle===t.cycle)active.add(t.source_key);
     for (const t of closed) {
+      if(commercialTasks.has(String(t.id))){const source=byKey.get(t.source_key);if(source?.cycle===t.cycle)active.add(t.source_key);continue;}
       if (t.source_key.startsWith("manual:") || t.source_key.startsWith("time-request:") || t.source_key.startsWith("visit:")) continue;
       const source = byKey.get(t.source_key);
       if (!source || source.resolved || source.cycle !== t.cycle) {
@@ -141,6 +146,7 @@ export async function syncTasks(
       } else active.add(t.source_key);
     }
     for (const t of open) {
+      if(commercialTasks.has(String(t.id))){const source=byKey.get(t.source_key);if(source?.cycle===t.cycle)active.add(t.source_key);continue;}
       if (t.source_key.startsWith("manual:") || t.source_key.startsWith("time-request:") || t.source_key.startsWith("visit:")) continue;
       const source = byKey.get(t.source_key);
       if (!source || source.resolved || source.cycle !== t.cycle) {

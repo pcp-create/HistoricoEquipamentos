@@ -6,6 +6,7 @@ import {manuallyCompletableTask} from '../lib/tasks/completion-policy';
 import {taskMacroStage} from '../lib/tasks/kanban';
 import {commercialSource,processActions,nativeProcess,commercialStageName} from '../lib/tasks/process-flow';
 import {hydrateTaskProcesses,taskHasCommercialProcess} from '../lib/tasks/process-store';
+import {preventiveOpportunityContext} from '../lib/crm/preventive-opportunity';
 import {taskOpportunityContext,linkTaskOpportunity} from '../lib/crm/task-opportunity';
 const o='11111111-1111-4111-8111-111111111111',p='22222222-2222-4222-8222-222222222222';
 test('workflow actions guide review, sending and conversion without a synthetic transition',()=>{
@@ -40,6 +41,14 @@ test('live process state, independent proposals, restricted tasks, and persisten
  CREATE TABLE web_task_notes(task_id bigint,title text,description text,automatic boolean,created_by text,created_name text);
  CREATE TABLE web_sales_visits(id uuid,status text);`);
  await db.exec(readFileSync(new URL('../sql/144_task_process_opportunities.sql',import.meta.url),'utf8'));
+ await db.exec(`CREATE TABLE web_equipment_plans(id uuid,equipment_id bigint,archived boolean,document jsonb);
+ ALTER TABLE web_tasks ADD COLUMN plan_id text,ADD COLUMN equipment_id bigint,ADD COLUMN status text;
+ INSERT INTO web_equipment_plans VALUES('${p}',7,false,'{"name":"Preventiva 4000 horas"}');
+ UPDATE web_tasks SET plan_id='${p}',equipment_id=7,status='not_started' WHERE id=1;`);
+ const preventive=await preventiveOpportunityContext(p,'7','manager',c);
+ assert.equal((preventive.initial as any)?.sourceTaskId,'1');
+ assert.equal((preventive.initial as any)?.commercial.equipmentId,'7');
+ await assert.rejects(preventiveOpportunityContext(p,'8','manager',c),/não encontrado/);
  const initial=await taskOpportunityContext('1','manager',c);
  assert.equal(initial.initial&&'sourceTaskId' in initial.initial?initial.initial.sourceTaskId:undefined,'1');assert.equal(initial.initial?.title,'Orçar serviço');
  await assert.rejects(taskOpportunityContext('3','manager-x',c));

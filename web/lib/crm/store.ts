@@ -105,6 +105,7 @@ export async function saveOpportunity(raw:any,actor:string){
  return write(async c=>{
  let sourceVisit:any=null;
  if(raw.sourceTaskId){
+  await c.query("SELECT pg_advisory_xact_lock(81021,1)");
   if(raw.sourceVisitId)throw new CrmError('Informe apenas uma origem para a oportunidade.');
   if(typeof raw.sourceTaskId!=='string'||!/^\d{1,18}$/.test(raw.sourceTaskId))throw new CrmError('Tarefa inválida.');
   await c.query('SELECT id FROM web_tasks WHERE id=$1 FOR UPDATE',[raw.sourceTaskId]);
@@ -176,8 +177,9 @@ export async function saveOpportunity(raw:any,actor:string){
  if(losing)await loseOpportunityProposals(c,id,actor,loss?.reason);
  if(raw.sourceTaskId)await linkTaskOpportunity(c,raw.sourceTaskId,row.id,actor);
  if(sourceVisit)await transferVisitOpportunity(c,sourceVisit.visit,row,actor,sourceVisit.customer);
- else if(!old&&row.status==='open')await createOpportunityTask(c,row,actor);
- if(old||sourceVisit)await syncOpportunityTask(c,row,actor);
+ else if(!old&&!raw.sourceTaskId&&row.status==='open')await createOpportunityTask(c,row,actor);
+ if(old||sourceVisit||raw.sourceTaskId)await syncOpportunityTask(c,row,actor);
+ if(raw.sourceTaskId)await c.query('SELECT refresh_commercial_task($1::uuid)',[row.id]);
  if(row.status==='lost'&&(old?.status!=='lost'||!old?.commercial?.loss?.taskId)){
   row.commercial.loss=await createOpportunityLossTask(c,row,actor,loss!);
   await c.query('UPDATE crm_opportunities SET commercial=$2::jsonb WHERE id=$1',[id,JSON.stringify(row.commercial)]);

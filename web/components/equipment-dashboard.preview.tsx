@@ -34,7 +34,7 @@ import {
   Download,
 } from "lucide-react";
 import PreventivePlanItems from "./preventive-plan-items";
-import PreventivePlanQuote from "./preventive-plan-quote";
+import PreventivePlanOpportunity from "./preventive-plan-opportunity";
 import { OrderDetails } from "./dashboard";
 import MaterialPhoto from "./material-photo";
 import { EquipmentTaskProvider, EquipmentTaskLinks } from "./tasks-dashboard";
@@ -1565,11 +1565,11 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
                                   <Wrench size={15} />
                                 </button>
                                 <button
-                                  disabled={saving || !p.document.items?.length}
-                                  title="Gerar orçamento com os itens salvos do plano"
+                                  disabled={saving}
+                                  title="Gerar oportunidade no CRM mantendo a tarefa da preventiva"
                                   onClick={() => setQuotePlan(p)}
                                 >
-                                  Gerar orçamento
+                                  Gerar Oportunidade
                                 </button>
                                 <button
                                   disabled={saving}
@@ -1769,7 +1769,7 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
       </main>
       {previewEquipment && <EquipmentDetailsDrawer key={previewEquipment} id={previewEquipment} onClose={() => setPreviewEquipment("")} />}
       {quotePlan && detail && (
-        <PreventivePlanQuote
+        <PreventivePlanOpportunity
           equipment={selected}
           plan={quotePlan}
           clients={detail.quoteClients || detail.clients}
