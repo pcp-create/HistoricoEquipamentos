@@ -32,7 +32,8 @@ test('order task actions persist, group by Kanban origin and keep assignee, scop
  CREATE TABLE crm_events(opportunity_id uuid,action text,actor text,details jsonb);
  CREATE FUNCTION refresh_commercial_task(uuid) RETURNS bigint LANGUAGE SQL AS 'SELECT task_id FROM crm_task_opportunities WHERE opportunity_id=$1';`);
  await db.exec(readFileSync('sql/153_report_opportunity_action.sql','utf8'));
- const choices=await orderTaskActions();assert.deepEqual(choices.map(a=>a.name),['Efetuar Fechamento','Gerar Oportunidade']);
+ await db.exec("INSERT INTO web_order_task_actions(name,created_by) VALUES('Gerar fechamento','planner')");
+ const choices=await orderTaskActions();assert.deepEqual(choices.map(a=>a.name),['Gerar fechamento','Gerar Proposta']);
  const custom=await addOrderTaskAction('  Conferir peças  ','planner');
  assert.equal((await addOrderTaskAction('conferir peças','planner')).action.id,custom.action.id);
  await assert.rejects(addOrderTaskAction('','planner'));await assert.rejects(addOrderTaskAction('Outra','disabled'));
@@ -46,11 +47,13 @@ test('order task actions persist, group by Kanban origin and keep assignee, scop
  assert.notEqual(String(result.taskId),String(main.id));
  assert.deepEqual((await db.query('SELECT * FROM web_tasks WHERE id=$1',[main.id])).rows[0],main);
  const task=(await db.query<any>('SELECT * FROM web_tasks WHERE id=$1',[result.taskId])).rows[0];
- assert.equal(task.assigned_to,'responsible');assert.equal(task.action_name,'Gerar Oportunidade');assert.equal(task.origin,'Revisão de Relatório');assert.equal(taskOriginGroup(task),'Revisão de Relatório');assert.match(task.title,/Gerar Oportunidade.*15284.*01/);
+ assert.equal(task.assigned_to,'responsible');assert.equal(task.action_name,'Gerar Proposta');assert.equal(task.origin,'Revisão de Relatório');assert.equal(taskOriginGroup(task),'Revisão de Relatório');assert.match(task.title,/Gerar Proposta.*15284.*01/);
  assert.deepEqual(selection.operationIds,[operation]);assert.equal((await db.query('SELECT * FROM web_task_attachments')).rows.length,1);
  const opportunity=(await db.query<any>('SELECT * FROM crm_opportunities')).rows[0];assert.equal(opportunity.notes,input.description);assert.equal(opportunity.customer_id,99);assert.equal(opportunity.commercial.equipmentId,'555');assert.equal(opportunity.commercial.stage,'proposal');assert.equal(opportunity.commercial.origin,'report_review');assert.equal(opportunity.commercial.sellerEmail,'planner');assert.equal(String((await db.query<any>('SELECT task_id FROM crm_task_opportunities')).rows[0].task_id),result.taskId);
  assert.equal((await createOrderTask(input,'planner',deps)).taskId,result.taskId);assert.equal(pdfs,1);assert.equal(created,1);
  await assert.rejects(createOrderTask({...input,actionId:custom.action.id},'planner',deps),/outra ação/);
+ await assert.rejects(createOrderTask({...input,requestId:randomUUID(),actionId:custom.action.id},'planner',deps),/Gerar fechamento ou Gerar Proposta/);
+ assert.equal((await orderTaskActions()).length,2);
  await db.query('UPDATE web_order_task_actions SET active=false WHERE id=$1',[custom.action.id]);
  await assert.rejects(createOrderTask({...input,requestId:randomUUID(),actionId:custom.action.id},'planner',deps),/não está disponível/);
  assert.equal(created,1);

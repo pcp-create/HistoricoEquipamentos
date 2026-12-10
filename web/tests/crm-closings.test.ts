@@ -44,7 +44,7 @@ test('closing preserves review task, stages, isolated email, and releases only o
  CREATE TABLE web_service_operations(id uuid,schedule_id int);
  CREATE TABLE web_sales_visits(id uuid,status text,purpose_id bigint);
  CREATE TABLE web_sales_visit_purposes(id bigint,name text);`);
- for(const file of ['148_commercial_task_continuity','150_planning_process_assignee','154_crm_closings','155_closing_task_continuity','156_cancelled_commercial_tasks'])await db.exec(readFileSync(`sql/${file}.sql`,'utf8'));
+ for(const file of ['148_commercial_task_continuity','150_planning_process_assignee','154_crm_closings','155_closing_task_continuity','156_cancelled_commercial_tasks','158_closing_primary_task'])await db.exec(readFileSync(`sql/${file}.sql`,'utf8'));
  const task=(await db.query<any>("INSERT INTO web_tasks(source_key,title,origin,assigned_to,order_company,order_id) VALUES('manual:order-report-task:1','Gerar fechamento','Revisão de Relatório','seller',1,100) RETURNING id::text")).rows[0];
  const id=randomUUID(),source={draft:{...emptyDraft(),company:'1',customer:'99',type:'2',equipment:'555',payment:'1'},names:{customer:'Cliente',equipment:'Compressor'}};
  const raw={id,company:1,orderId:100,title:'Fechamento teste',notes:'Correção conforme relatório',origin:'Revisão de Relatório'};
@@ -61,6 +61,15 @@ test('closing preserves review task, stages, isolated email, and releases only o
  assert.equal((await scopedCrmDatabase('seller','both',true).query('SELECT * FROM crm_opportunities')).rows.length,0);
  assert.equal((await scopedCrmDatabase('seller').query('SELECT * FROM crm_proposals')).rows.length,1);
  await assert.rejects(db.query('INSERT INTO crm_order_links VALUES($1,1,999)',[id]),/não podem gerar/);
+ // A task already belonging to the original CRM process retains its identity.
+ const originalOpportunity=randomUUID();
+ await db.query("INSERT INTO crm_opportunities(id,commercial) VALUES($1,'{}')",[originalOpportunity]);
+ await db.query('UPDATE crm_task_opportunities SET opportunity_id=$1 WHERE task_id=$2',[originalOpportunity,task.id]);
+ await db.query("UPDATE web_tasks SET source_key='manual:crm-opportunity:'||$1::text WHERE id=$2",[originalOpportunity,task.id]);
+ await db.query('SELECT refresh_commercial_task($1)',[originalOpportunity]);
+ assert.match((await getTask()).source_status,/Em fechamento/);
+ assert.equal((await db.query('SELECT * FROM web_tasks')).rows.length,1);
+
  const confirmation={paymentConfirmed:true,payment:'1',approver:'Cliente',notes:'Liberado'};
  const input={id,version:1,confirmation};let requests:any[]=[];let remoteFlow=7;
  const orderResponse=(path:string,flow:number)=>[{id:new URL('https://m8.test'+path).searchParams.get('Id'),clienteId:99,status:'Pendente',statusLancamentoId:flow}];

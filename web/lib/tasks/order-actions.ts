@@ -6,7 +6,16 @@ export function orderActionName(value:unknown){
  if(typeof value!=='string'||!value.trim()||value.trim().length>80)throw new TaskInputError('Informe a ação da tarefa (até 80 caracteres).');
  return value.trim().replace(/\s+/g,' ');
 }
-export async function orderTaskActions(){return (await database().query('SELECT id::text,name FROM web_order_task_actions WHERE active ORDER BY name,id')).rows;}
+export function reportProcessAction(name:string){
+ const value=name.trim().toLocaleLowerCase('pt-BR');
+ return ['gerar proposta','gerar oportunidade','gerar orçamento'].includes(value)?'Gerar Proposta':value==='gerar fechamento'?'Gerar fechamento':null;
+}
+export async function orderTaskActions(){
+ const rows=(await database().query('SELECT id::text,name FROM web_order_task_actions WHERE active ORDER BY id')).rows;
+ const choices=new Map<string,{id:string;name:string}>();
+ for(const row of rows){const name=reportProcessAction(row.name);if(name&&!choices.has(name))choices.set(name,{id:row.id,name});}
+ return [...choices.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+}
 export async function addOrderTaskAction(value:unknown,email:string){
  const name=orderActionName(value),c=await database().connect();
  try{

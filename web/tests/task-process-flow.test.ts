@@ -33,7 +33,7 @@ test('live process state, independent proposals, restricted tasks, and persisten
  CREATE TABLE crm_proposals(id uuid PRIMARY KEY,opportunity_id uuid,title text,proposal_code text,status text,document jsonb,created_at timestamptz);
  INSERT INTO crm_proposals VALUES('${p}','${o}','Teste','MAN001','pending','{}',now());
  CREATE TABLE m8_ordens_servico(company_id int,id_m8 bigint,numero_sequencia bigint,status_lancamento_id bigint,status_lancamento_nome text);
- CREATE TABLE crm_closings(proposal_id uuid,company_id int,order_id bigint,state text);
+ CREATE TABLE crm_closings(task_id bigint,proposal_id uuid,company_id int,order_id bigint,state text);
  CREATE TABLE crm_order_links(proposal_id uuid,order_id bigint,company_id int);
  CREATE TABLE crm_proposal_workflows(proposal_id uuid,state text,customer_state text);
  INSERT INTO crm_proposal_workflows VALUES('${p}','reviewed',NULL);

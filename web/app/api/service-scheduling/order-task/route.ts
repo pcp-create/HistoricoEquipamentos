@@ -1,5 +1,6 @@
+import {CrmError} from '@/lib/crm/model';
 import {requireUser,sameOrigin,Unauthorized,Forbidden} from '@/lib/auth';
-import {orderTaskActions,addOrderTaskAction} from '@/lib/tasks/order-actions';
+import {orderTaskActions} from '@/lib/tasks/order-actions';
 import {createOrderTask} from '@/lib/service-scheduling/order-task';
 import {TaskInputError} from '@/lib/tasks/store';
 import {OrderReportInputError,OrderReportConflict} from '@/lib/service-scheduling/order-report-store';
@@ -13,12 +14,12 @@ export async function POST(req:Request){
   const user=await requireUser();
   const text=await req.text();if(text.length>20000)return json({error:'Solicitação muito extensa.'},413);
   let body;try{body=JSON.parse(text);}catch{return json({error:'Solicitação inválida.'},400);}
-  if(body?.action==='add-action')return json(await addOrderTaskAction(body.name,user.email));
+  if(body?.action==='add-action')return json({error:'As ações disponíveis são Gerar fechamento e Gerar Proposta.'},400);
   return json(await createOrderTask(body,user.email));
  }catch(e){
   if(e instanceof Unauthorized)return json({error:'Sessão expirada.'},401);
   if(e instanceof Forbidden)return json({error:'Acesso não permitido.'},403);
-  if(e instanceof TaskInputError||e instanceof OrderReportInputError||e instanceof OrderReportConflict)return json({error:e.message},400);
+  if(e instanceof CrmError||e instanceof TaskInputError||e instanceof OrderReportInputError||e instanceof OrderReportConflict)return json({error:e.message},400);
   return json({error:'Não foi possível criar a tarefa com o relatório. Tente novamente.'},503);
  }
 }
