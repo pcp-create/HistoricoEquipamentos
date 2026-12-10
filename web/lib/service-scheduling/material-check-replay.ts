@@ -13,3 +13,8 @@ export function materialCheckReplay(current: any[], submitted: any[], offline: b
     throw Error("Uma peça com retirada ou devolução registrada não está mais na OS. Preserve a pendência e solicite a conferência ao planejamento.");
   return { added, removed: removed.map(key), patches: new Map(submitted.filter(item => actual.has(key(item))).map(item => [key(item), item])) };
 }
+
+/** A shared line version can change in another operation before this one's first movement. */
+export function canReplayInitialMaterialMovement(offline:boolean,balance:{ownGross:number;ownReturned:number;withdrawals:{operationId:string|null}[]},operationId:string){
+ return offline&&balance.ownGross===0&&balance.ownReturned===0&&!balance.withdrawals.some(row=>row.operationId===operationId);
+}

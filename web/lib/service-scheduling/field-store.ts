@@ -1,5 +1,5 @@
 import {equipmentWarranty} from '../equipment/warranty';
-import {materialCheckReplay} from './material-check-replay';
+import {materialCheckReplay,canReplayInitialMaterialMovement} from './material-check-replay';
 import {pendingTechnicianClosures,technicianTimeChangesLocked} from './execution-locks';
 import {occurrencesForEquipment,operationOccurrenceEquipment} from "../equipment-occurrences/store";
 import {handoffOperation} from './workflow';
@@ -400,7 +400,7 @@ export async function fieldAction(b: any, email: string) {
         if ([gross,returned].some(v => typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1e9 || Math.abs(v - materialQuantity(v)) > 1e-9))
           throw new FieldError("Informe quantidades válidas com até três casas decimais.");
         if (b.offline && balance.ownGross === gross && balance.ownReturned === returned) continue;
-        if ((item.usage?.version ?? null) !== patch.version)
+        if ((item.usage?.version ?? null) !== patch.version && !canReplayInitialMaterialMovement(!!b.offline,balance,p.id))
           throw new FieldError("Outro técnico atualizou as peças. Reabra a conferência para ver os valores atuais.");
         if (gross < balance.ownGross || returned < balance.returnMinimum)
           throw new FieldError("A retirada registrada e a devolução já recebida pelo almoxarifado não podem ser reduzidas.");

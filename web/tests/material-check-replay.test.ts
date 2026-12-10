@@ -11,3 +11,13 @@ test('offline material replay tolerates added lines without assigning quantities
  assert.throws(()=>materialCheckReplay([item(1),item(2)],[item(1)],false),/lista de peças mudou/);
  assert.throws(()=>materialCheckReplay([item(1)],[item(1),item(1)],true),/lista de peças mudou/);
 });
+
+test('offline first movement tolerates other operation versions but never overwrites an existing allocation',async()=>{
+ const {canReplayInitialMaterialMovement:allowed}=await import('../lib/service-scheduling/material-check-replay');
+ const balance={ownGross:0,ownReturned:0,withdrawals:[{operationId:'other'}]};
+ assert.equal(allowed(true,balance,'op'),true);
+ assert.equal(allowed(false,balance,'op'),false);
+ assert.equal(allowed(true,{...balance,ownGross:1},'op'),false);
+ assert.equal(allowed(true,{...balance,ownReturned:1},'op'),false);
+ assert.equal(allowed(true,{...balance,withdrawals:[{operationId:'op'}]},'op'),false);
+});
