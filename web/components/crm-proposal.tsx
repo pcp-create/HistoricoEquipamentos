@@ -349,6 +349,7 @@ export default function CrmProposal({ id }: { id: string }) {
         typeName: type ? `${type.code} · ${type.name}` : "",
         draft: data.document,
         names: data.names,
+        customerDetails: data.customerDetails,
         orderTypes: type?.order_types || [],
         orderType,
         typeControl:<label><span className="os-field-title">{closingText("Tipo de proposta",!!data?.closing)}<b>*</b></span><select aria-label={closingText("Tipo de proposta",!!data?.closing)} disabled={busy||locked||!!data.closing} value={proposalType} onChange={e=>{

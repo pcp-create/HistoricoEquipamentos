@@ -76,7 +76,7 @@ async function api(body?: unknown, query = "") {
 export default function NewServiceOrder({
   editing, returnTo, proposal,
 }: { returnTo?: string; editing?: { company: string; id: string }; proposal?: {
- closing?:boolean;id:string;leadId?:string|null;equipmentRequired?:boolean;title:string;name?:string;createdAt?:string;typeName?:string;draft:OrderDraft;names:{customer:string;equipment:string};orderTypes:string[];locked?:boolean;
+ customerDetails?:{trade_name?:string|null;city?:string|null;state?:string|null}|null;closing?:boolean;id:string;leadId?:string|null;equipmentRequired?:boolean;title:string;name?:string;createdAt?:string;typeName?:string;draft:OrderDraft;names:{customer:string;equipment:string};orderTypes:string[];locked?:boolean;
  opportunityLink?:React.ReactNode;overviewActions?:React.ReactNode;headerBottomActions?:React.ReactNode;stageActions?:React.ReactNode;productsFocus?:number;itemPriceApprovals?:any[];canApproveItemPrice?:boolean;onApproveItem?:(draft:OrderDraft,names:{customer:string;equipment:string},code:string)=>Promise<void>;activityTools?:React.ReactNode;headerActions?:React.ReactNode;footerActions?:React.ReactNode;saveLabel?:string;canCompleteReview?:boolean;typeControl?:React.ReactNode;orderType?:string;tools?:(validityControl:React.ReactNode)=>React.ReactNode;summaryTools?:React.ReactNode;onDirty?:(dirty:boolean)=>void;onSave:(draft:OrderDraft,names:{customer:string;equipment:string},completeReview?:boolean)=>Promise<void>;
 } } = {}) {
   const [addingEquipment,setAddingEquipment]=useState(false);
@@ -530,7 +530,7 @@ export default function NewServiceOrder({
             {proposal && (
               <div className="crm-proposal-overview-card">
               <dl className="crm-proposal-overview" aria-label={closingText("Informações da proposta",!!proposal?.closing)}>
-                <div><dt>Cliente</dt><dd>{names.customer || proposal.names.customer || "Não informado"}</dd></div>
+                <div><dt>Cliente</dt><dd>{names.customer || proposal.names.customer || "Não informado"}{proposal.customerDetails?.trade_name&&<small className="crm-customer-comment crm-customer-trade-name">{proposal.customerDetails.trade_name}</small>}{(proposal.customerDetails?.city||proposal.customerDetails?.state)&&<small className="crm-customer-comment">{[proposal.customerDetails.city,proposal.customerDetails.state].filter(Boolean).join(" / ")}</small>}</dd></div>
                 <div><dt>Equipamento</dt><dd>{equipmentDisplayName(names.equipment) || "Não informado"}</dd></div>
                 <div><dt>{closingText("Tipo da proposta",!!proposal?.closing)}</dt><dd>{proposal.typeName || "Não informado"}</dd></div>
                 <div><dt>{closingText("Valor da proposta",!!proposal?.closing)}</dt><dd>{(proposalFinancials(form.items).sale / 100).toLocaleString("pt-BR", {style:"currency",currency:"BRL"})}</dd></div>
