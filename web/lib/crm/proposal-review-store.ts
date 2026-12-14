@@ -22,7 +22,8 @@ export async function changeProposalReview(input:any, actor:string,checkPrices=r
   await c.query('BEGIN READ WRITE');
   const proposal=(await c.query('SELECT p.*,EXISTS(SELECT 1 FROM crm_closings cl WHERE cl.proposal_id=p.id) closing,o.customer_name,o.lead_id,o.status opportunity_status FROM crm_proposals p JOIN crm_opportunities o ON o.id=p.opportunity_id WHERE p.id=$1 FOR UPDATE OF p,o',[id])).rows[0];
   if(!proposal||proposal.version!==expected)throw new CrmError('A proposta foi alterada. Atualize antes de continuar.');
-  if(['won','lost','cancelled'].includes(proposal.status))throw new CrmError('Esta proposta não está disponível para revisão.');
+  const resumeLost=proposal.status==='lost'&&proposal.opportunity_status==='open'&&input.action==='request_review'&&!approvalRequest&&!proposal.closing;
+  if(['won','lost','cancelled'].includes(proposal.status)&&!resumeLost)throw new CrmError('Esta proposta não está disponível para revisão.');
   if(proposal.opportunity_status!=='open')throw new CrmError('A oportunidade não está disponível para revisão.');
   if((await c.query("SELECT 1 FROM crm_proposal_email_attempts WHERE proposal_id=$1 AND state IN ('sending','uncertain')",[id])).rows.length)throw new CrmError('Há um envio de e-mail em andamento ou aguardando conferência.');
   await c.query('INSERT INTO crm_proposal_workflows(proposal_id) VALUES($1) ON CONFLICT DO NOTHING',[id]);
@@ -45,6 +46,11 @@ export async function changeProposalReview(input:any, actor:string,checkPrices=r
    await c.query("UPDATE crm_proposal_workflows SET customer_state='waiting',customer_state_at=NULL,state='creating',revision=$2,reviewer=NULL,review_requested_by=NULL,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE proposal_id=$1",[id,next.revision]);
    await c.query("UPDATE web_tasks SET status='not_started',source_status='Proposta em criação',source_resolved=false,completed_at=NULL,updated_by=$2,updated_at=now(),version=version+1 WHERE id=$1",[row.review_task_id,actor]);
   } else if(input.action==='request_review'){
+   if(resumeLost){
+    if((await c.query("SELECT 1 FROM crm_order_links WHERE proposal_id=$1 AND (order_id IS NOT NULL OR state NOT IN ('complete','validation_failed'))",[id])).rows.length)throw new CrmError('Não é possível revisar uma proposta com pedido criado ou em andamento.');
+    await c.query("UPDATE crm_proposals SET status='pending' WHERE id=$1",[id]);
+    proposal.status='pending';
+   }
    const reviewer=text(input.reviewer,254,true,'Revisor').toLowerCase(), comment=text(input.comment??'',2000,false,'Comentário da revisão');
    const employee=(await c.query('SELECT * FROM web_user_access WHERE email=$1 AND enabled',[reviewer])).rows[0];
    if(!employee||!canOpenPath(userModules(employee),'/crm'))throw new CrmError('Selecione um funcionário ativo com acesso ao CRM.');
@@ -66,7 +72,7 @@ export async function changeProposalReview(input:any, actor:string,checkPrices=r
    await assignProposalTask(c,proposal,row,sellerEmail,actor,'Proposta revisada',`Dar andamento à proposta ${proposalCode(proposal)} · Rev.${next.revision}`,'Proposta revisada. A responsabilidade pelo processo foi transferida ao vendedor para dar continuidade à venda.');
   }
   const updated=(await c.query('UPDATE crm_proposals SET version=version+1,updated_by=$2,updated_at=now() WHERE id=$1 RETURNING version',[id,actor])).rows[0];
-  await c.query('INSERT INTO crm_events(opportunity_id,proposal_id,actor,action,details) VALUES($1,$2,$3,$4,$5::jsonb)',[proposal.opportunity_id,id,actor,input.action,JSON.stringify({revision:next.revision,reviewer:input.action==='request_review'?input.reviewer:actor})]);
+  await c.query('INSERT INTO crm_events(opportunity_id,proposal_id,actor,action,details) VALUES($1,$2,$3,$4,$5::jsonb)',[proposal.opportunity_id,id,actor,input.action,JSON.stringify({resumedFromLost:resumeLost,revision:next.revision,reviewer:input.action==='request_review'?input.reviewer:actor})]);
   await c.query('COMMIT');return {...next,version:updated.version,needsPriceApprovalConfirmation:false,pendingCount:0};
  } catch(e){await c.query('ROLLBACK');throw e;} finally{c.release();}
 }

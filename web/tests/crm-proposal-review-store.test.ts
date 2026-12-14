@@ -87,8 +87,17 @@ test('proposal review creates one task and records who completed it',async()=>{
   assert.equal((await query<any>('SELECT state FROM crm_proposal_workflows')).rows[0].state,'sent');
   assert.equal((await query<any>('SELECT gmail_message_id FROM crm_proposal_sent_revisions')).rows[0].gmail_message_id,'gmail-123');
   await assert.rejects(()=>sendProposalEmail(input,'solicitante',async()=>Response.json({id:'duplicate'}),deps),/alterada/);
+  await query("UPDATE crm_proposals SET status='lost' WHERE id=$1",[id]);
+  await query("UPDATE crm_opportunities SET status='lost' WHERE id=$1",[op]);
+  await assert.rejects(()=>changeProposalReview({id,version:4,action:'request_review',reviewer:'revisor'},'solicitante'),/disponível/);
+  await query("UPDATE crm_opportunities SET status='open' WHERE id=$1",[op]);
+  await assert.rejects(()=>changeProposalReview({id,version:4,action:'complete_review'},'revisor'),/disponível/);
+  await assert.rejects(()=>changeProposalReview({id,version:4,action:'request_review',reviewer:'invalido'},'solicitante'),/funcionário ativo/);
+  assert.equal((await query<any>('SELECT status FROM crm_proposals WHERE id=$1',[id])).rows[0].status,'lost');
   const next=await changeProposalReview({id,version:4,action:'request_review',reviewer:'revisor',comment:'Nova revisão'},'solicitante');
   assert.equal(next.revision,1);
+  assert.equal((await query<any>('SELECT status FROM crm_proposals WHERE id=$1',[id])).rows[0].status,'pending');
+  assert.equal((await query<any>('SELECT count(*)::int n FROM web_tasks')).rows[0].n,1);
   await changeProposalReview({id,version:5,action:'complete_review'},'gestor');
   assert.equal((await query<any>('SELECT reviewed_by FROM crm_proposal_workflows WHERE proposal_id=$1',[id])).rows[0].reviewed_by,'gestor');
   proposal.version=6;proposal.workflow={state:'reviewed',revision:1};
