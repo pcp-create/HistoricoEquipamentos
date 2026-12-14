@@ -1,4 +1,6 @@
 "use client";
+import CrmOrderApproval from "./crm-order-approval";
+import CrmInternalOrder from "./crm-internal-order";
 import {closingStages,closingText,closingStatus} from "@/lib/crm/closing-model";
 import useModalScrollLock from "./use-modal-scroll-lock";
 import {uploadProposalAttachment} from '@/lib/crm/upload-attachment';
@@ -239,7 +241,7 @@ export default function CrmProposal({ id }: { id: string }) {
   const proposalStages=[{key:'creating',label:'Em criação',Icon:FilePenLine},{key:'in_review',label:'Em revisão',Icon:ClipboardCheck},{key:'reviewed',label:'Aguardando Envio',Icon:Clock},{key:'sent',label:'Enviado ao Cliente',Icon:Send},{key:'negotiation',label:'Em Negociação',Icon:MessagesSquare},{key:'financial',label:'Aprovação Financeira',Icon:ClipboardCheck},{key:'order',label:'Pedido de Venda',Icon:ClipboardList}];
   const stages=data.closing?closingStages.map(([key,label])=>({key,label,Icon:proposalStages.find(s=>s.key===key)!.Icon})):proposalStages;
   const stageActions=<section className="crm-proposal-stages" aria-label={closingText("Etapas da proposta",!!data?.closing)}>
-    <nav aria-label={closingText("Alterar etapa da proposta",!!data?.closing)}>{stages.map(({key,label,Icon})=><button key={key} type="button" data-stage={key} aria-current={currentStage===key?'step':undefined} disabled={busy||(data.closing&&data.closing.state!=='draft')||key==='financial'||key==='negotiation'||(['won','lost','cancelled'].includes(data.status)&&!(data.status==='lost'&&data.opportunity_status==='open'&&!data.closing&&key==='in_review'))} onClick={()=>void goStage(key)}><Icon size={17} aria-hidden="true"/><span>{label}</span></button>)}</nav>
+    <nav aria-label={closingText("Alterar etapa da proposta",!!data?.closing)}>{stages.map(({key,label,Icon})=>key==='order'&&!data.closing&&data.links?.some((link:any)=>link.order_id)?<CrmOrderApproval key={key} proposalId={id} links={data.links} current={currentStage===key}/>:<button key={key} type="button" data-stage={key} aria-current={currentStage===key?'step':undefined} disabled={busy||(data.closing&&data.closing.state!=='draft')||key==='financial'||key==='negotiation'||(['won','lost','cancelled'].includes(data.status)&&!(data.status==='lost'&&data.opportunity_status==='open'&&!data.closing&&key==='in_review'))} onClick={()=>void goStage(key)}><Icon size={17} aria-hidden="true"/><span>{label}</span></button>)}</nav>
   </section>;
   const actions = changed ? <p>{closingText("Salve a proposta antes de concretizar ou gerar uma OS.",!!data?.closing)}</p> : null;
   const revisionEntry=(r:any)=><article key={r.revision}><a className="crm-revision-pdf" href={`/api/crm/pdf?id=${encodeURIComponent(id)}&revision=${r.revision}`} target="_blank" rel="noreferrer"><span className="crm-revision-pdf-icon" aria-hidden="true"><FileText size={18}/><span>PDF</span></span>Rev.{r.revision} · Abrir PDF enviado</a><p>{crmDate(r.sent_at)} · {r.sent_by_name || r.sent_by} · {r.recipients}</p>{r.deliveries?.length>1&&<ul className="crm-revision-deliveries">{r.deliveries.map((d:any)=><li key={d.id}>{crmDate(d.sent_at)} · {d.actor_name} · {d.channel==='whatsapp'?'WhatsApp':d.channel==='manual'?'Envio confirmado pelo usuário':'E-mail'}{d.recipients?` · ${d.recipients}`:''}</li>)}</ul>}</article>;
@@ -251,6 +253,7 @@ export default function CrmProposal({ id }: { id: string }) {
           <h3>Ordens de serviço e envios vinculados</h3>
           {data.links.map((l: any) => (
             <article key={l.id}>
+              <div className="crm-linked-order-summary"><div>
               <span className={"crm-status crm-status-" + l.state}>
                 {crmStatus(l.state)}
               </span>
@@ -266,6 +269,9 @@ export default function CrmProposal({ id }: { id: string }) {
               <p>
                 {crmDate(l.created_at)} · {l.actor_name || l.actor}
               </p>
+              </div>
+              {data.status==='won'&&!data.closing&&l.state==='complete'&&l.order_id&&data.links.find((link:any)=>link.state==='complete'&&link.order_id)?.id===l.id&&<CrmInternalOrder proposalId={id}/>}
+              </div>
               {(integrationErrors[l.id] || l.message) && <div className="crm-integration-message" role="status"><strong>{integrationErrors[l.id] || ['partial','uncertain','rejected','validation_failed'].includes(l.state) ? 'Motivo da pendência' : 'Detalhes da integração'}</strong><p>{integrationErrors[l.id] || l.message}</p></div>}
               {(["preparing", "ready", "partial", "sending"].includes(l.state) || l.attachments_pending) && (
                 <button
