@@ -1,3 +1,4 @@
+import { proposalDeliveryBlocker } from "./proposal-delivery-blocker";
 import { crmProposalFilename } from "./proposal-filename-store";
 import "server-only";
 import { randomUUID } from "node:crypto";
@@ -27,6 +28,8 @@ async function check(c: any, id: string, expected: number, revision: number) {
     throw new CrmError(
       "A proposta foi alterada. Atualize e prepare o envio novamente.",
     );
+  const blocked = proposalDeliveryBlocker(p);
+  if (blocked) throw new CrmError(blocked);
   if (p.status !== "pending" || p.opportunity_status !== "open")
     throw new CrmError("Esta proposta não está disponível para envio.");
   if (

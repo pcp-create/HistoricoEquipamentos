@@ -140,6 +140,8 @@ export default function Crm() {
   const overdue = ["proposals","closings"].includes(kind) && overdueOnly;
   const overdueRows = overdue ? (rawResult?.rows || []).filter((row:any)=>stageOverdue(row,filterClock)) : [];
   const result = overdue && rawResult ? {...rawResult,total:overdueRows.length,rows:kanban?overdueRows:overdueRows.slice((page-1)*30,page*30)} : rawResult;
+  const [sortTabs,setSortTabs]=useState<Record<string,{column:string;direction:string}>>({});
+  const sorting=sortTabs[kind]||{column:"",direction:"asc"};
   const mine = Boolean(mineTabs[kind]) && ["opportunities","proposals","closings"].includes(kind);
   useEffect(() => {
     if (kind === "overview") { setLoading(false); return; }
@@ -148,7 +150,7 @@ export default function Crm() {
     setError("");
     crmApi(
       "?" +
-        new URLSearchParams({ kind, q: search, status, mine: mine ? "1" : "0", page: String(kanban || overdue ? 1 : page) }),
+        new URLSearchParams({ kind, q: search, status, sort:sorting.column,direction:sorting.direction, mine: mine ? "1" : "0", page: String(kanban || overdue ? 1 : page) }),
       undefined,
       c.signal,
     )
@@ -156,7 +158,7 @@ export default function Crm() {
         if (kanban || overdue) {
           const rows = [...data.rows];
           for (let next = 2; rows.length < data.total; next++) {
-            const batch = await crmApi("?" + new URLSearchParams({kind, q: search, status, mine: mine ? "1" : "0", page: String(next)}), undefined, c.signal);
+            const batch = await crmApi("?" + new URLSearchParams({kind, q: search, status, sort:sorting.column,direction:sorting.direction, mine: mine ? "1" : "0", page: String(next)}), undefined, c.signal);
             if (!batch.rows.length) break;
             rows.push(...batch.rows);
           }
@@ -171,7 +173,7 @@ export default function Crm() {
         if (!c.signal.aborted) setLoading(false);
       });
     return () => c.abort();
-  }, [kind, search, status, page, refresh, kanban, mine, overdue]);
+  }, [kind, search, status, page, refresh, kanban, mine, overdue, sorting.column, sorting.direction]);
   useEffect(() => {
     const c = new AbortController();
     crmApi("?catalogs=1", undefined, c.signal)
@@ -546,8 +548,8 @@ export default function Crm() {
                                   kind === "leads" ? "Endereço" : "Telefone",
                                   "E-mail",
                                 ]
-                      ).map((label) => (
-                        <th key={label}>{label}</th>
+                      ).map((label,index) => (
+                        <th key={label} aria-sort={sorting.column===String(index)?sorting.direction==='asc'?'ascending':'descending':undefined}>{label==='Ações'?label:<button type="button" className="crm-column-sort" onClick={()=>{setSortTabs(value=>({...value,[kind]:{column:String(index),direction:sorting.column===String(index)&&sorting.direction==='asc'?'desc':'asc'}}));setPage(1);}}>{label}<span aria-hidden="true">{sorting.column===String(index)?sorting.direction==='asc'?' ↑':' ↓':' ↕'}</span></button>}</th>
                       ))}
                     </tr>
                   </thead>
@@ -956,11 +958,14 @@ export function OpportunityDialog({
       if(!form.commercial.sellerEmail?.trim())throw Error('Selecione o vendedor responsável.');
       if(accountKind==='lead'&&!form.leadId)throw Error('Selecione um lead cadastrado.');
       if(form.status==='cancelled'&&!form.commercial.cancellationReason.trim())throw Error('Informe a justificativa do cancelamento.');
+      const confirmCancelProposals=form.status==='cancelled';
+      if(confirmCancelProposals&&!window.confirm('Cancelar esta oportunidade também cancela todas as propostas em aberto vinculadas e encerra automaticamente as tarefas desse processo, incluindo as tarefas de revisão das propostas. Deseja continuar?'))return;
       const confirmLoseProposals=form.status==='lost'&&data.status!=='lost'&&!!data.proposals?.length;
       if(confirmLoseProposals&&!window.confirm('Deseja realmente marcar esta oportunidade como perdida? Todas as propostas em aberto vinculadas também serão marcadas como perdidas e não poderão gerar pedidos de venda.'))return;
       const row = await crmApi("", {
         action: "save-opportunity",
         confirmLoseProposals,
+        confirmCancelProposals,
         sourceVisitId: data.id ? undefined : initial.sourceVisitId,
         sourceTaskId: data.id ? undefined : initial.sourceTaskId,
         ...form,

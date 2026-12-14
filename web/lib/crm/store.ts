@@ -1,4 +1,5 @@
-import {loseOpportunityProposals} from './opportunity-proposals';
+import {crmListOrder} from './list-sort';
+import {loseOpportunityProposals,cancelOpportunityProposals} from './opportunity-proposals';
 import {canViewTask,taskAdministrator} from '../tasks/privacy';
 import {taskOpportunityContext,linkTaskOpportunity} from './task-opportunity';
 import {selectedOpportunityEquipment} from './opportunity-equipment';
@@ -58,7 +59,7 @@ export async function crmOverview(sellerScope=''){
 // Workflow timestamps only change with the stage, unlike proposal.updated_at on every save.
 // Audit events preserve the completion date even if account metadata is updated later.
 // A non-selected alternative is not a lost sale. Keep persisted workflow states intact.
-export async function listCrm(kind:string,q='',page=1,status='',mineActor='',sellerScope=''){
+export async function listCrm(kind:string,q='',page=1,status='',mineActor='',sellerScope='',sort='',direction='asc'){
  if(!['opportunities','proposals','closings','orders'].includes(kind)||!Number.isSafeInteger(page)||page<1||page>100000)throw new CrmError('Consulta inválida.');
  const search='%'+text(q,150,false,'Pesquisa').replace(/[\\%_]/g,'\\$&')+'%';
  const closing=kind==='closings';if(closing)kind='proposals';
@@ -75,7 +76,7 @@ export async function listCrm(kind:string,q='',page=1,status='',mineActor='',sel
  const separation=kind==='proposals'?`${closing?'':'NOT '}EXISTS(SELECT 1 FROM crm_closings cl WHERE cl.proposal_id=records.id)`:kind==='opportunities'?`coalesce(commercial->>'documentKind','')<>'closing'`:'true';
  const from=`WITH records AS (${source}) SELECT * FROM records WHERE ${separation} AND ${crmListSearchSql(kind)} AND ($2='' OR status=$2 OR ($2='order' AND status='won')) AND ($3='' OR ${mineFilter})`;
  const args=[search,status,mineActor];
- const db=scopedCrmDatabase(kind==='orders'?'':sellerScope,kind==='proposals'?'proposals':'both');const [rows,count]=await Promise.all([db.query(from+' ORDER BY created_at DESC,id DESC LIMIT 30 OFFSET $4',[...args,(page-1)*30]),db.query(`SELECT count(*)::int total FROM (${from}) r`,args)]);
+ const db=scopedCrmDatabase(kind==='orders'?'':sellerScope,kind==='proposals'?'proposals':'both');const [rows,count]=await Promise.all([db.query(from+' ORDER BY '+crmListOrder(closing?'closings':kind,sort,direction)+' LIMIT 30 OFFSET $4',[...args,(page-1)*30]),db.query(`SELECT count(*)::int total FROM (${from}) r`,args)]);
  const limits=kind==='orders'?{}:(await stageLimitSettings()).limits;
  return {sellerRestricted:!!sellerScope,rows:rows.rows.map(row=>({...row,...(kind!=='orders'?{seller_name:personName(row.seller_name),owner_name:personName(row.owner_name),creator_name:personName(row.creator_name)}:{}),stage_limit_minutes:kind==='orders'?null:stageLimit(kind==='proposals'?'proposal':'opportunity',row,limits)})),total:count.rows[0].total,page};
 }
@@ -139,6 +140,9 @@ export async function saveOpportunity(raw:any,actor:string){
  const accountChanged=!!old&&(String(old.customer_id??'')!==String(customer??'')||String(old.lead_id??'')!==String(lead??''));
  const proposals=old?(await c.query('SELECT id FROM crm_proposals WHERE opportunity_id=$1 FOR UPDATE',[id])).rows:[];
  const losing=!!old&&raw.status==='lost'&&old.status!=='lost';
+ const cancelling=!!old&&raw.status==='cancelled';
+ if(cancelling&&(await c.query("SELECT 1 FROM crm_proposals WHERE opportunity_id=$1 AND status IN ('won','converting') LIMIT 1",[id])).rows.length)throw new CrmError('Há uma proposta ganha ou em integração. Confira o pedido antes de cancelar a oportunidade.');
+ if(cancelling&&raw.confirmCancelProposals!==true)throw new CrmError('Confirme o cancelamento das propostas em aberto e o encerramento automático das tarefas vinculadas.');
  if(losing&&(await c.query("SELECT 1 FROM crm_proposals WHERE opportunity_id=$1 AND status IN ('won','converting') LIMIT 1",[id])).rows.length)throw new CrmError('Há uma proposta ganha ou em integração. Confira o pedido antes de marcar a oportunidade como perdida.');
  if(losing&&proposals.length&&raw.confirmLoseProposals!==true)throw new CrmError('Confirme que as propostas em aberto desta oportunidade também serão marcadas como perdidas.');
  const companyChanged=!!old&&Number(old.company_id)!==company;
@@ -174,12 +178,13 @@ export async function saveOpportunity(raw:any,actor:string){
  const originLead=lead || old?.lead_id || (accountChanged&&old?.customer_id?null:old?.origin_lead_id) || null;
  const args=[id,type,title,customer,client.name,company,raw.status??'open',text(raw.notes??'',10000,false,'Observações da oportunidade'),actor,JSON.stringify(commercial),lead,originLead];
  const row=(await c.query(old?`UPDATE crm_opportunities SET type_id=$2,title=$3,customer_id=$4,customer_name=$5,company_id=$6,status=$7,notes=$8,updated_by=$9,updated_at=now(),version=version+1,commercial=$10::jsonb,lead_id=$11,origin_lead_id=$12 WHERE id=$1 RETURNING *`:`INSERT INTO crm_opportunities(id,type_id,title,customer_id,customer_name,company_id,status,notes,created_by,updated_by,commercial,lead_id,origin_lead_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10::jsonb,$11,$12) RETURNING *`,args)).rows[0];
+ if(cancelling)await cancelOpportunityProposals(c,id,actor,cancellationReason!);
  if(losing)await loseOpportunityProposals(c,id,actor,loss?.reason);
  if(raw.sourceTaskId)await linkTaskOpportunity(c,raw.sourceTaskId,row.id,actor);
  if(sourceVisit)await transferVisitOpportunity(c,sourceVisit.visit,row,actor,sourceVisit.customer);
  else if(!old&&!raw.sourceTaskId&&row.status==='open')await createOpportunityTask(c,row,actor);
  if(old||sourceVisit||raw.sourceTaskId)await syncOpportunityTask(c,row,actor);
- if(raw.sourceTaskId)await c.query('SELECT refresh_commercial_task($1::uuid)',[row.id]);
+ if(raw.sourceTaskId||cancelling)await c.query('SELECT refresh_commercial_task($1::uuid)',[row.id]);
  if(row.status==='lost'&&(old?.status!=='lost'||!old?.commercial?.loss?.taskId)){
   row.commercial.loss=await createOpportunityLossTask(c,row,actor,loss!);
   await c.query('UPDATE crm_opportunities SET commercial=$2::jsonb WHERE id=$1',[id,JSON.stringify(row.commercial)]);

@@ -4,6 +4,7 @@ import { proposalCode } from "@/lib/crm/proposal-code";
 
 import { useEffect, useRef, useState } from "react";
 import { Mail, MessageCircle, CheckCheck, Download, Send } from "lucide-react";
+import { proposalDeliveryBlocker } from "@/lib/crm/proposal-delivery-blocker";
 import { crmApi } from "./crm-api";
 
 export default function CrmProposalDelivery({
@@ -17,7 +18,8 @@ export default function CrmProposalDelivery({
   onClose: () => void;
   onSent: () => Promise<void>;
 }) {
-  const ready = ["reviewed", "sent"].includes(proposal.workflow?.state);
+  const blocked = proposalDeliveryBlocker(proposal);
+  const ready = !blocked && ["reviewed", "sent"].includes(proposal.workflow?.state);
   const dialog = useRef<HTMLDialogElement>(null),
     working = useRef(false);
   const [busy, setBusy] = useState(false),
@@ -160,11 +162,11 @@ RJ Compressores`);
     >
       <h2>{prepared ? "Enviar via WhatsApp" : closingText("Enviar proposta ao cliente",!!proposal.closing)}</h2>
       {proposal.workflow?.state === "sent" && <p>O reenvio utiliza o mesmo PDF da revisão enviada, com os impostos originais.</p>}
-      {!ready && (
+      {!ready && !blocked && (
         <p>
           {closingText("Conclua a revisão na etapa Aguardando Envio antes de registrar ou enviar a\n          proposta ao cliente.",!!proposal.closing)}</p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {(blocked || error) && <p role="alert" className="crm-delivery-error">{blocked || error}</p>}
       {!prepared ? (
         <>
           <div className="crm-delivery-options">

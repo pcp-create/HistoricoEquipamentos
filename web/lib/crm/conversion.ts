@@ -20,6 +20,7 @@ async function recordResult(link:any,r:any,syncFiles=syncOrderFiles){
  const persisted=(await c.query('SELECT state,m8_id,message FROM service_order_submissions WHERE id=$1 FOR SHARE',[link.submission_id])).rows[0];
  if(persisted)r={...r,state:persisted.state,m8Id:persisted.m8_id,message:persisted.message};
  if(current?.state==='complete')r={...r,state:'complete',m8Id:current.order_id};
+ if(['partial','uncertain','rejected'].includes(r.state))await c.query(`INSERT INTO crm_events(opportunity_id,proposal_id,actor,action,details) SELECT opportunity_id,id,$2,'conversion_interrupted',$3::jsonb FROM crm_proposals WHERE id=$1`,[link.proposal_id,link.actor,JSON.stringify({link:link.id,state:r.state,step:r.nextItem,message:r.message})]);
  await c.query('UPDATE crm_order_links SET state=$2,order_id=$3,message=$4,updated_at=now() WHERE id=$1',[link.id,r.state,r.m8Id||null,r.message||null]);
  if(r.state==='complete'){
   const p=(await c.query("UPDATE crm_proposals SET status='won',version=version+1,updated_at=now(),updated_by=$2 WHERE id=$1 AND status<>'won' RETURNING opportunity_id",[link.proposal_id,link.actor])).rows[0];

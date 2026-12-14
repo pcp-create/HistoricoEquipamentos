@@ -8,7 +8,7 @@ for (const state of ["reviewed", "sent"]) test(`delivery chooser supports WhatsA
     stdin: {
       resolveDir: process.cwd(),
       loader: "tsx",
-      contents: `import React from 'react';import{createRoot}from'react-dom/client';import Delivery from './components/crm-proposal-delivery';createRoot(document.getElementById('root')).render(<Delivery proposal={{id:'p',number:1,version:1,workflow:{state:new URLSearchParams(location.search).get('state')||'reviewed'}}} onEmail={()=>window.email=true} onClose={()=>window.closedDialog=true} onSent={async()=>{window.sent=true}}/>);`,
+      contents: `import React from 'react';import{createRoot}from'react-dom/client';import Delivery from './components/crm-proposal-delivery';createRoot(document.getElementById('root')).render(<Delivery proposal={{id:'p',number:1,version:1,opportunity_number:137,opportunity_status:new URLSearchParams(location.search).get('opportunity')||'open',workflow:{state:new URLSearchParams(location.search).get('state')||'reviewed'}}} onEmail={()=>window.email=true} onClose={()=>window.closedDialog=true} onSent={async()=>{window.sent=true}}/>);`,
     },
     bundle: true,
     write: false,
@@ -85,6 +85,12 @@ for (const state of ["reviewed", "sent"]) test(`delivery chooser supports WhatsA
     expect(
       await page.evaluate(() => (window as any).openedUrl),
     ).toBeUndefined();
+    await page.goto("http://127.0.0.1:" + (server.address() as any).port + "?opportunity=cancelled");
+    await expect(page.getByRole("alert")).toContainText("A oportunidade OP-137 está cancelada");
+    await expect(page.getByRole("button", {name: /Proposta já enviada/})).toBeDisabled();
+    await expect(page.getByRole("button", {name: /Enviar via WhatsApp/})).toBeDisabled();
+    await expect(page.getByRole("button", {name: /Enviar via e-mail/})).toBeDisabled();
+    expect(await page.evaluate(() => (window as any).calls)).toEqual([]);
   } finally {
     await browser.close();
     await new Promise<void>((r) => server.close(() => r()));

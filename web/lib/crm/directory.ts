@@ -1,3 +1,4 @@
+import {crmListOrder} from './list-sort';
 import "server-only";
 import { database } from "../db";
 import { Forbidden } from "../auth";
@@ -9,6 +10,7 @@ export async function crmDirectory(
   page: number,
   actor: string,
   db: any = database(),
+  sort = "", direction = "asc",
 ) {
   if (
     !["leads", "customers", "contacts"].includes(kind) ||
@@ -40,7 +42,7 @@ export async function crmDirectory(
   if(kind === "customers") args.push(/^[\d\s./-]+$/.test(q) ? digits : '');
   const filtered = from + documentSearch;
   const [rows, total] = await Promise.all([
-    db.query(filtered + ` ORDER BY lower(name),id LIMIT 30 OFFSET $${args.length+1}`, [
+    db.query(filtered + ` ORDER BY ${crmListOrder(kind,sort,direction)} LIMIT 30 OFFSET $${args.length+1}`, [
       ...args,
       (page - 1) * 30,
     ]),

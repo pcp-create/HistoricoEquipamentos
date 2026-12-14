@@ -1,3 +1,4 @@
+import { proposalDeliveryBlocker } from "./proposal-delivery-blocker";
 import { crmProposalFilename } from "./proposal-filename-store";
 import { proposalCode } from "./proposal-code";
 import 'server-only';
@@ -46,6 +47,8 @@ const defaultEmailDeps={get:getProposal,render:proposalPdf,taxes:hydratePdfProdu
 export async function renderProposalDelivery(input:any,deps=defaultEmailDeps){
  const id=uuid(input?.id),expected=version(input?.version);
  const proposal=await deps.get(id);
+ const blocked=proposalDeliveryBlocker(proposal);
+ if(blocked)throw new CrmError(blocked);
  if(proposal.version!==expected||!['reviewed','sent'].includes(proposal.workflow?.state))throw new CrmError('A proposta deve estar revisada e atualizada antes do envio.');
  const db=database(),draft=proposal.document;
  if(proposal.workflow.state==='sent'){

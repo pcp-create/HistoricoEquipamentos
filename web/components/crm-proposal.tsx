@@ -7,6 +7,7 @@ import { proposalCode } from "@/lib/crm/proposal-code";
 
 import CrmProposalTiming from "./crm-proposal-timing";
 import CrmProposalPdf from "./crm-proposal-pdf";
+import {finishConversion} from "@/lib/crm/conversion-progress";
 import CrmProposalDelivery from "./crm-proposal-delivery";
 import CrmProposalEmail from "./crm-proposal-email";
 import OrderDetailLink from "./order-detail-link";
@@ -118,9 +119,8 @@ export default function CrmProposal({ id }: { id: string }) {
             },
       );
       activeLinkId=result.linkId||activeLinkId;
-      // Only explicit ready states advance. An uncertain result always needs human ERP verification.
-      while (result.state === "ready")
-        result = await crmApi("", { action: "advance", id: result.linkId });
+      // Continue confirmed steps and bounded definite refusals; never retry uncertain writes.
+      result = await finishConversion(result, linkId => crmApi("", { action: "advance", id: linkId }));
       if (result.state !== "complete" || result.attachmentsPending)
         setError(
           result.message ||
