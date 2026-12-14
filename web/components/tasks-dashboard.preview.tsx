@@ -1,4 +1,5 @@
 "use client";
+import TaskTiming from "./task-timing";
 import {taskCode} from "@/lib/tasks/task-code";
 import TaskProcessLink from "./task-process-link";
 import {taskProcessLinks} from "@/lib/tasks/process-link";
@@ -1710,6 +1711,7 @@ export default function TasksDashboard() {
                                   TAR-{taskCode(t)} · {t.title}
                                 </button>
                               </div>
+                              <TaskTiming task={t}/>
                               <p>{t.equipment_name}</p>
                               <small>{t.customer || "Não informado"}</small>
                               <small>{t.origin}</small>

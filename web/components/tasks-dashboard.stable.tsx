@@ -1,4 +1,5 @@
 "use client";
+import TaskTiming from "./task-timing";
 import {taskCode} from "@/lib/tasks/task-code";
 import ModuleHeaderActions from "./module-header-actions";
 import {useSessionAccess} from "./session-access";
@@ -1634,6 +1635,7 @@ export default function TasksDashboard() {
                                   TAR-{taskCode(t)} · {t.title}
                                 </button>
                               </div>
+                              <TaskTiming task={t}/>
                               <p>{t.equipment_name}</p>
                               <small>{t.customer || "Não informado"}</small>
                               <small>{t.origin}</small>

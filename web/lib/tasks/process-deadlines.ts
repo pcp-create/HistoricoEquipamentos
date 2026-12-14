@@ -22,11 +22,11 @@ export async function hydrateProcessDeadlines(db:any,tasks:any[]){
  const limits=settings.rows[0]?.limits||{};
  for(const task of managed){
   task.process_deadline_managed=true;task.due_at=null;task.due_date=null;task.deadline_start_unknown=false;
-  if(task.status==='completed')continue;
+
   const ps=task.processes||[];let deadlines:{at:string;clock:string}[]=[];
   const os=ps.filter((p:any)=>p.kind==='order');
   if(os.length){
-   for(const process of os){const row=orders.rows.find((o:any)=>o.id===process.id);if(!row||['Processado','Processada','Cancelado','Cancelada'].includes(row.status))continue;
+   for(const process of os){const row=orders.rows.find((o:any)=>o.id===process.id);if(!row)continue; task.stage_since=row.entered_at;task.stage_start_unknown=row.historical_start_unknown;if(['Processado','Processada','Cancelado','Cancelada'].includes(row.status))continue;
     const due=processDeadline(row.entered_at,row.limit_minutes,row.clock||'business');if(due){deadlines.push({at:due,clock:row.clock||'business'});task.deadline_start_unknown ||= row.historical_start_unknown;}
    }
   }else{
@@ -34,9 +34,10 @@ export async function hydrateProcessDeadlines(db:any,tasks:any[]){
    const ownProposal=commercialSource(task.source_key).proposalId;
    const process=ps.find((p:any)=>p.kind==='proposal'&&p.id===ownProposal)||active.at(-1)||ps.filter((p:any)=>p.kind==='proposal').at(-1)||ps.find((p:any)=>p.kind==='opportunity');
    if(process){const kind=process.kind as 'proposal'|'opportunity';const row=(kind==='proposal'?proposals:opportunities).rows.find((r:any)=>r.id===process.id);
-    if(row){const due=processDeadline(row.stage_since,stageLimit(kind,row,limits),kind==='proposal'&&row.status==='negotiation'?'elapsed':'business');if(due)deadlines=[{at:due,clock:kind==='proposal'&&row.status==='negotiation'?'elapsed':'business'}];}
+    if(row){task.stage_since=row.stage_since;task.stage_start_unknown=false;const due=processDeadline(row.stage_since,stageLimit(kind,row,limits),kind==='proposal'&&row.status==='negotiation'?'elapsed':'business');if(due)deadlines=[{at:due,clock:kind==='proposal'&&row.status==='negotiation'?'elapsed':'business'}];}
    }else{const visit=visits.rows.find((v:any)=>ps.some((p:any)=>p.kind==='visit'&&p.id===v.id));if(visit?.status==='scheduled'&&visit.scheduled_at)deadlines=[{at:new Date(visit.scheduled_at).toISOString(),clock:'elapsed'}];}
   }
+  if(task.status==='completed')continue;
   const first=deadlines.sort((a,b)=>a.at.localeCompare(b.at))[0];task.due_at=first?.at||null;task.deadline_clock=first?.clock||null;task.due_date=deadlineDay(task.due_at);
  }
 }

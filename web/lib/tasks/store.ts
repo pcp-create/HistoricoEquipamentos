@@ -1,3 +1,4 @@
+import {hydrateTaskTiming} from "./timing-store";
 import {hydrateProcessDeadlines} from "./process-deadlines";
 import {completeBilledOpportunityTasks} from '../crm/canonical-task';
 import {commercialStageName} from './process-flow';
@@ -270,6 +271,7 @@ export async function listTasks(p: URLSearchParams, user: AuthUser) {
   const visibleRows=administrator ? rows : rows.map(t => !canViewTask(t,user.email) ? restrictedTaskSummary(t) : t);
   await taskProposalLinks(db,visibleRows,user.email);
   await hydrateTaskProcesses(db,visibleRows,user.email);
+  await hydrateTaskTiming(db,visibleRows);
   await hydrateProcessDeadlines(db,visibleRows);
   return {
     tasks: visibleRows,
@@ -289,7 +291,7 @@ export async function taskDetail(id: string, user?: AuthUser) {
     )
   ).rows[0];
   if (!task) throw new TaskInputError("Tarefa não encontrada.");
-  if(user){await taskProposalLinks(db,[task],user.email);await hydrateTaskProcesses(db,[task],user.email);await hydrateProcessDeadlines(db,[task]);}
+  if(user){await taskProposalLinks(db,[task],user.email);await hydrateTaskProcesses(db,[task],user.email);await hydrateTaskTiming(db,[task]);await hydrateProcessDeadlines(db,[task]);}
   const notes = (
     await db.query(
       "SELECT * FROM web_task_notes WHERE task_id=$1 ORDER BY created_at DESC,id DESC",

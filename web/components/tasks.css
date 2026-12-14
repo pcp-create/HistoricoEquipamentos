@@ -1060,3 +1060,8 @@
 .task-kanban-card-overdue .task-title { color: #b42318; }
 
 .tasks-page .task-overdue-toggle[aria-pressed="true"] { color: #b42318; border-color: #d92d20; background: #fff5f4; }
+
+.task-timing { display:flex; align-items:center; flex-wrap:wrap; gap:14px; margin:4px 0; font-size:12px; font-weight:600; line-height:1.5; font-variant-numeric:tabular-nums; }
+.task-timing > span { display:inline-flex; align-items:center; gap:5px; color:#456582; white-space:nowrap; }
+.task-timing > .task-stage-time { color:#875709; }
+.task-timing svg { flex-shrink:0; }
