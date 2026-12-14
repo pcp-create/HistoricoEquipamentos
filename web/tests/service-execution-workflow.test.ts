@@ -101,6 +101,8 @@ test("execution handoffs preserve one task; releases, customer sends and approva
  CREATE TABLE web_service_checklist_photos(id bigint,operation_id uuid,content bytea);
  INSERT INTO web_user_access(email,display_name,phone,role,job_title,updated_by) VALUES('planner@test.com','Planejador','5547999999999','user','Planejador','test'),('tech@test.com','Técnico','5547999999998','user','Técnico','test'),('budget@test.com','Orçamentista','5547999999997','user','Orçamentista','test');
  INSERT INTO web_service_schedules(company_id,order_id,created_by) VALUES(1,100,'planner@test.com');`);
+    await db.exec("CREATE FUNCTION reconcile_commercial_processes() RETURNS integer LANGUAGE sql AS 'SELECT 0';CREATE TABLE crm_stage_limit_settings(id int,limits jsonb);CREATE TABLE web_service_flow_periods(company_id int,order_id bigint,entered_at timestamptz,exited_at timestamptz,historical_start_unknown boolean);CREATE TABLE web_service_flow_deadlines(flow_status_id bigint,limit_minutes int,clock text);CREATE TABLE crm_closings(company_id int,order_id bigint,task_id bigint,proposal_id uuid,state text);ALTER TABLE m8_ordens_servico ADD COLUMN status text DEFAULT 'Pendente',ADD COLUMN status_lancamento_nome text,ADD COLUMN status_lancamento_id bigint;");
+    await db.exec(readFileSync('sql/160_order_task_hierarchy.sql','utf8'));
     const schedule = (await query<any>("SELECT * FROM web_service_schedules"))
         .rows[0],
       id = randomUUID();
@@ -160,6 +162,8 @@ test("execution handoffs preserve one task; releases, customer sends and approva
       "tech@test.com",
     );
     const operationTaskVersion=(await query<any>('SELECT version FROM web_tasks WHERE id=$1',[taskId])).rows[0].version;
+    const parentTask=(await query<any>('SELECT p.* FROM web_tasks t JOIN web_tasks p ON p.id=t.parent_task_id WHERE t.id=$1',[taskId])).rows[0];
+    await assert.rejects(updateTask({id:String(parentTask.id),version:parentTask.version,action:'move',column:'completed'},{email:'planner@test.com'} as any),/tarefa principal/);
     await assert.rejects(updateTask({id:taskId,version:operationTaskVersion,action:'move',column:'completed'},{email:'tech@test.com'} as any),/automaticamente/);
     await assert.rejects(updateTask({id:taskId,version:operationTaskVersion,action:'reopen'},{email:'tech@test.com'} as any),/automaticamente/);
     // Recalling a sent operation preserves data, moves its task to planning and hides it from the portal.
@@ -219,7 +223,7 @@ test("execution handoffs preserve one task; releases, customer sends and approva
       const extra=(await query<any>("INSERT INTO web_service_operations(id,schedule_id,position,document,status,updated_by,sent_at) VALUES($1,1,$2,$3,'awaiting_execution','planner@test.com',now()) RETURNING *",[randomUUID(),position,JSON.stringify({responsible:'tech@test.com',description:'Operação adicional'})])).rows[0];
       await handoffOperation(db,extra,schedule,'planner@test.com','execution');
     }
-    assert.equal((await query("SELECT * FROM web_tasks")).rows.length,6);
+    assert.equal((await query("SELECT * FROM web_tasks WHERE parent_task_id IS NOT NULL")).rows.length,6);
     assert.equal((await query("SELECT * FROM web_service_notifications WHERE source_key LIKE 'schedule-dispatch:%'")).rows.length,1);
     assert.equal((await query("SELECT * FROM web_task_notifications")).rows.length,0,'no per-operation or follower WhatsApp');
     // Another technician on the same OS receives their own single notice.
@@ -270,7 +274,7 @@ test("execution handoffs preserve one task; releases, customer sends and approva
     assert.equal((await query("SELECT * FROM web_task_notifications")).rows.length,0);
     await query("INSERT INTO web_task_notifications(task_id,task_version,recipient) SELECT id,version,assigned_to FROM web_tasks WHERE id=$1",[taskId]);
     assert.deepEqual(await claimNotifications('https://rjcompressores.app'),[],'legacy operation and planner/follower copies are not delivered');
-    assert.equal((await query("SELECT * FROM web_tasks")).rows.length, 1);
+    assert.equal((await query("SELECT * FROM web_tasks WHERE parent_task_id IS NOT NULL")).rows.length, 1);
     await assert.rejects(
       releaseSchedule(
         db,
@@ -318,7 +322,7 @@ test("execution handoffs preserve one task; releases, customer sends and approva
       "billing",
       "budget@test.com",
     );
-    assert.equal((await query("SELECT * FROM web_tasks")).rows.length, 1);
+    assert.equal((await query("SELECT * FROM web_tasks WHERE parent_task_id IS NOT NULL")).rows.length, 1);
     assert.equal(
       (
         await query<any>("SELECT assigned_to FROM web_tasks WHERE id=$1", [

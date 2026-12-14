@@ -1,23 +1,42 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
 import {primaryOrderTask} from '../lib/crm/order-process-task';
-test('closing chooses the principal commercial task, excludes review tasks and refuses ambiguity',async()=>{
+import {taskCode} from '../lib/tasks/task-code';
+import {manuallyCompletableTask} from '../lib/tasks/completion-policy';
+test('OS parent is independent from reviewed operations, stable and reused by closing',async()=>{
  const db=new PGlite();try{
- await db.exec(`CREATE TABLE web_tasks(id bigint,source_key text,order_company int,order_id bigint);
- CREATE TABLE crm_order_links(proposal_id uuid,company_id int,order_id bigint);
+ await db.exec(`CREATE ROLE anon;CREATE ROLE authenticated;
+ CREATE TABLE web_user_access(email text,enabled boolean);
+ CREATE TABLE web_tasks(id bigserial PRIMARY KEY,source_key text,cycle text,origin text,title text,equipment_name text,customer text,source_status text,priority text,assigned_to text,created_by text,updated_by text,order_company integer,order_id bigint,order_number text,status text,source_resolved boolean,completed_at timestamptz,updated_at timestamptz,version int DEFAULT 1);
+ CREATE TABLE m8_ordens_servico(company_id integer,id_m8 bigint,numero_sequencia bigint,equipamento text,cliente_nome text,status_lancamento_nome text,status text);
+ CREATE TABLE crm_closings(company_id integer,order_id bigint,task_id bigint);
+ CREATE TABLE crm_order_links(company_id integer,order_id bigint,proposal_id uuid);
  CREATE TABLE crm_proposals(id uuid,opportunity_id uuid);
  CREATE TABLE crm_task_opportunities(task_id bigint,opportunity_id uuid);
- CREATE TABLE crm_closings(task_id bigint);
- INSERT INTO web_tasks VALUES(1,'manual:schedule-operation:first',1,100),(2,'manual:order-report-task:review',1,100),(3,'manual:schedule-operation:other-company',2,100);`);
- assert.equal((await primaryOrderTask(db,1,'100')).id,1);
- await db.exec("INSERT INTO web_tasks VALUES(4,'manual:schedule-operation:second',1,100)");
- await assert.rejects(primaryOrderTask(db,1,'100'),/mais de uma/);
- const opportunity='11111111-1111-4111-8111-111111111111',proposal='22222222-2222-4222-8222-222222222222';
- await db.query('INSERT INTO crm_proposals VALUES($1,$2)',[proposal,opportunity]);await db.query('INSERT INTO crm_order_links VALUES($1,1,100)',[proposal]);
- await db.query("INSERT INTO web_tasks VALUES(5,'manual:crm-opportunity:'||$1::text,1,100)",[opportunity]);
- assert.equal((await primaryOrderTask(db,1,'100')).id,5);
- await db.exec('INSERT INTO crm_closings VALUES(5)');
- await assert.rejects(primaryOrderTask(db,1,'100'),/outro fechamento/);
+ CREATE TABLE web_service_operations(id uuid,schedule_id bigint,position int,sent_at timestamptz,status text,document jsonb);
+ CREATE TABLE web_service_schedules(id bigint,company_id integer,order_id bigint,created_by text);
+ CREATE TABLE web_service_operation_workflows(operation_id uuid PRIMARY KEY,task_id bigint,planner text,phase text);
+ CREATE TABLE web_task_notes(task_id bigint,title text,description text,automatic boolean,created_by text,created_name text);
+ INSERT INTO m8_ordens_servico VALUES(1,15736,15736,'Compressor','Cliente','Conferido','Pendente');
+ INSERT INTO web_service_schedules(id,company_id,order_id) VALUES(1,1,15736);
+ CREATE FUNCTION reconcile_commercial_processes() RETURNS integer LANGUAGE sql AS 'SELECT 0';
+ INSERT INTO web_service_operations(id,schedule_id,position) VALUES('11111111-1111-4111-8111-111111111111',1,2),('22222222-2222-4222-8222-222222222222',1,1);
+ INSERT INTO web_tasks(source_key,order_company,order_id,status,title) VALUES('manual:schedule-operation:11111111-1111-4111-8111-111111111111',1,15736,'completed','Operação 2'),('manual:schedule-operation:22222222-2222-4222-8222-222222222222',1,15736,'completed','Operação 1');`);
+ await db.exec(readFileSync('sql/160_order_task_hierarchy.sql','utf8'));
+ const parent=await primaryOrderTask(db,1,'15736');
+ assert.equal(parent.status,'not_started');assert.equal(parent.parent_task_id,null);
+ const children=(await db.query<any>('SELECT * FROM web_tasks WHERE parent_task_id=$1 ORDER BY operation_position',[parent.id])).rows;
+ assert.equal(children.length,2);assert.deepEqual(children.map(t=>t.status),['completed','completed']);
+ assert.deepEqual(children.map(taskCode),[`${parent.id}/01`,`${parent.id}/02`]);
+ assert.equal((await primaryOrderTask(db,1,'15736')).id,parent.id);
+ assert.equal(manuallyCompletableTask(parent),false);
+ await db.exec("UPDATE m8_ordens_servico SET status_lancamento_nome='Liberado para Faturamento'");
+ assert.equal((await primaryOrderTask(db,1,'15736')).status,'not_started');
+ await db.exec("UPDATE m8_ordens_servico SET status='Processado'");
+ assert.equal((await primaryOrderTask(db,1,'15736')).status,'completed');
+ await db.query('INSERT INTO crm_closings VALUES(1,15736,$1)',[parent.id]);
+ await assert.rejects(primaryOrderTask(db,1,'15736'),/outro fechamento/);
  }finally{await db.close()}
 });

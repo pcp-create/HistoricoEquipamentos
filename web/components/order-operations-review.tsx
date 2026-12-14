@@ -6,12 +6,14 @@ import ChecklistAlertReview, {type AlertTaskDraft} from "./checklist-alert-revie
 import {orderChecklistAlerts,orderAlertDocument,orderReviewSignature,reviewedOrderOperations} from "@/lib/service-scheduling/order-review";
 import {pendingChecklistAlerts,validateAlertTaskGroups} from "@/lib/service-scheduling/checklist-alerts";
 import ActionNotice from "./action-notice";
+import OrderTaskWindow from "./order-task-window";
 import OperationReviewWindow from "./operation-review-window";
 import { operationNumber } from "@/lib/service-scheduling/operation-number";
 import { statusNames } from "@/lib/service-scheduling/model";
 
 export default function OrderOperationsReview({data,busy,error,mutate,onClose,dirtyOperations}:any) {
   const operations = [...(data.operations || [])].sort((a,b)=>Number(a.position)-Number(b.position));
+  const [closingOpen,setClosingOpen]=useState(false);
   const [selected,setSelected] = useState<string>(operations[0]?.id || '');
   const [tab,setTab]=useState("operations");
   const [alertTasks,setAlertTasks]=useState<AlertTaskDraft[]>([]);
@@ -73,6 +75,7 @@ export default function OrderOperationsReview({data,busy,error,mutate,onClose,di
       {excluded.length>0&&<p className="alert-task-summary" role="status">Operações {excluded.map(o=>operationNumber(o.position)).join(', ')} pendentes: não serão incluídas no relatório anexado às tarefas. Somente as operações revisadas serão anexadas.</p>}
       <ChecklistAlertReview scope="order"  alerts={alerts} document={alertDocument} editable={data.canEditSettings&&!concluded} busy={busy||hasPendingEdits} users={data.users||[]} value={alertTasks} onChange={value=>{setAlertTasks(value);if(value.length||pendingEdits.current.size)dirtyOperations.add(dirtyKey);else dirtyOperations.delete(dirtyKey);}}/>
     </section>
+    {closingOpen&&<OrderTaskWindow data={data} orderReview={{signature:orderReviewSignature(operations),alertTasks}} onClose={()=>setClosingOpen(false)} onCompleted={()=>{setAlertTasks([]);dirtyOperations.delete(dirtyKey);onClose();}}/>}
     <footer className="operation-review-footer order-review-finalize">
       {concluded?<strong>Revisão registrada. As tarefas incluem somente os relatórios das operações revisadas.</strong>:<>
         {excluded.length>0&&<span>{excluded.length} operação(ões) pendente(s) ficará(ão) fora do relatório anexo.</span>}
@@ -80,6 +83,7 @@ export default function OrderOperationsReview({data,busy,error,mutate,onClose,di
         {pending.length>0&&<span>{pending.length} alerta(s) aguardando atribuição na aba Alertas da OS.</span>}
         {data.canEditSettings&&<button type="button" disabled={busy||!reviewed.length||invalidTasks||hasPendingEdits} onClick={async()=>{const saved=await mutate({action:'order_review',signature:orderReviewSignature(operations),alertTasks});if(saved){setAlertTasks([]);dirtyOperations.delete(dirtyKey);}}}><CheckCheck size={16}/>Concluir revisão da OS</button>}
       </>}
+      {data.canEditSettings&&<button type="button" disabled={busy||!operations.length||excluded.length>0||invalidTasks||hasPendingEdits} onClick={()=>setClosingOpen(true)}><CheckCheck size={16}/>Concluir revisão e gerar fechamento</button>}
     </footer>
   </dialog>,document.body);
 }

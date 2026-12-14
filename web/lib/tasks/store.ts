@@ -349,8 +349,11 @@ export async function taskDetail(id: string, user?: AuthUser) {
         suffix,
     );
   }
+  const children=(await db.query('SELECT id,parent_task_id,operation_position,title,status,restricted,assigned_to,followers FROM web_tasks WHERE parent_task_id=$1 ORDER BY operation_position,id',[id])).rows;
+  const admin=await taskAdministrator(user?.email,db);
+  task.operation_tasks=children.filter(t=>canViewTask(t,user?.email,admin)).map(({id,parent_task_id,operation_position,title,status})=>({id,parent_task_id,operation_position,title,status}));
   const completionAccess=taskCompletionAccess(task,user?.email||'',(await database().query('SELECT * FROM web_user_access WHERE email=$1',[user?.email])).rows[0]);
-  if(opportunityTask(task))completionAccess.canComplete=false;
+  if(opportunityTask(task)||task.source_key?.startsWith('manual:order-process:'))completionAccess.canComplete=false;
   return { ...completionAccess, task, notes, attachments, notifications, approvalCorrection:task.task_type==='approval'?(await database().query("SELECT id::text FROM web_tasks t WHERE to_jsonb(t)->>'approval_parent_id'=$1::text",[id])).rows[0]?.id:null, canRetryApproval:task.task_type==='approval'&&task.approval_state==='rejected'&&task.created_by===user?.email, canDecideApproval: task.task_type === "approval" && task.approval_state === "pending" && task.assigned_to === user?.email, canCloseApproval: !lossAnalysisTask(task) && task.task_type === "approval" && task.approval_state !== "pending" && task.created_by === user?.email && task.status !== "completed" };
 }
 export async function updateTask(body: any, user: AuthUser, transaction?: PoolClient) {
@@ -386,6 +389,7 @@ export async function updateTask(body: any, user: AuthUser, transaction?: PoolCl
       throw new TaskConflict(
         "A tarefa foi atualizada. Recarregue antes de salvar.",
       );
+    if(t.source_key?.startsWith('manual:order-process:')&&(body.action==='reopen'||body.action==='approval_close'||body.action==='move'&&body.column==='completed'||body.status==='completed'))throw new TaskInputError('A tarefa principal acompanha a OS e só é concluída automaticamente quando a OS é Processada.');
     if(orderClosingTask(t)&&(body.action==='reopen'||body.action==='approval_close'||body.action==='move'&&body.column==='completed'||body.status==='completed'||'dueDate' in body||'due_date' in body||'due_at' in body))throw new TaskInputError('Efetuar Fechamento tem prazo de 2 dias úteis e só é concluída automaticamente quando a OS é Processada.');
     if(['reopen','approval_close'].includes(body.action)||body.action==='move'&&body.column==='completed'){
       const linked=(await c.query('SELECT 1 FROM crm_task_opportunities WHERE task_id=$1',[id])).rows.length;

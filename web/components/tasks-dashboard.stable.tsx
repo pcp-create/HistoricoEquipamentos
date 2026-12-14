@@ -1,4 +1,5 @@
 "use client";
+import {taskCode} from "@/lib/tasks/task-code";
 import ModuleHeaderActions from "./module-header-actions";
 import {useSessionAccess} from "./session-access";
 import ActionNotice from "./action-notice";
@@ -318,7 +319,7 @@ export function TaskDrawer({
       <header>
         <div>
           <div className="task-header-meta">
-            <small>TAREFA · TAR-{id}</small>
+            <small>TAREFA · TAR-{t?taskCode(t):id}</small>
             {t && (
               <span
                 className={`task-progress-badge task-progress-${t.status}`}
@@ -800,7 +801,7 @@ export default function TasksDashboard() {
         ? status === "all" || t.status !== "completed"
         : taskColumn(t) === status) &&
       (!query ||
-        matchesSearch(`${t.id} ${t.title} ${t.equipment_name} ${t.customer} ${t.origin} ${t.assignee_name || ""}`
+        matchesSearch(`${t.id} TAR-${taskCode(t)} ${t.title} ${t.equipment_name} ${t.customer} ${t.origin} ${t.assignee_name || ""}`
           .toLocaleLowerCase("pt-BR"), query.toLocaleLowerCase("pt-BR"))),
   );
   // Completed tasks remain below open tasks in every ordering.
@@ -1630,7 +1631,7 @@ export default function TasksDashboard() {
                                   className="task-link"
                                   onClick={() => open(t.id)}
                                 >
-                                  TAR-{t.id} · {t.title}
+                                  TAR-{taskCode(t)} · {t.title}
                                 </button>
                               </div>
                               <p>{t.equipment_name}</p>
@@ -1738,7 +1739,7 @@ export default function TasksDashboard() {
                             className="task-link"
                             onClick={() => open(t.id)}
                           >
-                            TAR-{t.id} · {t.title}
+                            TAR-{taskCode(t)} · {t.title}
                           </button>
                           <small>{t.equipment_name}</small>
                           <small>{t.customer}</small>
@@ -1818,7 +1819,7 @@ export default function TasksDashboard() {
                               key={t.id}
                               onClick={() => open(t.id)}
                             >
-                              TAR-{t.id} · {t.equipment_name}
+                              TAR-{taskCode(t)} · {t.equipment_name}
                               <small>
                                 <TaskStatus task={t} />
                               </small>
@@ -1834,7 +1835,7 @@ export default function TasksDashboard() {
                   .map((t: any) => (
                     <p key={t.id}>
                       <button onClick={() => open(t.id)}>
-                        TAR-{t.id} · {t.title}
+                        TAR-{taskCode(t)} · {t.title}
                       </button>
                     </p>
                   ))}
@@ -1951,7 +1952,7 @@ export function EquipmentTaskLinks({
             open(t.id);
           }}
         >
-          TAR-{t.id} · <TaskStatus task={t} />
+          TAR-{taskCode(t)} · <TaskStatus task={t} />
         </a>
       ))}
       <a href={"/tarefas?equipment=" + encodeURIComponent(equipment)}>

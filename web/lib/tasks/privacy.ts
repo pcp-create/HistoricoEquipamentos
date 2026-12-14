@@ -20,7 +20,7 @@ export async function assertTaskAccess(id: string, email?: string, db: Pick<Pool
   if (task && !canViewTask(task,email,await taskAdministrator(email, db))) throw new Forbidden();
 }
 export function restrictedTaskSummary(task: any) {
-  return { id: task.id, restricted: true, redacted: true, title: "Tarefa restrita", status: task.status,
+  return { id: task.id, parent_task_id:task.parent_task_id, operation_position:task.operation_position, restricted: true, redacted: true, title: "Tarefa restrita", status: task.status,
     kanban_column: taskColumn(task), source_key: "manual:restricted", priority: "normal",
     due_date: null, assigned_to: null, assignee_name: task.assignee_name || null, origin: "Tarefa restrita", equipment_name: "", customer: "" };
 }

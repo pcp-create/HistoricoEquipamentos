@@ -7,7 +7,7 @@ import {closingAwareProposalStatusSql} from '../crm/stage-sql';
 export async function hydrateTaskProcesses(db:any,tasks:any[],email:string){
  const visible=tasks.filter(t=>!t.redacted);
  if(!visible.length)return;
- const links=(await db.query(`SELECT task_id::text,opportunity_id::text FROM crm_task_opportunities WHERE task_id=ANY($1::bigint[]) UNION SELECT cl.task_id::text,p.opportunity_id::text FROM crm_closings cl JOIN crm_proposals p ON p.id=cl.proposal_id WHERE cl.task_id=ANY($1::bigint[]) UNION SELECT t.id::text,p.opportunity_id::text FROM web_tasks t JOIN crm_order_links l ON l.order_id=t.order_id AND l.company_id=t.order_company JOIN crm_proposals p ON p.id=l.proposal_id WHERE t.id=ANY($1::bigint[]) AND t.source_key NOT LIKE 'manual:order-report-task:%'`,[visible.map(t=>String(t.id))])).rows;
+ const links=(await db.query(`SELECT task_id::text,opportunity_id::text FROM crm_task_opportunities WHERE task_id=ANY($1::bigint[]) UNION SELECT cl.task_id::text,p.opportunity_id::text FROM crm_closings cl JOIN crm_proposals p ON p.id=cl.proposal_id WHERE cl.task_id=ANY($1::bigint[]) UNION SELECT t.id::text,p.opportunity_id::text FROM web_tasks t JOIN crm_order_links l ON l.order_id=t.order_id AND l.company_id=t.order_company JOIN crm_proposals p ON p.id=l.proposal_id WHERE t.id=ANY($1::bigint[]) AND t.source_key NOT LIKE 'manual:order-report-task:%' AND t.source_key NOT LIKE 'manual:schedule-operation:%'`,[visible.map(t=>String(t.id))])).rows;
  const visitIds=visible.map(t=>nativeProcess(t)).filter(p=>p?.kind==='visit').map(p=>p!.id);
  const visits=visitIds.length?(await db.query('SELECT v.id::text,v.status,p.name purpose FROM web_sales_visits v LEFT JOIN web_sales_visit_purposes p ON p.id=v.purpose_id WHERE v.id=ANY($1::uuid[])',[visitIds])).rows:[];
  const sources=visible.map(t=>({task:t,...commercialSource(t.source_key),linked:links.filter((l:any)=>l.task_id===String(t.id)).map((l:any)=>l.opportunity_id)}));
@@ -34,7 +34,7 @@ export async function hydrateTaskProcesses(db:any,tasks:any[],email:string){
   const native=nativeProcess(s.task);
   if(native&&!currentClosing){if(native.kind==='visit')native.stage=visits.find((v:any)=>v.id===native.id)?.purpose||visits.find((v:any)=>v.id===native.id)?.status||native.stage;else if(native.stage==='reviewed')native.stage='reviewed_operation';s.task.processes.unshift(native);s.task.process_managed=true;}
   const independentReport=s.task.source_key?.startsWith("manual:order-report-task:")&&!ids.length&&!s.proposalId;
-  const taskOrders=currentClosing&&!['order','won'].includes(currentClosing.stage)?[]:independentReport?[]:orders.filter((order:any)=>ps.some((p:any)=>p.id===order.proposal_id)||
+  const taskOrders=native?.kind==='operation'?[]:currentClosing&&!['order','won'].includes(currentClosing.stage)?[]:independentReport?[]:orders.filter((order:any)=>ps.some((p:any)=>p.id===order.proposal_id)||
     (!s.task.source_key?.startsWith("manual:order-report-task:")&&String(order.order_id)===String(s.task.order_id)&&Number(order.company_id)===Number(s.task.order_company)));
   const uniqueOrders=[...new Map(taskOrders.map((order:any)=>[`${order.company_id}:${order.order_id}`,order])).values()] as any[];
   s.task.order_flows=uniqueOrders.map(order=>({id:order.flow_id||'unknown',name:order.flow_name}));
@@ -51,7 +51,7 @@ export async function hydrateTaskProcesses(db:any,tasks:any[],email:string){
 }
 export async function taskHasCommercialProcess(db:any,task:any){
  const source=commercialSource(task.source_key);
- if(task.source_key?.startsWith('manual:merged-process:')||source.opportunityId||source.proposalId||nativeProcess(task))return true;
+ if(task.source_key?.startsWith('manual:order-process:')||task.source_key?.startsWith('manual:merged-process:')||source.opportunityId||source.proposalId||nativeProcess(task))return true;
  if(task.source_key?.startsWith("manual:order-report-task:"))return !!(await db.query("SELECT 1 FROM crm_task_opportunities WHERE task_id=$1",[task.id])).rows.length;
  return !!(await db.query(`SELECT 1 FROM crm_task_opportunities WHERE task_id=$1 UNION ALL SELECT 1 FROM web_tasks t JOIN crm_order_links l ON l.order_id=t.order_id AND l.company_id=t.order_company WHERE t.id=$1`,[task.id])).rows.length;
 }

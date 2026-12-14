@@ -1,5 +1,4 @@
 import "server-only";
-import {opportunityProcessTask} from "../crm/canonical-task";
 import {queueServiceMessage} from "./notifications";
 import {PUBLIC_SYSTEM_URL} from "../public-url";
 import {companyName} from "../company-names";
@@ -67,16 +66,7 @@ export async function handoffOperation(
     billing: "Liberado para faturamento",
   };
   const description = `${titles[phase]}. OS ${order?.number || schedule.order_id}, operação ${operation.position}. ${operation.document.description || ""}${phase === "execution" ? " · Data: " + (operation.document.date || "A confirmar") + " " + (operation.document.time || "") : ""}`;
-  const commercial=(await c.query("SELECT DISTINCT p.opportunity_id FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id WHERE l.company_id=$1 AND l.order_id=$2 AND l.order_id IS NOT NULL",[schedule.company_id,schedule.order_id])).rows;
-  if(commercial.length===1){
-    const process=await opportunityProcessTask(c,commercial[0].opportunity_id);
-    if(process){
-      await c.query("SELECT refresh_commercial_task($1::uuid)",[commercial[0].opportunity_id]);
-      await c.query("INSERT INTO web_task_notes(task_id,title,description,automatic,created_by,created_name) VALUES($1,$2,$3,true,$4,'Sistema')",[process.id,titles[phase],description,actor]);
-      if(notifyExecution&&phase==='execution'&&operation.sent_at)await queueServiceMessage(c,`schedule-dispatch:${schedule.id}:${assigned}`,`📋 OS ${order?.number||schedule.order_id} incluída na programação. Confira as operações no Portal Técnico: ${PUBLIC_SYSTEM_URL}/tecnico`,{recipient:assigned});
-      return String(process.id);
-    }
-  }
+  const parentTaskId=(await c.query('SELECT ensure_order_process_task($1::integer,$2::bigint,$3) id',[schedule.company_id,schedule.order_id,actor])).rows[0].id;
   let taskId = old?.task_id;
   if (!taskId) {
     taskId = (
@@ -114,6 +104,7 @@ export async function handoffOperation(
       [operation.id, phase],
     );
   }
+  await c.query('UPDATE web_tasks SET parent_task_id=$2,operation_position=$3 WHERE id=$1',[taskId,parentTaskId,operation.position]);
   if(['reviewed','internal','billing'].includes(phase))await c.query("UPDATE web_tasks SET status='completed',source_resolved=true,completed_at=COALESCE(completed_at,now()),kanban_column=NULL WHERE id=$1",[taskId]);
   await c.query(
     "INSERT INTO web_task_notes(task_id,title,description,automatic,created_by,created_name) VALUES($1,$2,$3,true,$4,COALESCE((SELECT display_name FROM web_user_access WHERE email=$4),$4))",

@@ -5,7 +5,7 @@ import {createPortal} from 'react-dom';
 import {X,Plus} from 'lucide-react';
 import {apiFetch} from '@/lib/client-api-cache';
 import AutoResizeTextarea from './auto-resize-textarea';
-export default function OrderTaskWindow({data,onClose,operation}:any){
+export default function OrderTaskWindow({data,onClose,operation,orderReview,onCompleted}:any){
  const dialog=useRef<HTMLDialogElement>(null),requestId=useRef(''),submitting=useRef(false);
  const [assignedTo,setAssignedTo]=useState(''),[description,setDescription]=useState(''),[reportMode,setReportMode]=useState('complete');
  const [taskType,setTaskType]=useState('standard');
@@ -14,11 +14,11 @@ export default function OrderTaskWindow({data,onClose,operation}:any){
  const operations=(operation?[operation]:data.operations||[]).filter((o:any)=>o.status!=='cancelled'&&(o.document.checklistId||o.document.checklistRun));
  const ready=operations.length>0&&operations.every((o:any)=>['reviewed','completed'].includes(o.status)&&o.document.checklistRun);
  useEffect(()=>{requestId.current=crypto.randomUUID();const el=dialog.current!;const overflow=document.body.style.overflow;el.showModal();document.body.style.overflow='hidden';return()=>{el.close();document.body.style.overflow=overflow;};},[]);
- useEffect(()=>{const c=new AbortController();apiFetch('/api/service-scheduling/order-task',{signal:c.signal,cache:'reload'}).then(async r=>{const body=await r.json();if(!r.ok)throw Error(body.error);if(!c.signal.aborted)setActions(body.actions||[]);}).catch(e=>{if(!c.signal.aborted)setError(e.message);}).finally(()=>{if(!c.signal.aborted)setLoadingActions(false);});return()=>c.abort();},[]);
+ useEffect(()=>{const c=new AbortController();apiFetch('/api/service-scheduling/order-task',{signal:c.signal,cache:'reload'}).then(async r=>{const body=await r.json();if(!r.ok)throw Error(body.error);if(!c.signal.aborted){const available=(body.actions||[]).filter((a:any)=>!orderReview||a.name.toLocaleLowerCase('pt-BR')==='gerar fechamento');setActions(available);if(orderReview&&available.length===1)setActionId(String(available[0].id));}}).catch(e=>{if(!c.signal.aborted)setError(e.message);}).finally(()=>{if(!c.signal.aborted)setLoadingActions(false);});return()=>c.abort();},[]);
  function close(){if(busy)return;if(!taskId&&(assignedTo||description||actionId)&&!window.confirm('Descartar o preenchimento da tarefa?'))return;onClose();}
  async function submit(e:React.FormEvent){
   e.preventDefault();if(submitting.current||!ready||!actionId)return;submitting.current=true;setBusy(true);setError('');
-  try{const response=await apiFetch('/api/service-scheduling/order-task',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scheduleId:String(data.schedule.id),requestId:requestId.current,...(operation?{operationId:String(operation.id)}:{}),assignedTo,description,reportMode,actionId,taskType})});const result=await response.json();if(!response.ok)throw Error(result.error);setTaskId(result.taskId);window.dispatchEvent(new Event("order-tasks-updated"));}
+  try{const response=await apiFetch('/api/service-scheduling/order-task',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scheduleId:String(data.schedule.id),requestId:requestId.current,...(operation?{operationId:String(operation.id)}:{}),assignedTo,description,reportMode,actionId,taskType,orderReview})});const result=await response.json();if(!response.ok)throw Error(result.error);setTaskId(result.taskId);onCompleted?.();window.dispatchEvent(new Event("order-tasks-updated"));}
   catch(e){setError(e instanceof Error?e.message:'Não foi possível criar a tarefa.');}finally{submitting.current=false;setBusy(false);}
  }
  return <>{createPortal(<dialog ref={dialog} className="scheduling-page operation-review-window order-task-window" aria-label="Gerar tarefa da OS" onCancel={e=>{e.preventDefault();close();}}>
@@ -35,7 +35,7 @@ export default function OrderTaskWindow({data,onClose,operation}:any){
      <label className="checklist-review-alert-description">Comentário da tarefa<AutoResizeTextarea required disabled={busy} value={description} maxLength={8000} rows={4} onChange={e=>setDescription(e.target.value)} placeholder="Descreva a ação e as orientações para o responsável."/></label>
     </div>
     {error&&<ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>}
-    <div className="alert-task-create"><button className="alert-task-create-button" disabled={busy||!ready||!assignedTo||!description.trim()||!actionId}><Plus size={18}/>{busy?'Criando tarefa…':'Criar tarefa'}</button><small>{operation?"O PDF inclui somente a operação selecionada.":"O PDF inclui o resumo e as operações na ordem da OS."}</small></div>
+    <div className="alert-task-create"><button className="alert-task-create-button" disabled={busy||!ready||!assignedTo||!description.trim()||!actionId}><Plus size={18}/>{busy?'Processando…':orderReview?'Concluir revisão e gerar fechamento':'Criar tarefa'}</button><small>{operation?"O PDF inclui somente a operação selecionada.":"O PDF inclui o resumo e as operações na ordem da OS."}</small></div>
    </form>}
   </div>
  </dialog>,document.body)}</>;

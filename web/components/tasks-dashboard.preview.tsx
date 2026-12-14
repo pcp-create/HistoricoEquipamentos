@@ -1,4 +1,5 @@
 "use client";
+import {taskCode} from "@/lib/tasks/task-code";
 import TaskProcessLink from "./task-process-link";
 import {taskProcessLinks} from "@/lib/tasks/process-link";
 import {reportTaskStage} from "@/lib/tasks/report-stage";
@@ -347,7 +348,7 @@ export function TaskDrawer({
       <header>
         <div>
           <div className="task-header-meta">
-            <small>TAREFA · TAR-{id}</small>
+            <small>TAREFA · TAR-{t?taskCode(t):id}</small>
             {t && (
               <span
                 className={`task-progress-badge task-progress-${t.status}`}
@@ -379,6 +380,8 @@ export function TaskDrawer({
           <div>
             <section className="task-card">
               <h3>Informações da tarefa</h3>
+              {t.parent_task_id&&<p>Tarefa principal: <a href={"/tarefas?task="+t.parent_task_id}>TAR-{t.parent_task_id}</a></p>}
+              {!!t.operation_tasks?.length&&<div><h4>Operações da OS</h4><ul>{t.operation_tasks.map((child:any)=><li key={child.id}><a href={"/tarefas?task="+child.id}>TAR-{taskCode(child)}</a> · {child.status==='completed'?'Concluída':child.status==='in_progress'?'Em andamento':'Não iniciada'}</li>)}</ul></div>}
               <dl>
                 <dt>Origem</dt>
                 <dd>{t.origin}</dd>
@@ -864,7 +867,7 @@ export default function TasksDashboard() {
         ? skip==="status" || status === "all" || t.status !== "completed"
         : taskColumn(t) === status) &&
       (!query ||
-        matchesSearch(`${t.id} ${t.title} ${t.equipment_name} ${t.customer} ${t.origin} ${t.assignee_name || ""}`
+        matchesSearch(`${t.id} TAR-${taskCode(t)} ${t.title} ${t.equipment_name} ${t.customer} ${t.origin} ${t.assignee_name || ""}`
           .toLocaleLowerCase("pt-BR"), query.toLocaleLowerCase("pt-BR")));
 
   const rows = (data?.tasks || []).filter((t:any)=>matchesTaskFilters(t));
@@ -1704,7 +1707,7 @@ export default function TasksDashboard() {
                                   className="task-link"
                                   onClick={() => open(t.id)}
                                 >
-                                  TAR-{t.id} · {t.title}
+                                  TAR-{taskCode(t)} · {t.title}
                                 </button>
                               </div>
                               <p>{t.equipment_name}</p>
@@ -1813,7 +1816,7 @@ export default function TasksDashboard() {
                             className="task-link"
                             onClick={() => open(t.id)}
                           >
-                            TAR-{t.id} · {t.title}
+                            TAR-{taskCode(t)} · {t.title}
                           </button>
                           <small>{t.equipment_name}</small>
                           <small>{t.customer}</small>
@@ -1857,14 +1860,14 @@ export default function TasksDashboard() {
             ) : (
               <section className="task-card">
                 <p>A agenda mostra seus compromissos. Os filtros acima se aplicam às tarefas.</p>
-                <UnifiedCalendar workspace initialSource="tasks" revision={data} taskEvents={rows.filter((task:any)=>task.due_date).map((task:any)=>({id:'task:'+task.id,source:'tasks' as const,sourceId:String(task.id),day:day(task.due_date),time:'',title:`TAR-${task.id} · ${task.title}`,customer:task.customer||'',description:task.equipment_name||'',status:task.status,state:task.status==='completed'?'completed' as const:'pending' as const,href:'/tarefas?task='+task.id}))} onOpen={event=>{if(event.source==='tasks')open(event.sourceId);else window.location.assign(event.href);}}/>
+                <UnifiedCalendar workspace initialSource="tasks" revision={data} taskEvents={rows.filter((task:any)=>task.due_date).map((task:any)=>({id:'task:'+task.id,source:'tasks' as const,sourceId:String(task.id),day:day(task.due_date),time:'',title:`TAR-${taskCode(task)} · ${task.title}`,customer:task.customer||'',description:task.equipment_name||'',status:task.status,state:task.status==='completed'?'completed' as const:'pending' as const,href:'/tarefas?task='+task.id}))} onOpen={event=>{if(event.source==='tasks')open(event.sourceId);else window.location.assign(event.href);}}/>
                 <h3>Sem data definida</h3>
                 {rows
                   .filter((t: any) => !t.due_date)
                   .map((t: any) => (
                     <p key={t.id}>
                       <button onClick={() => open(t.id)}>
-                        TAR-{t.id} · {t.title}
+                        TAR-{taskCode(t)} · {t.title}
                       </button>
                     </p>
                   ))}
@@ -1981,7 +1984,7 @@ export function EquipmentTaskLinks({
             open(t.id);
           }}
         >
-          TAR-{t.id} · <TaskStatus task={t} />
+          TAR-{taskCode(t)} · <TaskStatus task={t} />
         </a>
       ))}
       <a href={"/tarefas?equipment=" + encodeURIComponent(equipment)}>
@@ -1997,7 +2000,7 @@ export function OrderPendingTaskLinks({company, orderId, compact = false}: {comp
   if (compact && !rows.length) return null;
   return <div className="equipment-task-links" aria-label="Tarefas pendentes da OS">
     {rows.length ? rows.map(task => <a href={"/tarefas?task=" + task.id} key={task.id} onClick={event => {event.preventDefault(); open(task.id);}}>
-      TAR-{task.id}{!compact && <> · <TaskStatus task={task} /></>}
+      TAR-{taskCode(task)}{!compact && <> · <TaskStatus task={task} /></>}
     </a>) : <span className="muted">Nenhuma tarefa pendente</span>}
   </div>;
 }
