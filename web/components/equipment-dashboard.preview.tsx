@@ -1690,7 +1690,7 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
                           {detail.events.map((e: any) => (
                             <tr key={e.id}>
                               <td>
-                                {e.kind === "settings" && e.document.source === "checklist_review"
+                                {e.document.action === "equipment_customer_transfer" ? "Mudança de cliente" : e.kind === "settings" && e.document.source === "checklist_review"
                                   ? "Horímetro atualizado após revisão"
                                   : e.document.action === "restore"
                                   ? "Arquivamento revertido"
@@ -1706,7 +1706,7 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
                                 <small>{date(e.created_at)}</small>
                               </td>
                               <td>
-                                {e.document.source === "checklist_review" ? <>
+                                {e.document.action === "equipment_customer_transfer" ? <>{e.document.fromName} → {e.document.toName}<small>Motivo: {e.document.reason}</small><small>{e.document.status === "completed" ? "Confirmada no M8" : "Aguardando confirmação no M8"}</small></> : e.document.source === "checklist_review" ? <>
                                   Revisão da OS {e.source_order_number || e.document.orderNumber || e.document.orderId}/{operationNumber(e.source_operation_position || e.document.operationPosition) || "—"}
                                   {e.kind === "settings" && <small>Horímetro: {e.document.before?.meter == null ? "—" : Number(e.document.before.meter).toLocaleString("pt-BR")} → {Number(e.document.after?.meter).toLocaleString("pt-BR")} h</small>}
                                   {e.kind !== "settings" && <small>{e.document.after?.name || e.document.planName}</small>}

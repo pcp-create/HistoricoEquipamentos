@@ -43,9 +43,11 @@ test('equipment creation writes once, immediately selects the saved catalog entr
   await db.exec(readFileSync('sql/105_equipment_relation_integration.sql','utf8'));
 
   const personLinks:any[]=[];
+  const dimensionPatches:any[]=[];let dimensionsFailure=false;
   const writes:any[]=[],session=async(company:number)=>async(path:string,body?:any)=>{
    assert.equal(company,1);
    if(path.startsWith('/v1/estoque/equipamento/pessoa')){if(body){const row={id:body.equipamentoId+10000,pessoaId:body.pessoaId,equipamentoId:body.equipamentoId,pessoaNome:'Cliente Teste',ativo:true,motivoInativacao:''};personLinks.push(row);return {id:row.id};}return structuredClone(personLinks);}
+   if(body&&path.startsWith('/v1/estoque/produto/')){dimensionPatches.push(body);if(dimensionsFailure)throw new M8RequestError('Falha nas dimensões',true);return {id:Number(path.split('/').at(-1))};}
    if(body){assert.equal(path,body.tipoProduto==='EquipamentoProduto'?'/v1/estoque/produto':'/v1/estoque/equipamento');writes.push(body);return {id:122+writes.length};}
    if(path.includes('/familia?'))return [{id:1,nome:'USO E CONSUMO'},{id:3,nome:'EQUIPAMENTO DE LOCAÇÃO'}];
    if(path.includes('/unidade?'))return [{id:1,nome:'UNIDADE',abreviatura:'UN'}];
@@ -93,6 +95,14 @@ test('equipment creation writes once, immediately selects the saved catalog entr
   await assert.rejects(registerWorkshopEquipment({...legacy,serial:'NEW130',requestId:randomUUID()},'user',session as any),/Código de Identificação Interno/);assert.equal(writes.length,4);
   const misconfigured=async()=>async()=>[];
   await assert.rejects(registerWorkshopEquipment({...customer,serial:'CONFIG',requestId:randomUUID()},'user',misconfigured as any),/cadastro automático/);
+  const measured={...customer,...internalDetails,serial:'DIMENSIONS900',requestId:randomUUID()};
+  dimensionsFailure=true;const pendingDimensions=await registerWorkshopEquipment(measured,'user',session as any);
+  assert.equal(pendingDimensions.state,'uncertain');assert.equal(pendingDimensions.equipment,null);assert.match(pendingDimensions.message,/dimensões aguardam/);
+  const postCount=writes.length;assert.ok(!('produtoAltura' in writes.at(-1)));assert.equal(writes.at(-1).pesoBruto,500.5);
+  dimensionsFailure=false;const measuredResult=await registerWorkshopEquipment(measured,'user',session as any);
+  assert.equal(measuredResult.state,'complete');assert.equal(writes.length,postCount);assert.deepEqual(dimensionPatches.at(-1),{produtoAltura:1.2,produtoLargura:0.8,produtoComprimento:2.1});
+  assert.equal((await db.query<any>('SELECT payload FROM m8_equipment_catalog WHERE equipment_id=$1',[measuredResult.equipment.id])).rows[0].payload.produtoAltura,1.2);
+  const patchCount=dimensionPatches.length;await registerWorkshopEquipment(measured,'user',session as any);assert.equal(dimensionPatches.length,patchCount);assert.equal(writes.length,postCount);
  }finally{g.historyPool=old;await db.close();}
 });
 

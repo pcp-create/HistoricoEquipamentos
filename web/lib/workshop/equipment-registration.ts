@@ -23,12 +23,31 @@ async function registrationDefaults(api:Awaited<ReturnType<typeof m8Session>>,in
  choose(groups,r=>r.id===(own?96:97)&&normalized(r.nome)===(own?'EQUIPAMENTOS USADOS (COMPRESSORES, SEPARADORES, SECADORES, MOTORES)':'EQUIPAMENTOS DE CLIENTES'),'grupo de estoque');
  return {family,unit,...(own?{category:choose(categories,r=>normalized(r.nome)==='DIVERSOS','categoria')}:{})};
 }
+async function registrationResult(db:any,row:any,session=m8Session){
+ const equipment=row.state==='complete'?await saveLocal(db,row,session):null;
+ return equipment?.dimensionsPending?{state:'uncertain',message:equipment.message,equipment:null}:{state:row.state,message:row.message,equipment};
+}
 async function saveLocal(db:any,row:any,session=m8Session){
- const input=equipmentRegistrationInput(row.document,{requireInternalDetails:false}),payload=row.payload;
+ const input=equipmentRegistrationInput(row.document,{requireInternalDetails:false});
+ const {portalDimensionsConfirmed,...payload}=row.payload;
  let equipment:any,link:any;
  const c=await db.connect();
  try{await c.query('BEGIN READ WRITE');
   await c.query('SELECT pg_advisory_xact_lock(81014,0)');
+  const dimensions=Object.fromEntries(['produtoAltura','produtoLargura','produtoComprimento'].filter(key=>payload[key]!=null).map(key=>[key,payload[key]]));
+  if(input.ownership==='customer'&&Object.keys(dimensions).length){
+   const current=(await c.query('SELECT payload FROM web_workshop_equipment_registrations WHERE id=$1 FOR UPDATE',[row.id])).rows[0];
+   if(!current?.payload?.portalDimensionsConfirmed){
+    try{
+     const api=await session(1),result=await api('/v1/estoque/produto/'+row.equipment_id,dimensions,'PATCH');
+     if(String(result?.id)!==String(row.equipment_id))throw Error('O M8 não confirmou as dimensões.');
+    }catch{
+     await c.query('ROLLBACK');
+     return {dimensionsPending:true,message:'Equipamento '+row.equipment_id+' criado. As dimensões aguardam confirmação no M8. Clique em Consultar confirmação para concluir sem cadastrar novamente.'};
+    }
+    await c.query(`UPDATE web_workshop_equipment_registrations SET payload=payload||'{"portalDimensionsConfirmed":true}'::jsonb,updated_at=now() WHERE id=$1`,[row.id]);
+   }
+  }
   await c.query(`INSERT INTO m8_equipment_catalog(company_id,equipment_id,name,alias,model,models,serial,serial_source,issues,payload,present,collected_at,brand)
    VALUES(1,$1,$2,$2,$3,$4,$5,'portal','[]',$6,true,now(),$7)
    ON CONFLICT(equipment_id) DO UPDATE SET present=true WHERE m8_equipment_catalog.serial_source='portal'`,
@@ -50,7 +69,7 @@ export async function registerWorkshopEquipment(raw:any,actor:string,session=m8S
  const db=database();
  const replay=async(row:any)=>{
   if(row.actor!==actor||JSON.stringify(equipmentRegistrationInput(row.document,{requireInternalDetails:false}))!==document)throw new EquipmentRegistrationError('Identificador utilizado para outro cadastro.');
-  return {state:row.state,message:row.message,equipment:row.state==='complete'?await saveLocal(db,row,session):null};
+  return registrationResult(db,row,session);
  };
  if(!(await db.query('SELECT 1 FROM web_user_access WHERE email=$1 AND enabled',[actor])).rows.length)throw new EquipmentRegistrationError('Usuário sem acesso ativo.');
  const prior=(await db.query('SELECT *,document=$2::jsonb same FROM web_workshop_equipment_registrations WHERE id=$1',[raw.requestId,document])).rows[0];
@@ -76,13 +95,14 @@ export async function registerWorkshopEquipment(raw:any,actor:string,session=m8S
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  let state='uncertain',message='O M8 não confirmou o cadastro. Confira o ERP antes de reenviar.',equipmentId:string|null=null;
  try{
-  const response=await api(input.ownership==='own'?'/v1/estoque/produto':'/v1/estoque/equipamento',payload);
+  const {produtoAltura,produtoLargura,produtoComprimento,...customerPayload}=payload;
+  const response=await api(input.ownership==='own'?'/v1/estoque/produto':'/v1/estoque/equipamento',input.ownership==='own'?payload:customerPayload);
   if(!Number.isSafeInteger(response?.id)||response.id<=0)throw new M8RequestError('O M8 não confirmou o código do equipamento. Confira o ERP antes de reenviar.',true);
   equipmentId=String(response.id);state='complete';message='Equipamento cadastrado no M8. Confirme a entrada para incluí-lo na oficina.';
  }catch(e){state=e instanceof M8RequestError&&!e.uncertain?'rejected':'uncertain';message=e instanceof M8RequestError?e.message:'Não foi possível confirmar o cadastro no M8. Confira o ERP antes de reenviar.';}
  const save=await db.connect();
  try{await save.query('BEGIN READ WRITE');await save.query('UPDATE web_workshop_equipment_registrations SET state=$2,equipment_id=$3,message=$4,updated_at=now() WHERE id=$1',[raw.requestId,state,equipmentId,message]);await save.query('COMMIT');}catch(e){await save.query('ROLLBACK');throw e;}finally{save.release();}
- return {state,message,equipment:state==='complete'?await saveLocal(db,{id:raw.requestId,actor,equipment_id:equipmentId,payload,document:input},async()=>api):null};
+ return registrationResult(db,{id:raw.requestId,actor,equipment_id:equipmentId,payload,document:input,state,message},async()=>api);
 }
 
 export async function linkExistingEquipment(raw:any,actor:string,session=m8Session){

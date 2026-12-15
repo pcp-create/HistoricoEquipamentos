@@ -30,9 +30,9 @@ export function equipmentRegistrationInput(input:any,{requireInternalDetails=tru
  const source=['workshop','visits','service-order'].includes(input.source)?input.source:'workshop';
  const internalCode=own?clean(input.internalCode,'o Código de Identificação Interno',100,requireInternalDetails):'';
  const measure=(key:string,label:string)=>{
-  if(!own)return null;
+
   const value=number(input[key],label);
-  if(value==null&&!requireInternalDetails)return null;
+  if(value==null&&(!own||!requireInternalDetails))return null;
   if(value==null||value<=0)throw new EquipmentRegistrationError(`Informe ${label} com um valor maior que zero.`);
   return value;
  };
@@ -90,5 +90,6 @@ export function equipmentRegistrationPayload(input:RegistrationInput,ids:{family
  const specifications=[input.hp!=null?`${input.hp} HP`:'',input.pcm!=null?`${input.pcm} PCM`:'',input.bar!=null?`${input.bar} BAR`:'',input.pressure!=null?`${input.pressure} ${input.pressureUnit}`:'',input.voltage?`${input.voltage} V`:'',input.frequency!=null?`${input.frequency} HZ`:'',input.configuration,input.capacity!=null?`${input.capacity} L`:'',input.characteristics].filter(Boolean).join(' · ');
  return {origem:input.origin,nome:equipmentRegistrationName(input),apelido:equipmentRegistrationName(input),ncm:own?type.ncm:'00000000',codigoGenero:own?'84':'00',codigoTipoSped:own?'00':'07',unidadeId:ids.unit,familiaId:ids.family,grupoEstoqueId:own?96:97,
  ...(own?{tipoProduto:'EquipamentoProduto',codigoIdentificacaoInterno:input.internalCode,produtoAltura:input.height,produtoLargura:input.width,produtoComprimento:input.length,pesoBruto:input.weight,tipoPeso:'Quilo',categoriaId:ids.category,precoVenda:input.price??0,precoVendaMinimo:input.minimumPrice??0,...(input.model?{modeloResumido:input.model}:{}),...(input.hp!=null?{potencia:input.hp}:{})}:{modeloGerador:input.model,numeroSerieGerador:input.serial,...(input.hp!=null?{potencia:String(input.hp)}:{})}),
+ ...(input.height!=null?{produtoAltura:input.height}:{}),...(input.width!=null?{produtoLargura:input.width}:{}),...(input.length!=null?{produtoComprimento:input.length}:{}),...(input.weight!=null?{pesoBruto:input.weight}:{}),
  informacoesComplementares:[input.internalSerial?`Identificação interna: ${input.serial}`:'',input.brand?`Marca: ${input.brand}`:'',input.meter!=null?`Horímetro: ${input.meter} h`:'',own?`Série: ${input.serial}`:'',specifications,input.notes].filter(Boolean).join('\n')||null};
 }
