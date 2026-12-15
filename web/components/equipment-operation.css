@@ -6,3 +6,7 @@
 [aria-checked="true"] > .equipment-operation-track { background:#2563a6; }
 [aria-checked="true"] > .equipment-operation-track::after { transform:translateX(16px); }
 .equipment-operation-mode small { color:#607b99; }
+.equipment-meter-correction{margin-top:18px;padding:14px;border:1px solid #c9dbed;border-radius:8px}
+.equipment-meter-correction summary{color:#245f96;cursor:pointer;font-weight:600}
+.equipment-meter-correction form{display:grid;gap:12px;margin-top:12px}
+.equipment-meter-correction form>button{justify-self:start}

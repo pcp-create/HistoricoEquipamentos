@@ -18,6 +18,8 @@ import {
   cascadeIntervention,
   preventiveMonths,
   emptyOperating,
+  validDate,
+  brazilToday,
   parseOperating,
   parsePlan,
   parseIntervention,
@@ -283,7 +285,7 @@ export async function equipmentDetail(raw: string) {
 }
 export async function saveEquipment(input: any, user: AuthUser) {
   const equipment = idOf(input?.equipment);
-  if (!["settings", "plan", "maintenance", "archive", "restore", "inactivate", "reactivate"].includes(input?.action))
+  if (!["settings", "plan", "maintenance", "archive", "restore", "inactivate", "reactivate", "meter_correction"].includes(input?.action))
     throw new EquipmentInputError("Ação inválida.");
   if (
     input.version !== null &&
@@ -300,6 +302,28 @@ export async function saveEquipment(input: any, user: AuthUser) {
       )
     ).rows[0];
     if (!exists) throw new EquipmentInputError("Equipamento não encontrado.");
+    if(input.action==='meter_correction'){
+      const current=(await c.query('SELECT document,version FROM web_equipment_settings WHERE equipment_id=$1 FOR UPDATE',[equipment])).rows[0];
+      if(!current || current.version!==input.version)throw new EquipmentConflict('Leitura alterada por outra pessoa. Reabra o equipamento.');
+      const previous=Number(input.document?.previousMeter),meter=Number(input.document?.meter);
+      const meterDate=input.document?.meterDate,reason=typeof input.document?.reason==='string'?input.document.reason.trim():'';
+      if(!Number.isFinite(previous)||current.document.meter!==previous)throw new EquipmentConflict('O horímetro anterior mudou. Reabra o equipamento.');
+      if(!Number.isFinite(meter)||meter<0||meter>100000000||meter===previous||!validDate(meterDate)||meterDate>brazilToday()||reason.length<5||reason.length>2000)
+        throw new EquipmentInputError('Informe a leitura correta, a data válida e uma justificativa de 5 a 2.000 caracteres.');
+      const plans=(await c.query('SELECT id,document FROM web_equipment_plans WHERE equipment_id=$1 AND NOT archived FOR UPDATE',[equipment])).rows;
+      const conflicting=plans.filter((p:any)=>p.document.lastMeter!=null&&Number(p.document.lastMeter)>meter&&p.document.lastDate<=meterDate&&Number(p.document.lastMeter)!==previous);
+      if(conflicting.length)throw new EquipmentInputError('Há outra intervenção com horímetro superior à leitura corrigida. Confira os planos antes de continuar.');
+      const after={...current.document,meter,meterDate};
+      await c.query('UPDATE web_equipment_settings SET document=$2,version=version+1,updated_at=now(),updated_by=$3 WHERE equipment_id=$1',[equipment,JSON.stringify(after),user.email]);
+      await c.query("INSERT INTO web_equipment_events(equipment_id,kind,document,created_by,display_name) VALUES($1,'settings',$2,$3,$4)",[equipment,JSON.stringify({action:'meter_correction',reason,before:current.document,after}),user.email,userDisplayName(user)]);
+      for(const plan of plans){
+        if(plan.document.lastMeter==null||Number(plan.document.lastMeter)!==previous||plan.document.lastDate>meterDate)continue;
+        const corrected={...plan.document,lastMeter:meter};
+        await c.query('UPDATE web_equipment_plans SET document=$2,version=version+1,updated_at=now(),updated_by=$3 WHERE id=$1',[plan.id,JSON.stringify(corrected),user.email]);
+        await c.query("INSERT INTO web_equipment_events(equipment_id,plan_id,kind,document,created_by,display_name) VALUES($1,$2,'plan',$3,$4,$5)",[equipment,plan.id,JSON.stringify({action:'meter_correction',reason,before:plan.document,after:corrected}),user.email,userDisplayName(user)]);
+      }
+      await c.query('COMMIT');return {saved:true,correctedPlans:plans.filter((p:any)=>p.document.lastMeter!=null&&Number(p.document.lastMeter)===previous&&p.document.lastDate<=meterDate).length};
+    }
     if(input.action==='inactivate'||input.action==='reactivate'){
       const current=(await c.query('SELECT document,version FROM web_equipment_settings WHERE equipment_id=$1',[equipment])).rows[0]||null;
       if((current?.version??null)!==input.version)throw new EquipmentConflict('Configuração alterada por outra pessoa. Reabra o equipamento.');

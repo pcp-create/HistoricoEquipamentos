@@ -438,6 +438,16 @@ test("equipment plans persist independently of M8, enforce scope/concurrency and
     assert.deepEqual(linkedNotes.map(n=>n.title),['OS vinculada atualizada','Material da OS atualizado']);
     assert.equal((await db.query<{status:string}>('SELECT status FROM web_tasks WHERE id=$1',[linked])).rows[0].status,'not_started');
 
+    const wrongMeterPlan=randomUUID();
+    await db.query("INSERT INTO web_equipment_settings(equipment_id,document,updated_by) VALUES(200,$1,'test')",[JSON.stringify({...emptyOperating,meter:21293,meterDate:'2026-12-11'})]);
+    await db.query("INSERT INTO web_equipment_plans(id,equipment_id,document,updated_by) VALUES($1,200,$2,'test')",[wrongMeterPlan,JSON.stringify({...base,lastDate:'2026-08-12',lastMeter:21293})]);
+    const correction=await saveEquipment({equipment:'200',action:'meter_correction',version:1,document:{previousMeter:21293,meter:20864,meterDate:'2026-12-11',reason:'Leitura anterior lançada incorretamente'}},user);
+    assert.equal(correction.correctedPlans,1);
+    assert.equal((await db.query<any>('SELECT document FROM web_equipment_settings WHERE equipment_id=200')).rows[0].document.meter,20864);
+    assert.equal((await db.query<any>('SELECT document FROM web_equipment_plans WHERE id=$1',[wrongMeterPlan])).rows[0].document.lastMeter,20864);
+    assert.equal((await db.query<any>("SELECT count(*)::int n FROM web_equipment_events WHERE equipment_id=200 AND document->>'action'='meter_correction'")).rows[0].n,2);
+    await assert.rejects(()=>saveEquipment({equipment:'200',action:'meter_correction',version:1,document:{previousMeter:21293,meter:20000,meterDate:'2026-12-11',reason:'Outra correção'}},user),EquipmentConflict);
+
   } finally {
     global.historyPool = old;
     await db.close();

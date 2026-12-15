@@ -512,7 +512,7 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
           document,
           id: existing?.id || null,
           version:
-            ["settings","inactivate","reactivate"].includes(action)
+            ["settings","inactivate","reactivate","meter_correction"].includes(action)
               ? detail.settings.version
               : (existing?.version ?? null),
         }),
@@ -1416,6 +1416,15 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
                       </div>
                     </fieldset>
                   </form>
+                  {detail.settings.document.meter!=null&&<details className="equipment-meter-correction" key={detail.settings.version}>
+                    <summary>Corrigir leitura de horímetro incorreta</summary>
+                    <p>Use quando a leitura cadastrada estiver errada. A correção também ajusta as últimas intervenções dos planos com o mesmo valor anterior e registra o motivo no histórico.</p>
+                    <form onSubmit={e=>{e.preventDefault();const form=new FormData(e.currentTarget);void save('meter_correction',{previousMeter:detail.settings.document.meter,meter:Number(form.get('meter')),meterDate:String(form.get('meterDate')),reason:String(form.get('reason'))});}}>
+                      <p>Leitura cadastrada: <strong>{Number(detail.settings.document.meter).toLocaleString('pt-BR')} h</strong> em {date(detail.settings.document.meterDate)}</p>
+                      <div className="equipment-form-grid"><label>Leitura correta (h)<input name="meter" type="number" min="0" max="100000000" step="0.001" required defaultValue={detail.settings.document.meter}/></label><label>Data da leitura correta<input name="meterDate" type="date" max={brazilToday()} required defaultValue={detail.settings.document.meterDate}/></label><label className="equipment-wide">Motivo da correção<textarea name="reason" minLength={5} maxLength={2000} required rows={2} placeholder="Explique a origem do erro e a leitura confirmada"/></label></div>
+                      <button type="submit" disabled={saving}>Salvar correção do horímetro</button>
+                    </form>
+                  </details>}
                 </section>
                 <section className="manual-card">
                   <div className="equipment-heading">
