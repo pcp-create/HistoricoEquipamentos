@@ -1,3 +1,4 @@
+import {attachReportLocations} from "./report-location-store";
 import {summaryReportFilename} from "./report-filename";
 import {validateRunAlertComments} from './checklists';
 import 'server-only';
@@ -38,7 +39,9 @@ export async function createAlertGroup(c:PoolClient,operation:any,schedule:any,d
  const sessions=(await c.query('SELECT f.*,u.display_name FROM web_field_sessions f LEFT JOIN web_user_access u ON u.email=f.actor WHERE f.operation_id=$1',[operation.id])).rows;
  const events=(await c.query("SELECT * FROM web_field_events WHERE operation_id=$1 AND action IN ('start_work','start_travel','pause','resume','stop') ORDER BY created_at,id",[operation.id])).rows;
  const history=(await c.query('SELECT e.*,u.display_name FROM web_service_operation_events e LEFT JOIN web_user_access u ON u.email=e.actor WHERE e.operation_id=$1',[operation.id])).rows;
- const report=technicalReport({...operation,document},order,users,sessions,events,history,taskInput.reportMode,settings.pauseReasons||[]);
+ const reportOperation={...operation,document};
+ await attachReportLocations(c,schedule,order,[reportOperation]);
+ const report=technicalReport(reportOperation,order,users,sessions,events,history,taskInput.reportMode,settings.pauseReasons||[]);
  const photoIds=[...new Set(report.flatMap(s=>s.groups.flatMap(g=>g.fields.flatMap(f=>f.photos))))];
  const photos=photoIds.length?(await c.query('SELECT id::text,content FROM web_service_checklist_photos WHERE operation_id=$1 AND id=ANY($2::bigint[])',[operation.id,photoIds])).rows:[];
  if(photos.length!==photoIds.length)throw Error('Há fotos indisponíveis no relatório. Confira os anexos antes de concluir a revisão.');

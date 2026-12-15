@@ -1,3 +1,4 @@
+import {reportLocation} from "./report-location";
 import {summaryReportFilename} from "./report-filename";
 import {
   filterReport,
@@ -142,7 +143,7 @@ export function orderReport(
       ["Cliente", order.cliente_nome || order.cliente_razao_social],
       ["CNPJ / CPF", order.cliente_cpf_cnpj],
       ["Equipamento", order.equipamento],
-      ["Local de atendimento", order.endereco_entrega_nome],
+      ["Local de atendimento", [...new Set(operations.map(({op}) => reportLocation(op, order)).filter(Boolean))].join("\n") || "Não informado"],
       [
         "Operações incluídas",
         operations

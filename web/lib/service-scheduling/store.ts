@@ -1,3 +1,5 @@
+import {plannerMaterialReturn,MaterialReturnInputError,MaterialReturnConflict} from "./planner-material-return";
+import {attachReportLocations} from "./report-location-store";
 import {initializeChecklist} from './initialize-checklist';
 import {ensureCreatedOrderProjection} from "../service-orders/local-projection";
 import {pendingTechnicianClosures,readyForReviewAfterClosures} from './execution-locks';
@@ -197,6 +199,7 @@ export async function schedulingData(scheduleId: string | null, email: string) {
     db.query("SELECT e.id,e.operation_id,e.actor,e.action,e.created_at,e.document,e.latitude,e.longitude FROM web_field_events e JOIN web_service_operations p ON p.id=e.operation_id WHERE p.schedule_id=$1 AND e.action IN ('start_work','start_travel','pause','resume','stop') ORDER BY e.created_at,e.id",[scheduleId]),
     timeAdjustmentsAvailable ? db.query("SELECT r.*,u.display_name reviewer_name,a.display_name actor_name FROM web_field_time_requests r JOIN web_service_operations p ON p.id=r.operation_id LEFT JOIN web_user_access u ON u.email=r.reviewed_by LEFT JOIN web_user_access a ON a.email=r.actor WHERE p.schedule_id=$1 ORDER BY r.created_at DESC",[scheduleId]) : Promise.resolve({rows:[]}),
   ]);
+  await attachReportLocations(db, schedule, detail?.order, operations.rows);
   const orderReview=await liveOrderReview(db,operations.rows,await readOrderReview(db,scheduleId));
   const links=(await db.query("SELECT linked_company_id,linked_order_id FROM web_order_links WHERE company_id=$1 AND order_id=$2 AND linked_order_id IS NOT NULL ORDER BY linked_company_id,linked_order_id",[schedule.company_id,schedule.order_id])).rows;
   const linkedDetails=await Promise.all(links.map(async (link:any)=>({company:link.linked_company_id,order:link.linked_order_id,detail:await orderDetail(String(link.linked_company_id),String(link.linked_order_id)),profit:(await db.query("SELECT document FROM web_order_profit WHERE company_id=$1 AND order_id=$2",[link.linked_company_id,link.linked_order_id])).rows[0]?.document||null})));
@@ -488,6 +491,16 @@ export async function mutateSchedule(b: any, email: string) {
       );
     if (operation.status === "completed")
       throw new ScheduleInputError("Operação concluída não pode ser alterada.");
+    if(b.action==='material_return'){
+      if(!admin)throw new Forbidden();
+      let result;
+      try{result=await plannerMaterialReturn(c,schedule,operation,b,email);}catch(e){
+        if(e instanceof MaterialReturnConflict)throw new ScheduleConflict(e.message);
+        if(e instanceof MaterialReturnInputError)throw new ScheduleInputError(e.message);
+        throw e;
+      }
+      await c.query('COMMIT');return result;
+    }
     if(b.action==='operation_duration'){
       if(operation.status==='reviewed')throw new ScheduleInputError('Operação revisada não pode ser alterada. Volte para edição antes de modificar os campos.');
       const duration=b.duration;

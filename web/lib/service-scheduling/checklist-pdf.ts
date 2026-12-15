@@ -1,3 +1,4 @@
+import {attachReportLocations} from "./report-location-store";
 import {orderReviewExportReason} from "./order-review";
 import {addReportFooter} from '../reports/pdf-footer';
 import {reportPhoto} from "./report-photo";
@@ -32,7 +33,9 @@ export async function checklistPdf(operationId:string,email:string,mode:ReportMo
   db.query('SELECT email,display_name FROM web_user_access WHERE email=$1',[row.document.responsible]),
  ]);
  const pauseReasons=(await db.query('SELECT document FROM web_service_schedule_settings WHERE id=1')).rows[0]?.document?.pauseReasons||[];
- const report=technicalReport({id:operationId,document:row.document},row.order_record||{},users.rows,sessions.rows,events.rows,operationEvents.rows,mode,pauseReasons);
+ const operation={id:operationId,document:row.document};
+ await attachReportLocations(db,{id:row.schedule_id,company_id:row.order_record?.company_id},row.order_record,[operation]);
+ const report=technicalReport(operation,row.order_record||{},users.rows,sessions.rows,events.rows,operationEvents.rows,mode,pauseReasons);
  const ids=[...new Set(report.flatMap(s=>s.groups.flatMap(g=>g.fields.flatMap(f=>f.photos))))];
  const photos=ids.length?(await db.query('SELECT id::text,content FROM web_service_checklist_photos WHERE operation_id=$1 AND id=ANY($2::bigint[])',[operationId,ids])).rows:[];
  return {bytes:await renderChecklistPdf({title:(preview&&!["reviewed","completed"].includes(row.status)?"PRÉVIA · ":"")+run.template.name,order:String(row.numero_sequencia||row.order_id),client:row.cliente_nome||'',equipment:reportEquipment(row,row),position:row.position,report,photos,mode}),filename:mode!=="budget"?summaryReportFilename(row.order_record||row,[row],String(row.numero_sequencia||row.order_id)):`Relatorio-OS-${row.numero_sequencia||row.order_id}-${reportFilenameMode[mode]}.pdf`};

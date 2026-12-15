@@ -1,3 +1,4 @@
+import {attachReportLocations} from "./report-location-store";
 import {equipmentWarranty} from '../equipment/warranty';
 import {materialCheckReplay,canReplayInitialMaterialMovement} from './material-check-replay';
 import {pendingTechnicianClosures,technicianTimeChangesLocked} from './execution-locks';
@@ -167,7 +168,7 @@ export async function fieldData(email: string, operationId?: string | null) {
   if (!p) throw new Forbidden();
   const order = (
     await c.query(
-      "SELECT equipamento,observacao,produto_equipamento_id FROM m8_ordens_servico WHERE company_id=$1 AND id_m8=$2",
+      "SELECT equipamento,observacao,produto_equipamento_id,cliente_id,tipo_nome,endereco_entrega_id,endereco_entrega_nome FROM m8_ordens_servico WHERE company_id=$1 AND id_m8=$2",
       [p.company_id, p.order_id],
     )
   ).rows[0];
@@ -194,6 +195,7 @@ export async function fieldData(email: string, operationId?: string | null) {
   if(submission&&!submission.name){
     submission.name=(await c.query('SELECT display_name FROM web_user_access WHERE email=$1',[submission.by])).rows[0]?.display_name||submission.by;
   }
+  await attachReportLocations(c, {...p, id:p.schedule_id}, order, [p]);
   const materialData = await materials(c, { ...p, id: p.schedule_id });
   const occurrenceEquipment = await operationOccurrenceEquipment(c,p.id,email);
   const warrantyEquipment=p.document.equipmentUnassigned?'':String(p.document.equipmentId||order?.produto_equipamento_id||'');

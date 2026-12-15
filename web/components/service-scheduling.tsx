@@ -365,7 +365,7 @@ export default function ServiceScheduling() {
                 ),
         }));
       if (result.item) {
-        const key = body.action === "usage" ? "usage" : "costs";
+        const key = ["usage", "material_return"].includes(body.action) ? "usage" : "costs";
         setData((d: any) => ({
           ...d,
           [key]: [
@@ -376,11 +376,11 @@ export default function ServiceScheduling() {
           ],
         }));
       }
-      if (transitions[body.action] || body.action === "order_review") {
+      if (transitions[body.action] || ["order_review", "material_return"].includes(body.action)) {
         const fresh = await request(undefined, id);
         setData(fresh);
       }
-      setSuccess(result.warning || (body.action === "dispatch" ? "Operação enviada ao técnico." : "Alteração salva com sucesso."));
+      setSuccess(result.warning || (body.action === "dispatch" ? "Operação enviada ao técnico." : body.action === "material_return" ? "Devolução registrada com sucesso." : "Alteração salva com sucesso."));
       return true;
     } catch (e) {
       setData(before);

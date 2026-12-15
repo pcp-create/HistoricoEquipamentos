@@ -1,3 +1,4 @@
+import {attachReportLocations} from "./report-location-store";
 import "server-only";
 import {orderReviewExportReason} from "./order-review";
 import type {PoolClient} from "pg";
@@ -109,6 +110,7 @@ export async function loadOrderReport(body: any, email: string, portal = false, 
         [operationIds],
       )
     ).rows;
+    await attachReportLocations(c,schedule,schedule.order_record,operations);
     const model = orderReport(
       {
         schedule,

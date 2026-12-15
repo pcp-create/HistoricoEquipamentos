@@ -1265,3 +1265,9 @@
 .order-report-timeline-switch[aria-checked=true] .order-report-switch-track{background:#246397;border-color:#246397}
 .order-report-timeline-switch[aria-checked=true] .order-report-switch-track>span{transform:translateX(16px)}
 .order-report-timeline-switch:focus-visible{outline:2px solid #246397;outline-offset:2px}
+
+.operation-parts-return { margin-top: 16px; padding: 16px; border: 1px solid #ccdaea; border-radius: 8px; background: #f4f8fc; }
+.operation-parts-return > strong, .operation-parts-return > label { display: block; }
+.operation-parts-return > input { display: block; width: min(100%, 240px); margin: 6px 0 12px; }
+.operation-parts-return > button { margin: 0 8px 4px 0; }
+.operation-parts-return > [role="alert"] { color: #a51d30; }

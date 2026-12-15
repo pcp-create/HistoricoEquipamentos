@@ -16,7 +16,7 @@ import OrderTaskWindow from "./order-task-window";
 import ChecklistReviewReport from "./checklist-review-report";
 import ScheduleTimeLogs from "./schedule-time-logs";
 import { operationNumber } from "@/lib/service-scheduling/operation-number";
-import { materialWithdrawals } from "@/lib/service-scheduling/material-balance";
+import OperationPartsReview from "./operation-parts-review";
 import { reportSubmission } from "@/lib/service-scheduling/checklists";
 import { statusNames } from "@/lib/service-scheduling/model";
 export default function OperationReviewWindow({ operation: o, data, busy, dirty, error, mutate, onClose, onReportDirty, navigation, embedded=false }: any) {
@@ -86,17 +86,7 @@ export default function OperationReviewWindow({ operation: o, data, busy, dirty,
       {error && !embedded && <ActionNotice type="error">{error}</ActionNotice>}
       <div hidden={tab!=="report"}>{o.document.checklistId || o.document.checklistRun ? <ChecklistReviewReport operation={o} data={data} busy={busy} disabled={dirty} mutate={mutate} onDirtyChange={updateReportDirty} saveTarget={saveTarget} equipmentControl={canChooseEquipment?equipmentPicker(true):null} meterReference={meterReference} onRunChange={setReviewRun}/> : <p>Esta operação não possui checklist.</p>}</div>
       {tab === "logs" && <ScheduleTimeLogs data={scoped} onChanged={() => window.dispatchEvent(new Event("service-schedule-updated"))}/>}
-      {tab === "parts" && <>
-        <p>Retiradas desta operação e movimentações da OS. Entregue e Recebido: almoxarifado. Devolvido: informado pelo técnico no app.</p>
-        <div className="scheduling-table"><table><thead><tr><th>Peça</th><th>Unidade</th><th>Reservado na OS</th><th>Retirado nesta operação</th><th>Entregue</th><th>Devolvido</th><th>Recebido</th><th>Utilizado na OS</th></tr></thead><tbody>
-          {(data.detail?.materials || []).map((item: any) => {
-            const usage = (data.usage || []).find((v: any) => String(v.item_id) === String(item.id_m8) && String(v.item_company) === String(item.item_company) && String(v.item_order) === String(item.item_order));
-            const own = materialWithdrawals(usage).find(v => v.operationId === o.id)?.quantity || 0;
-            return <tr key={`${item.item_company}:${item.item_order}:${item.id_m8}`}><td>{item.produto_id} · {item.produto_nome}</td><td>{item.unidade_nome}</td><td>{Number(item.quantidade || 0).toLocaleString("pt-BR")}</td><td>{own.toLocaleString("pt-BR")}</td><td>{Number(item.movement?.delivered||0).toLocaleString("pt-BR")}</td><td>{Number(item.movement?.returnedInApp||0).toLocaleString("pt-BR")}</td><td>{Number(item.movement?.received||0).toLocaleString("pt-BR")}</td><td>{usage?.used == null ? "Não informado" : Number(usage.used).toLocaleString("pt-BR")}</td></tr>;
-          })}
-        </tbody></table></div>
-        {!data.detail?.materials?.length && <p>Nenhuma peça cadastrada nesta OS.</p>}
-      </>}
+      {tab === "parts" && <OperationPartsReview operation={o} data={data} busy={busy} disabled={dirty||reportDirty} mutate={mutate}/>}
       {tab === "history" && <ul className="operation-review-history">{scoped.events.map((event: any) => <li key={event.id}><strong>{event.display_name || event.actor}</strong> · {new Date(event.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}<p>{event.description || event.action}</p></li>)}</ul>}
     </div>
     <footer className="operation-review-footer">

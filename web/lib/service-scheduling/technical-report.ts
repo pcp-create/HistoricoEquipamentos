@@ -1,3 +1,4 @@
+import {reportLocation} from "./report-location";
 import { checklistReport, filterReport, type ReportMode, type ReportField } from "./checklist-report";
 import { reportSubmission } from "./checklists";
 import { timeLogs, elapsedTime } from "./time-logs";
@@ -40,7 +41,7 @@ export function technicalReport(operation: any, order: any, users: any[] = [], s
     section("asset", "Identificação do ativo", [
       ["Ativo", reportEquipment(operation, order)], ["Número de série", operation.document.equipment?.serial || (operation.document.equipmentId || operation.document.equipmentUnassigned ? null : order.numero_serie || order.serie)], ["Modelo", operation.document.equipmentId || operation.document.equipmentUnassigned ? null : order.modelo_equipamento],
     ]),
-    section("location", "Identificação da localidade", [["Local de atendimento", order.endereco_entrega_nome]]),
+    section("location", "Identificação da localidade", [["Local de atendimento", reportLocation(operation, order)]]),
     section("client", "Identificação do cliente", [
       ["Nome / CNPJ", [order.cliente_nome || order.cliente_razao_social, order.cliente_cpf_cnpj].filter(Boolean).join(" / ")],
       ["Pessoa de contato", order.contato],
