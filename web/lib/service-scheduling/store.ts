@@ -1,3 +1,4 @@
+import {reviewMaterials,outstandingOperationMaterials} from "./review-materials";
 import {plannerMaterialReturn,MaterialReturnInputError,MaterialReturnConflict} from "./planner-material-return";
 import {attachReportLocations} from "./report-location-store";
 import {initializeChecklist} from './initialize-checklist';
@@ -215,6 +216,7 @@ export async function schedulingData(scheduleId: string | null, email: string) {
     orderReview,
     schedule,
     detail: combinedDetail,
+    reviewMaterials: await withMaterialMovements(await reviewMaterials(db,String(schedule.id),combinedDetail?.materials||[])),
     linked_detail_incomplete: linkedDetails.some(l=>!l.detail?.detail_at),
     removedOperations: (await db.query("SELECT e.id,e.created_at,e.actor,u.display_name,e.details->>'reason' AS reason,e.details->'operation' AS operation FROM web_access_events e LEFT JOIN web_user_access u ON u.email=e.actor WHERE e.event='service_operation_removed' AND e.details->'operation'->>'schedule_id'=$1 ORDER BY e.created_at DESC,e.id DESC",[String(scheduleId)])).rows,
     operations: operations.rows.map(operation => ({...operation, status: effectiveOperationStatus(operation.status, operation.document),display_status:displayedOperationStatus(schedule,effectiveOperationStatus(operation.status,operation.document))})),
@@ -578,8 +580,8 @@ export async function mutateSchedule(b: any, email: string) {
         throw new ScheduleInputError('Retorne a operação ao planejamento antes de excluir: existem registros técnicos vinculados.');
       if(operation.document.checklistReturn){
         if(!admin)throw new Forbidden();
-        if((await c.query("SELECT 1 FROM web_service_item_usage WHERE schedule_id=$1 AND ((allocations IS NULL AND operation_id=$2 AND COALESCE(withdrawn,0)>0) OR EXISTS(SELECT 1 FROM jsonb_array_elements(COALESCE(allocations,'[]')) a WHERE a->>'operationId'=$2::text AND (a->>'quantity')::numeric>0))",[schedule.id,operation.id])).rows.length)
-          throw new ScheduleInputError('Devolva as peças retiradas nesta operação antes de excluí-la. Reenvie ao técnico para registrar a devolução.');
+        if(outstandingOperationMaterials((await c.query("SELECT * FROM web_service_item_usage WHERE schedule_id=$1",[schedule.id])).rows,operation.id).length)
+          throw new ScheduleInputError('Há peças com saldo retirado nesta operação. Abra Revisar operações → Peças e registre as devoluções pendentes, incluindo itens fora da lista atual da OS.');
         if((await c.query("SELECT 1 FROM web_field_time_requests WHERE operation_id=$1 AND status='pending' AND (to_jsonb(web_field_time_requests)->>'applied_at') IS NULL",[operation.id])).rows.length)
           throw new ScheduleInputError('Analise as solicitações de apontamento pendentes antes de excluir a operação.');
         const records:any={};

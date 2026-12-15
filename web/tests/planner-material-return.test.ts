@@ -1,3 +1,4 @@
+import {reviewMaterials,outstandingOperationMaterials} from "../lib/service-scheduling/review-materials";
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
@@ -19,6 +20,7 @@ test('planner returns preserve gross withdrawals and other allocations, validate
    CREATE TABLE web_service_operations(id uuid,schedule_id bigint,position int,status text,document jsonb,version int,updated_at timestamptz,updated_by text);
    CREATE TABLE m8_os_produtos(company_id int,ordem_servico_id bigint,id_m8 bigint,quantidade numeric,esta_excluido boolean,produto_nome text,unidade_nome text);
    INSERT INTO m8_os_produtos VALUES(1,100,10,10,false,'Filtro','UN'),(2,200,20,5,false,'Óleo','L');
+   ALTER TABLE m8_os_produtos ADD COLUMN aprovado text DEFAULT 'Sim';
    CREATE TABLE web_service_item_usage(schedule_id bigint,item_company int,item_order bigint,item_id bigint,withdrawn numeric,used numeric,allocations jsonb,operation_id uuid,version int,updated_by text,updated_at timestamptz);
    CREATE TABLE web_service_operation_events(operation_id uuid,action text,actor text,description text);
    CREATE TABLE web_access_events(event text,email text,actor text,details jsonb);
@@ -52,7 +54,17 @@ test('planner returns preserve gross withdrawals and other allocations, validate
   await db.query("INSERT INTO web_service_item_usage VALUES(1,2,200,20,2,NULL,$1,$2,1,'tech',now())",[JSON.stringify([{operationId,quantity:2,by:'tech',at:'2026-12-01T10:00:00Z'}]),operationId]);
   const linked=await mutateSchedule({...next,item_company:2,item_order:'200',itemId:'20',usageVersion:1,quantity:2},'planner');
   assert.equal(Number(linked.item.withdrawn),0);assert.equal(linked.item.allocations[0].gross,2);assert.equal(linked.item.allocations[0].returned,2);
+  await db.exec("UPDATE m8_os_produtos SET aprovado='Nao',esta_excluido=true WHERE id_m8=10");
+  const materials=await reviewMaterials(db as any,'1',[]);
+  assert.equal(materials.length,2);assert.equal(materials.find(m=>m.id_m8==='10')?.review_note,'Item excluído da OS');
+  let pending=outstandingOperationMaterials((await db.query('SELECT * FROM web_service_item_usage WHERE schedule_id=1')).rows,operationId);
+  assert.equal(pending.length,1);
+  await mutateSchedule({...input,version:3,usageVersion:2,quantity:2.5},'planner');
+  pending=outstandingOperationMaterials((await db.query('SELECT * FROM web_service_item_usage WHERE schedule_id=1')).rows,operationId);
+  assert.equal(pending.length,0);
+  // Other operations keep their own balance and must not block removal of this operation.
+  assert.equal(outstandingOperationMaterials((await db.query('SELECT * FROM web_service_item_usage WHERE schedule_id=1')).rows,otherId).length,1);
   await db.exec("UPDATE web_service_operations SET status='completed'");
-  await assert.rejects(mutateSchedule({...input,version:3,usageVersion:2},'planner'),/concluída/);
+  await assert.rejects(mutateSchedule({...input,version:4,usageVersion:3},'planner'),/concluída/);
  }finally{g.historyPool=previous;await db.close();}
 });

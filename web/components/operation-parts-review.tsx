@@ -10,7 +10,7 @@ export default function OperationPartsReview({operation,data,busy,disabled,mutat
   const [quantity,setQuantity]=useState('');
   const [error,setError]=useState('');
   useEffect(()=>{setSelection(null);setQuantity('');setError('');},[operation.id]);
-  const items=data.detail?.materials||[];
+  const items=data.reviewMaterials??data.detail?.materials??[];
   const usageFor=(item:any)=>(data.usage||[]).find((row:any)=>String(row.item_id)===String(item.id_m8)&&String(row.item_company)===String(item.item_company)&&String(row.item_order)===String(item.item_order));
   const canReturn=data.canEditSettings&&!['completed','cancelled'].includes(operation.status);
   const submit=async()=>{
@@ -29,7 +29,7 @@ export default function OperationPartsReview({operation,data,busy,disabled,mutat
         const usage=usageFor(item);
         const balance=materialBalance({...item,usage},operation.id);
         const maximum=Math.max(0,Math.min(balance.own,balance.total-Number(usage?.used||0)));
-        return <tr key={itemKey(item)}><td>{item.produto_id} · {item.produto_nome}</td><td>{item.unidade_nome}</td><td>{qty(item.quantidade)}</td><td>{qty(balance.ownGross)}</td><td>{qty(item.movement?.delivered)}</td><td>{qty(item.movement?.returnedInApp)}</td><td>{qty(item.movement?.received)}</td><td>{usage?.used==null?'Não informado':qty(usage.used)}</td>{canReturn&&<td><button type="button" disabled={busy||disabled||maximum<=0} aria-label={`Devolver ${item.produto_nome}`} onClick={()=>{setSelection({item,maximum,usageVersion:usage.version,operationVersion:operation.version});setQuantity('');setError('');}}>Devolver</button></td>}</tr>;
+        return <tr key={itemKey(item)}><td>{item.produto_id} · {item.produto_nome}{item.review_note&&<small className="operation-parts-history-note">{item.review_note} · movimentação preservada</small>}</td><td>{item.unidade_nome}</td><td>{qty(item.quantidade)}</td><td>{qty(balance.ownGross)}</td><td>{qty(item.movement?.delivered)}</td><td>{qty(item.movement?.returnedInApp)}</td><td>{qty(item.movement?.received)}</td><td>{usage?.used==null?'Não informado':qty(usage.used)}</td>{canReturn&&<td><button type="button" disabled={busy||disabled||maximum<=0} aria-label={`Devolver ${item.produto_nome}`} onClick={()=>{setSelection({item,maximum,usageVersion:usage.version,operationVersion:operation.version});setQuantity('');setError('');}}>Devolver</button></td>}</tr>;
       })}
     </tbody></table></div>
     {!items.length&&<p>Nenhuma peça cadastrada nesta OS.</p>}
