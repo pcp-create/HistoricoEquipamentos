@@ -1,3 +1,4 @@
+import {operationPlanner} from './operation-planner';
 import "server-only";
 import {queueServiceMessage} from "./notifications";
 import {PUBLIC_SYSTEM_URL} from "../public-url";
@@ -38,7 +39,7 @@ export async function handoffOperation(
       )
     ).rows[0]?.created_by;
   const planner =
-    old?.planner || (phase === "review" ? dispatcher || creator : actor);
+    await operationPlanner(c,operation.id,[old?.planner,phase === "review" ? dispatcher || creator : actor],actor);
   const assigned =
     recipient ||
     (phase === "execution" ? operation.document.responsible : planner);

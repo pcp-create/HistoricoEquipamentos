@@ -91,7 +91,8 @@ test("execution handoffs preserve one task; releases, customer sends and approva
       "093_service_execution_workflow",
     ])
       await db.exec(readFileSync("sql/" + name + ".sql", "utf8"));
-    await db.exec(`CREATE TABLE crm_task_opportunities(task_id bigint,opportunity_id uuid);
+    await db.exec(`CREATE TABLE web_task_process_stages(id bigint,task_id bigint,entered_at timestamptz,historical_start_unknown boolean);
+ CREATE TABLE crm_task_opportunities(task_id bigint,opportunity_id uuid);
  CREATE TABLE crm_proposals(id uuid,opportunity_id uuid);
  CREATE TABLE crm_order_links(proposal_id uuid,company_id int,order_id bigint);
  CREATE TABLE m8_ordens_servico(company_id int,id_m8 bigint,numero_sequencia bigint,cliente_nome text,equipamento text,situacao_nome text);
