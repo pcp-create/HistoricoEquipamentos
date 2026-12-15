@@ -1,6 +1,7 @@
 "use client";
 import EquipmentEditButton from "./equipment-edit-button";
 import ActionNotice from "./action-notice";
+import {equipmentForActivity, type EquipmentActivity} from "@/lib/equipment-management/activity-filter";
 import {rentalExportRows} from "@/lib/equipment-management/rental-export";
 import "./equipment-activity.css";
 import "./equipment-operation.css";
@@ -270,9 +271,9 @@ export default function EquipmentDashboard({section}:{section?:EquipmentSection}
   const specificationOptions = (key:RentalSpecification): string[] => [...new Set<string>(specificationRows.map((e:any)=>rentalSpecifications(e.name)[key]).filter(Boolean))].sort((a,b)=>parseFloat(a)-parseFloat(b)||a.localeCompare(b));
   const equipmentTypeOptions: string[] = [...new Set<string>((loaded?.rows || []).filter((e:any)=>equipmentTab === "all" || e.rental).map((e:any)=>rentalEquipmentType(e.name)))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
   const rentalOnly = equipmentTab !== "all";
-  const baseRows = (loaded?.rows || []).filter(
+  const baseRows = (loaded?.rows || []).map((e: any) => equipmentForActivity(e, equipmentActivity as EquipmentActivity)).filter(
     (e: any) =>
-      (equipmentActivity === "all" || (equipmentActivity === "inactive" ? !!e.inactivation : !e.inactivation)) &&
+      !!e &&
       (equipmentTab === "all" || specificationFields.every(([key]) => matchesRentalSpecification(rentalSpecifications(e.name)[key], specFilters[key], key))) &&
       (!internalId.trim() || String(e.internal_code ?? "").trim() === internalId.trim()) &&
       (!equipmentType || rentalEquipmentType(e.name) === equipmentType) &&
