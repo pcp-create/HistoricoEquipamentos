@@ -29,7 +29,10 @@ test('editing selects the previous customer, requires the reason and resumes pen
  const dialog=page.getByRole('dialog',{name:'Editar equipamento',exact:true});
  await expect(dialog.getByLabel('Altura (m)',{exact:true})).toHaveValue('1.2');
  for(const label of ['Largura (m)','Comprimento (m)','Peso bruto (kg)'])await expect(dialog.getByLabel(label,{exact:true})).toBeVisible();
- await dialog.getByLabel('Cliente atual a substituir',{exact:true}).selectOption('m8:20');
+ await expect(dialog.getByText('Cliente anterior, Outro cliente ativo',{exact:true})).toBeVisible();
+ await expect(dialog.getByRole('combobox',{name:'Novo cliente do equipamento',exact:true})).toHaveCount(0);
+ await dialog.getByRole('button',{name:'Alterar cliente'}).click();
+ await dialog.getByLabel('Cliente a substituir',{exact:true}).selectOption('m8:20');
  await dialog.getByRole('combobox',{name:'Novo cliente do equipamento',exact:true}).click();await page.getByRole('option',{name:/Novo cliente/}).click();
  await dialog.getByRole('button',{name:'Salvar equipamento'}).click();expect(attempts).toBe(0);
  await dialog.getByLabel('Motivo da mudança',{exact:true}).fill('Venda');await dialog.getByRole('button',{name:'Salvar equipamento'}).click();

@@ -27,3 +27,7 @@
 .equipment-choice-edit-row>.equipment-edit-trigger svg {position:static;flex-shrink:0}
 
 .equipment-edit-customer{display:grid;gap:12px;border-top:1px solid #dce6ef;padding-top:16px}.equipment-edit-customer h3,.equipment-edit-customer p{margin:0}
+.equipment-edit-customer-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.equipment-edit-customer-heading p{margin-top:6px;color:#244563}
+.equipment-edit-customer-heading button{flex:none}
+@media(max-width:560px){.equipment-edit-customer-heading{align-items:flex-start;flex-direction:column}}
