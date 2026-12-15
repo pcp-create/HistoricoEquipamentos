@@ -1,4 +1,9 @@
-# Portal Técnico RJ — APK 2.2.37
+# Portal Técnico RJ — APK 2.2.38
+
+## Versão 2.2.38
+
+- Avisos do relatório aparecem abaixo dos botões PDF, Salvar, Devolver e Enviar, sem esticar os botões.
+- Instalar sobre a versão existente, sem desinstalar nem limpar dados.
 
 ## Versão 2.2.37
 
