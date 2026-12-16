@@ -20,17 +20,32 @@ export async function geocodePendingLocalities(db: Database, options: {
   if (!available) return {...result, configured: false};
 
     const rows = (await db.query<Locality & {saved_hash: string; retry_hash: string; retry_due: boolean}>(`
+      WITH pending AS (
       SELECT l.person_id,l.address_id,l.street,l.number,l.letter,l.complement,l.district,l.city,l.state,l.postal_code,l.country,
        p.address_hash saved_hash,p.latitude,p.longitude,
-       a.address_hash retry_hash,(a.next_at IS NULL OR a.next_at<=now()) retry_due
+       a.address_hash retry_hash,(a.next_at IS NULL OR a.next_at<=now()) retry_due,a.attempted_at,
+       encode(sha256(convert_to(array_to_json(ARRAY[
+         upper(btrim(coalesce(l.street,''))),upper(btrim(coalesce(l.number,''))),
+         upper(btrim(coalesce(l.letter,''))),upper(btrim(coalesce(l.complement,''))),
+         upper(btrim(coalesce(l.district,''))),upper(btrim(coalesce(l.city,''))),
+         upper(btrim(coalesce(l.state,''))),upper(btrim(coalesce(l.postal_code,''))),
+         upper(btrim(coalesce(l.country,'')))
+       ])::text,'UTF8')),'hex') current_hash
       FROM m8_customer_localities l
       LEFT JOIN web_customer_map_points p USING(person_id,address_id)
       LEFT JOIN m8_locality_geocoding_attempts a USING(person_id,address_id)
-      WHERE l.company_id=1 AND l.present
+      WHERE l.company_id=1 AND l.present)
+      SELECT person_id,address_id,street,number,letter,complement,district,city,state,postal_code,country,
+        saved_hash,latitude,longitude,retry_hash,retry_due
+      FROM pending
+      WHERE (saved_hash IS DISTINCT FROM current_hash OR latitude IS NULL OR longitude IS NULL
+        OR latitude < -85 OR latitude > 85 OR longitude < -180 OR longitude > 180)
+        AND (retry_hash IS DISTINCT FROM current_hash OR retry_due)
       ORDER BY EXISTS(SELECT 1 FROM web_service_schedules s JOIN m8_ordens_servico o
         ON o.company_id=s.company_id AND o.id_m8=s.order_id
-        WHERE s.active AND o.cliente_id=l.person_id) DESC,
-       a.attempted_at NULLS FIRST,l.person_id,l.address_id`)).rows;
+        WHERE s.active AND o.cliente_id=pending.person_id) DESC,
+       attempted_at NULLS FIRST,person_id,address_id
+      LIMIT $1`,[Math.max(25,(options.limit ?? 25)*8)])).rows;
     let attempted = 0;
     for (const address of rows) {
       if (options.shouldStop?.() || attempted >= (options.limit ?? 25)) break;

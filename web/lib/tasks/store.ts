@@ -258,7 +258,13 @@ export async function listTasks(p: URLSearchParams, user: AuthUser) {
   const db = database();
   const [taskResult, userResult, syncResult, administrator] = await Promise.all([
     db.query(
-      `SELECT t.*,u.display_name assignee_name,to_jsonb(u)->>'department' assignee_department,to_jsonb(u)->>'task_color' assignee_color,m.display_name modifier_name,creator.display_name creator_name,u.enabled assignee_enabled FROM web_tasks t LEFT JOIN web_user_access u ON u.email=t.assigned_to LEFT JOIN web_user_access m ON m.email=t.updated_by LEFT JOIN web_user_access creator ON lower(creator.email)=lower(trim(t.created_by)) WHERE ($1::text IS NULL OR lower(trim(t.assigned_to))=$1) AND ($2::bigint IS NULL OR t.equipment_id=$2) AND ($4::bigint IS NULL OR t.order_id=$4) AND ($5::bigint IS NULL OR t.order_company=$5) AND (t.source_key NOT LIKE 'time-request:%' OR EXISTS(SELECT 1 FROM web_user_access a WHERE a.email=$3 AND a.enabled)) ORDER BY t.created_at DESC,t.id DESC`,
+      `SELECT t.*,u.display_name assignee_name,to_jsonb(u)->>'department' assignee_department,to_jsonb(u)->>'task_color' assignee_color,m.display_name modifier_name,creator.display_name creator_name,u.enabled assignee_enabled,
+        coalesce(period.entered_at,note.created_at,t.created_at) stage_since,
+        coalesce(period.historical_start_unknown,false) stage_start_unknown
+       FROM web_tasks t LEFT JOIN web_user_access u ON u.email=t.assigned_to LEFT JOIN web_user_access m ON m.email=t.updated_by LEFT JOIN web_user_access creator ON lower(creator.email)=lower(trim(t.created_by))
+       LEFT JOIN LATERAL (SELECT entered_at,historical_start_unknown FROM web_task_process_stages WHERE task_id=t.id ORDER BY entered_at DESC,id DESC LIMIT 1) period ON true
+       LEFT JOIN LATERAL (SELECT created_at FROM web_task_notes WHERE task_id=t.id AND title='Etapa alterada' ORDER BY created_at DESC,id DESC LIMIT 1) note ON true
+       WHERE ($1::text IS NULL OR lower(trim(t.assigned_to))=$1) AND ($2::bigint IS NULL OR t.equipment_id=$2) AND ($4::bigint IS NULL OR t.order_id=$4) AND ($5::bigint IS NULL OR t.order_company=$5) AND (t.source_key NOT LIKE 'time-request:%' OR EXISTS(SELECT 1 FROM web_user_access a WHERE a.email=$3 AND a.enabled)) ORDER BY t.created_at DESC,t.id DESC`,
       [p.get("mine") === "true" ? user.email.toLowerCase() : null, equipment, user.email, orderId, orderCompany],
     ),
     db.query(
@@ -271,7 +277,6 @@ export async function listTasks(p: URLSearchParams, user: AuthUser) {
   const visibleRows=administrator ? rows : rows.map(t => !canViewTask(t,user.email) ? restrictedTaskSummary(t) : t);
   await taskProposalLinks(db,visibleRows,user.email);
   await hydrateTaskProcesses(db,visibleRows,user.email);
-  await hydrateTaskTiming(db,visibleRows);
   await hydrateProcessDeadlines(db,visibleRows);
   return {
     tasks: visibleRows,

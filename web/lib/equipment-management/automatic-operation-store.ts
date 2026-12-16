@@ -6,9 +6,17 @@ import type { RentalUsage } from './planning';
 export async function operationReadings(ids: string[], db: Pick<ReturnType<typeof database>, 'query'> = database()) {
   const result = new Map<string, OperationReading[]>();
   if (!ids.length) return result;
-  const rows = (await db.query(`SELECT equipment_id::text AS id,document FROM web_equipment_events
+  const rows = (await db.query(`SELECT equipment_id::text AS id,
+      jsonb_build_object(
+        'intervention',document->'intervention',
+        'evidence',CASE WHEN document ? 'evidence' THEN jsonb_build_object('latest',document#>'{evidence,latest}','previous',document#>'{evidence,previous}') END,
+        'before',CASE WHEN document ? 'before' THEN jsonb_build_object('lastDate',document#>'{before,lastDate}','lastMeter',document#>'{before,lastMeter}') END,
+        'after',CASE WHEN document ? 'after' THEN jsonb_build_object('lastDate',document#>'{after,lastDate}','lastMeter',document#>'{after,lastMeter}') END
+      ) AS document FROM web_equipment_events
     WHERE equipment_id=ANY($1::bigint[]) AND (kind='maintenance' OR document->>'source'='iliot-readings')
-    UNION ALL SELECT equipment_id::text AS id,jsonb_build_object('after',document) FROM web_equipment_plans
+    UNION ALL SELECT equipment_id::text AS id,
+      jsonb_build_object('after',jsonb_build_object('lastDate',document->'lastDate','lastMeter',document->'lastMeter'))
+      FROM web_equipment_plans
     WHERE equipment_id=ANY($1::bigint[])`, [ids])).rows;
   for (const row of rows) {
     const d = row.document;

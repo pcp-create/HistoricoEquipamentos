@@ -85,7 +85,7 @@ export default function SalesProjection({
       }
     }
     void load(true);
-    const timer = setInterval(() => {if (!document.hidden) void load();}, 60000);
+    const timer = setInterval(() => {if (!document.hidden) void load();}, 300000);
     const visible = () => {if (!document.hidden) void load();};
     document.addEventListener("visibilitychange", visible);
     return () => {ctrl.abort();clearInterval(timer);document.removeEventListener("visibilitychange", visible);};
