@@ -57,6 +57,11 @@ test('manual closing selects an existing OS and fills customer equipment and res
  });
  await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();
  try{const page=await browser.newPage();await page.goto('http://127.0.0.1:'+(server.address() as any).port);
+ const companySelect=page.getByLabel('Empresa *');
+ await expect(companySelect.locator('option')).toHaveCount(4);
+ await expect(companySelect.locator('option',{hasText:'Criciúma'})).toHaveCount(1);
+ await expect(companySelect.locator('option[value="29164"]')).toHaveText('Criciúma');
+ await expect(companySelect.locator('option[value="27404"]')).toHaveCount(0);
  await page.getByRole('combobox',{name:'Ordem de Serviço existente'}).fill('15683');
  await page.getByRole('option',{name:/Cliente de teste/}).click();
  await expect(page.getByLabel('Cliente *',{exact:true})).toHaveValue('Cliente de teste');

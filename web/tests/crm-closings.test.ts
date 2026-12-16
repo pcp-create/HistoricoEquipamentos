@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
-import {insertClosing,finalizeClosing} from '../lib/crm/closings';
+import {insertClosing,finalizeClosing,closingOrderChoices,closingOrderContext,createClosing} from '../lib/crm/closings';
 import {emptyDraft} from '../lib/crm/model';
 import {M8RequestError} from '../lib/service-orders/m8';
 import {proposalEmailSettings,saveProposalEmailSettings} from '../lib/crm/proposal-email';
@@ -11,6 +11,12 @@ import {scopedCrmDatabase} from '../lib/crm/visibility';
 import {taskMacroStage} from '../lib/tasks/kanban';
 import {taskProcessLinks} from '../lib/tasks/process-link';
 import {fillCustomerEmail} from '../lib/service-scheduling/customer-email-template';
+
+test('retired Criciúma establishment cannot start a new closing',async()=>{
+ await assert.rejects(closingOrderChoices('15531','27404'),/29164/);
+ await assert.rejects(closingOrderContext('27404','15531'),/29164/);
+ await assert.rejects(createClosing({company:'27404',orderId:'15531'},'seller'),/29164/);
+});
 
 test('closing preserves review task, stages, isolated email, and releases only original OS with safe retries',async()=>{
  const db=new PGlite(),g=globalThis as any,old=g.historyPool;

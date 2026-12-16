@@ -5,16 +5,20 @@ import {CrmError,uuid,positive,text,version,proposalDraft,totalCents} from './mo
 import {loadEdit} from '../service-orders/edit';
 import {M8RequestError,m8Session} from '../service-orders/m8';
 import {orderConfirmation} from './order-confirmation';
+import {activeCompanyIds} from '../company-names';
 
 export {customerProcessSeller as closingSeller} from './customer-process-seller';
 import {customerProcessSeller as closingSeller} from './customer-process-seller';
 export async function closingOrderChoices(q:string,company:string,page=1){
  if(!Number.isSafeInteger(page)||page<1||page>100000)throw new CrmError('Página inválida.');
+ if(!activeCompanyIds.includes(company))throw new CrmError('Selecione um estabelecimento ativo para criar o fechamento. Use 29164 para Criciúma.');
  const rows=(await database().query(`SELECT id_m8::text id,numero_sequencia::text "displayId",cliente_nome name,equipamento detail FROM m8_ordens_servico WHERE company_id=$1 AND status NOT IN('Processado','Processada','Cancelado','Cancelada','Excluído','Excluída') AND (coalesce(numero_sequencia,id_m8)::text ILIKE $2 OR cliente_nome ILIKE $2) ORDER BY id_m8 DESC LIMIT 31 OFFSET $3`,[positive(company),'%'+text(q||'',150)+'%',(page-1)*30])).rows;
  return {rows:rows.slice(0,30),more:rows.length>30};
 }
 export async function closingOrderContext(companyValue:unknown,orderValue:unknown){
- const company=positive(companyValue),order=positive(orderValue),db=database();
+ const company=positive(companyValue),order=positive(orderValue);
+ if(!activeCompanyIds.includes(String(company)))throw new CrmError('Selecione um estabelecimento ativo para criar o fechamento. Use 29164 para Criciúma.');
+ const db=database();
  const os=(await db.query('SELECT * FROM m8_ordens_servico WHERE company_id=$1 AND id_m8=$2',[company,order])).rows[0];
  if(!os)throw new CrmError('OS não encontrada nessa empresa.');
  const seller=await closingSeller(db,company,String(os.cliente_id));
@@ -55,6 +59,7 @@ export async function insertClosing(c:any,raw:any,actor:string,source:any,taskId
 }
 export async function createClosing(raw:any,actor:string,sellerScope=''){
  const company=positive(raw.company),order=positive(raw.orderId);
+ if(!activeCompanyIds.includes(String(company)))throw new CrmError('Selecione um estabelecimento ativo para criar o fechamento. Use 29164 para Criciúma.');
  const source=await loadEdit(String(company),String(order));
  const c=await database().connect();try{await c.query('BEGIN READ WRITE');const result=await insertClosing(c,raw,actor,source,undefined,sellerScope);await c.query('COMMIT');return result;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
