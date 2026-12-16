@@ -729,7 +729,7 @@ export default function NewServiceOrder({
                         setNames((n) => ({ ...n, equipment: r.name }));
                       }}
                     />
-                    <div className="os-equipment-warranty"><EquipmentWarrantyAlert equipmentId={form.equipment} company={editing?.company} orderId={editing?.id} compact hover/></div>
+                    <div className="os-equipment-warranty"><EquipmentWarrantyAlert equipmentId={form.equipment} company={editing?.company} orderId={editing?.id} compact autoOpen={!editing}/></div>
                     </div>
                     {(proposal ? proposal.equipmentRequired === false : equipmentOptionalForOrderType(form.type,type?.equipment_required))&&form.equipment&&<button type="button" disabled={disabled} onClick={()=>{set('equipment','');setNames(names=>({...names,equipment:''}));setEquipmentPending(false);}}>Sem equipamento</button>}
                     <button type="button" className="os-add-equipment" aria-label="Cadastrar equipamento" title="Cadastrar equipamento" disabled={disabled || (proposal ? Boolean(proposal.locked || (!form.customer && !proposal.leadId)) : !form.customer || !form.type)} onClick={()=>setAddingEquipment(true)}><Plus size={18}/></button></div>

@@ -5,6 +5,7 @@
 .equipment-warranty-preview{position:fixed;z-index:1000;width:min(460px,calc(100vw - 16px));max-height:calc(100dvh - 16px);box-sizing:border-box;overflow:auto;border:1px solid #efd29a;border-radius:10px;background:#fff8e8;color:#785819;padding:30px 8px 8px;box-shadow:0 8px 28px #173b532b;font-size:12px;}
 .equipment-warranty-preview .equipment-warranty-alert{border:0;padding:8px;margin:0;}
 .equipment-warranty-error-icon{display:inline-flex;color:#9a5b24;}
+.equipment-warranty-history{margin-top:12px;border-top:1px solid #efd29a;padding-top:9px}.equipment-warranty-history summary{cursor:pointer;font-weight:700}.equipment-warranty-history ul{margin:8px 0 0;padding-left:18px}.equipment-warranty-history li+li{margin-top:6px}
 .new-os .os-equipment-select{position:relative;min-width:0;flex:1;}
 .new-os .os-equipment-select>.order-search-select{margin-top:0;}
 .new-os .os-equipment-warranty{position:absolute;left:6px;top:50%;transform:translateY(-50%);z-index:2;display:flex;align-items:center;}

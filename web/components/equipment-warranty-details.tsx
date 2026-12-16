@@ -10,7 +10,9 @@ export default function EquipmentWarrantyDetails({warranty,links=true}:{warranty
    <p>{orderLink(warranty)} · Abertura/emissão: {date(warranty.startedAt)}. Garantia até <b>{date(warranty.expiresAt)}</b>{warranty.period?` (${warranty.period})`:''}.</p>
    <p>Última OS do equipamento: {orderLink(warranty.lastOrder)} · {date(warranty.lastOrder.startedAt)}.</p>
    {warranty.periodSource==='registry'&&<p>Prazo calculado pelo cadastro do tipo de atendimento. Confira a condição aplicada na OS anterior.</p>}
-   <p>Avalie se o atendimento solicitado se enquadra na garantia. Este aviso não altera o tipo da OS.</p>
+   <p><b>Antes de seguir com o atendimento, confira os relatórios anteriores e acione o setor técnico responsável para analisar a possível garantia.</b></p>
+   <p>Este aviso não altera o tipo da OS.</p>
+   {Array.isArray(warranty.recentOrders)&&warranty.recentOrders.length>0&&<details className="equipment-warranty-history"><summary>Ver últimas OSs de atendimento ({warranty.recentOrders.length})</summary><ul>{warranty.recentOrders.map((order:any)=><li key={`${order.company}:${order.orderId}`}>{orderLink(order)} · {date(order.startedAt)}{order.serviceType?` · ${order.serviceType}`:''}</li>)}</ul></details>}
   </div>
  </aside>;
 }

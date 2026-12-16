@@ -34,7 +34,7 @@ test("new OS selects company, filters equipment, fills seller and submits header
       },
     }),
   );
-  await page.route('**/api/equipment/warranty?**',r=>r.fulfill({json:{warranty:{company:'1',orderId:'90',number:'15000',startedAt:'2026-11-10',expiresAt:'2027-02-10',period:'3 meses',periodSource:'snapshot',lastOrder:{company:'1',orderId:'90',number:'15000',startedAt:'2026-11-10'}}}}));
+  await page.route('**/api/equipment/warranty?**',r=>r.fulfill({json:{warranty:{company:'1',orderId:'90',number:'15000',startedAt:'2026-11-10',expiresAt:'2027-02-10',period:'3 meses',periodSource:'snapshot',lastOrder:{company:'1',orderId:'91',number:'15001',startedAt:'2026-11-12'},recentOrders:[{company:'1',orderId:'91',number:'15001',startedAt:'2026-11-12',serviceType:'Corretiva'},{company:'1',orderId:'90',number:'15000',startedAt:'2026-11-10',serviceType:'Revisão'}]}}}));
   let sellerDefault:string|null="20";
   let savedOpening: string;
   let saved: any,
@@ -229,16 +229,17 @@ test("new OS selects company, filters equipment, fills seller and submits header
   const iconBounds=await warrantyTrigger.boundingBox();
   const warrantyEquipmentBounds=await page.getByRole('combobox',{name:'Equipamento',exact:true}).boundingBox();
   expect(warrantyEquipmentBounds!.x).toBeGreaterThanOrEqual(iconBounds!.x+iconBounds!.width);
-  await expect(page.getByRole('note',{name:'Alerta de garantia do equipamento'})).toHaveCount(0);
-  await warrantyTrigger.hover();
-  await expect(page.getByRole('note',{name:'Alerta de garantia do equipamento'})).toContainText('OS 15000');
-  await expect(page.getByRole('note',{name:'Alerta de garantia do equipamento'})).toContainText('10/02/2027');
+  const warrantyPopup=page.getByRole('dialog',{name:'Detalhes da garantia do equipamento'});
+  await expect(warrantyPopup).toBeVisible();
+  await expect(warrantyPopup).toContainText('acione o setor técnico responsável');
+  await expect(warrantyPopup).toContainText('10/02/2027');
+  await warrantyPopup.getByText('Ver últimas OSs de atendimento').click();
+  await expect(warrantyPopup).toContainText('OS 15001');
+  await expect(warrantyPopup).toContainText('OS 15000');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('note',{name:'Alerta de garantia do equipamento'})).toHaveCount(0);
-  await warrantyTrigger.click();
-  await expect(page.getByRole('dialog',{name:'Detalhes da garantia do equipamento'})).toBeVisible();
+  await expect(warrantyPopup).toBeVisible();
   await page.getByRole('button',{name:'Fechar alerta de garantia'}).click();
-  await expect(page.getByRole('dialog',{name:'Detalhes da garantia do equipamento'})).toHaveCount(0);
+  await expect(warrantyPopup).toHaveCount(0);
 
   expect(equipmentQueries[0]).toContain("customer=10");
   expect(equipmentQueries[0]).toContain("type=1");

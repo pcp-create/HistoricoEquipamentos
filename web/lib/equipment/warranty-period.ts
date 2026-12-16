@@ -31,5 +31,5 @@ export function activeEquipmentWarranty(rows:any[],today:string){
  }).filter(row=>row.startedAt&&row.startedAt<=today)
  .sort((a,b)=>b.startedAt.localeCompare(a.startedAt)||Number(b.orderId)-Number(a.orderId));
  const covered=ordered.find(row=>row.expiresAt&&row.expiresAt>=today);
- return covered?{...covered,lastOrder:ordered[0]}:null;
+ return covered?{...covered,lastOrder:ordered[0],recentOrders:ordered.slice(0,5).map(({company,orderId,number,startedAt,serviceType})=>({company,orderId,number,startedAt,serviceType}))}:null;
 }

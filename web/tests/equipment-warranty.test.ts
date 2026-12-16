@@ -14,6 +14,7 @@ test('warranty periods use calendar months, inclusive expiry and Brazilian creat
  const rows=[{orderId:'1',startedAt:'2026-08-11',period:'3 meses'},{orderId:'2',startedAt:'2026-11-01',period:null}];
  assert.equal(activeEquipmentWarranty(rows,'2026-11-11')?.orderId,'1');
  assert.equal(activeEquipmentWarranty(rows,'2026-11-11')?.lastOrder.orderId,'2');
+ assert.deepEqual(activeEquipmentWarranty(rows,'2026-11-11')?.recentOrders.map((row:{orderId:string})=>row.orderId),['2','1']);
  assert.equal(activeEquipmentWarranty(rows,'2026-11-12'),null);
  assert.equal(activeEquipmentWarranty([{startedAt:'2026-11-12',period:'3 meses'}],'2026-11-11'),null);
  assert.equal(activeEquipmentWarranty([{startedAt:'2026-08-01',expiresAt:'2026-12-01',period:'1 dia'}],'2026-11-11')?.expiresAt,'2026-12-01');

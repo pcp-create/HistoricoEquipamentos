@@ -10,12 +10,14 @@ export default function EquipmentWarrantyAlert({
   orderId,
   compact = false,
   hover = false,
+  autoOpen = false,
 }: {
   equipmentId: string;
   company?: string;
   orderId?: string;
   compact?: boolean;
   hover?: boolean;
+  autoOpen?: boolean;
 }) {
   const [open, setOpen] = useState(false),
     [preview, setPreview] = useState(false);
@@ -70,13 +72,15 @@ export default function EquipmentWarrantyAlert({
         return body.warranty;
       })
       .then((warranty) => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
           setState({
             equipment: equipmentId,
             warranty,
             error: "",
             loading: false,
           });
+          if (autoOpen && warranty) setOpen(true);
+        }
       })
       .catch((e) => {
         if (!controller.signal.aborted)
@@ -88,7 +92,7 @@ export default function EquipmentWarrantyAlert({
           });
       });
     return () => controller.abort();
-  }, [equipmentId, company, orderId]);
+  }, [equipmentId, company, orderId, autoOpen]);
   if (!equipmentId || state.equipment !== equipmentId) return null;
   if (hover && state.loading) return null;
   if (hover && state.error)
@@ -127,10 +131,10 @@ export default function EquipmentWarrantyAlert({
         title={hover ? undefined : "Equipamento dentro do período de garantia"}
         aria-haspopup="dialog"
         aria-expanded={open || preview}
-        onMouseEnter={hover ? showPreview : undefined}
-        onMouseLeave={hover ? hidePreview : undefined}
-        onFocus={hover ? ()=>{if(skipFocus.current){skipFocus.current=false;return;}showPreview();} : undefined}
-        onBlur={hover ? hidePreview : undefined}
+        onMouseEnter={hover && !autoOpen ? showPreview : undefined}
+        onMouseLeave={hover && !autoOpen ? hidePreview : undefined}
+        onFocus={hover && !autoOpen ? ()=>{if(skipFocus.current){skipFocus.current=false;return;}showPreview();} : undefined}
+        onBlur={hover && !autoOpen ? hidePreview : undefined}
         onKeyDown={(e) => {
           if (e.key === "Escape") setPreview(false);
         }}
@@ -142,7 +146,7 @@ export default function EquipmentWarrantyAlert({
       >
         <AlertTriangle size={21} aria-hidden="true" />
       </button>
-      {hover && preview && !open && (
+      {hover && !autoOpen && preview && !open && (
         <WarrantyPreview
           anchor={trigger}
           onEnter={showPreview}
@@ -153,7 +157,7 @@ export default function EquipmentWarrantyAlert({
         </WarrantyPreview>
       )}
       {open && (
-        <WarrantyPopup onClose={() => {skipFocus.current=true;setPreview(false);setOpen(false);}}>{details}</WarrantyPopup>
+        <WarrantyPopup persistent={autoOpen} onClose={() => {skipFocus.current=true;setPreview(false);setOpen(false);}}>{details}</WarrantyPopup>
       )}
     </>
   );
@@ -161,9 +165,11 @@ export default function EquipmentWarrantyAlert({
 function WarrantyPopup({
   children,
   onClose,
+  persistent = false,
 }: {
   children: React.ReactNode;
   onClose: () => void;
+  persistent?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -182,7 +188,7 @@ function WarrantyPopup({
       aria-label="Detalhes da garantia do equipamento"
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        if (!persistent) close();
       }}
     >
       <button
