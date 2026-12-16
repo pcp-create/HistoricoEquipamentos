@@ -480,17 +480,17 @@ export default function NewServiceOrder({
                 <span className="os-field-title">
                   Empresa <b>*</b>
                 </span>
-                <OrderSearchSelect
+                {form.company === "27404" && (editing || proposal) ? <strong>{companyName(form.company)} · estabelecimento histórico (27404)</strong> : <OrderSearchSelect
                   label="Empresa"
                   disabled={Boolean(editing||proposal)}
                   value={form.company}
                   placeholder="Selecione a empresa para cadastrar"
-                  options={(form.company === "27404" ? ["1", "2", "27404", "29164", "29165"] : ["1", "2", "29164", "29165"]).map((id) => ({
+                  options={["1", "2", "29164", "29165"].map((id) => ({
                     id,
                     name: companyName(id),
                   }))}
                   onChange={(r) => choose("company", r.id)}
-                />
+                />}
               </label>
               <span>
                 {proposal ? "Empresa definida na oportunidade." : editing

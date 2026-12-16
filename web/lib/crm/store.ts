@@ -130,6 +130,7 @@ export async function saveOpportunity(raw:any,actor:string){
  const client=lead?(await c.query('SELECT name FROM web_sales_leads WHERE id=$1',[lead])).rows[0]:(await c.query('SELECT name FROM m8_customer_directory WHERE person_id=$1 ORDER BY company_id LIMIT 1',[customer])).rows[0];
  if(!t||!client||(lead&&!user?.enabled))throw new CrmError('Selecione um tipo ativo e um cliente ou lead disponível.');
  const old=(await c.query('SELECT * FROM crm_opportunities WHERE id=$1 FOR UPDATE',[id])).rows[0];
+ if(company===27404 && (!old || Number(old.company_id)!==27404))throw new CrmError('O estabelecimento 27404 está disponível somente para consulta de histórico. Selecione 29164 para uma nova oportunidade de Criciúma.');
  if(old?.commercial?.documentKind==='closing')throw new CrmError('Edite este processo pela aba Fechamentos.');
  if(raw.status==='won'&&old?.status!=='won')throw new CrmError('A oportunidade será concretizada após a criação da OS.');
  if(old&&['lost','cancelled'].includes(raw.status)&&(await c.query("SELECT 1 FROM crm_order_links l JOIN crm_proposals p ON p.id=l.proposal_id WHERE p.opportunity_id=$1 AND (l.order_id IS NOT NULL OR l.state NOT IN ('complete','validation_failed')) LIMIT 1",[id])).rows.length)throw new CrmError('A oportunidade possui pedido criado ou em andamento e não pode ser encerrada.');

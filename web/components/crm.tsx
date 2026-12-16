@@ -1080,17 +1080,17 @@ export function OpportunityDialog({
             </label>
             <label>
               Empresa *
-              <select
+              {data.id && form.company === "27404" ? <strong>{companyName(form.company)} · estabelecimento histórico (27404)</strong> : <select
                 disabled={!!data.customer_locked || Number(data.order_count) > 0}
                 value={form.company}
                 onChange={(e) => change("company", e.target.value)}
               >
-                {(form.company === "27404" ? ["1", "2", "27404", "29164", "29165"] : ["1", "2", "29164", "29165"]).map((id) => (
+                {["1", "2", "29164", "29165"].map((id) => (
                   <option key={id} value={id}>
                     {companyName(id)}
                   </option>
                 ))}
-              </select>
+              </select>}
               {(!!data.customer_locked || Number(data.order_count) > 0) && <small>A empresa não pode ser alterada após a geração ou durante o envio da OS.</small>}
             </label>
             <div className="crm-account-kind"><span>Cadastro *</span><div className="crm-account-kind-switch" role="group" aria-label="Tipo de cadastro">{([['customer','Cliente'],['lead','Lead']] as const).map(([kind,label])=><button key={kind} type="button" aria-pressed={accountKind===kind} disabled={!!data.customer_locked || won} onClick={()=>{if(accountKind===kind)return;setAccountKind(kind);setForm(f=>({...f,customerId:'',customerName:'',leadId:'',commercial:{...f.commercial,equipmentId:'',equipmentName:'',contact:'',contactId:''}}));}}>{label}</button>)}</div></div>
