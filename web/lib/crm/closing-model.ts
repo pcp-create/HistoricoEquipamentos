@@ -1,5 +1,5 @@
 export const closingStages = [
- ['creating','Em fechamento'],['in_review','Em Revisão'],['reviewed','Aguardando Envio de fechamento'],['sent','Enviado ao Cliente'],['order','Faturado'],
+ ['creating','Em fechamento'],['in_review','Em Revisão'],['reviewed','Aguardando Envio de fechamento'],['sent','Enviado ao Cliente'],['order','Fechamento Aprovado'],
 ] as const;
 export function closingStatus(status:string){return closingStages.find(([key])=>key===(status==='won'?'order':status))?.[1]||status;}
 /** Shared editor copy follows the document kind; identifiers and API actions stay stable. */

@@ -23,6 +23,7 @@
 .crm-proposal-tools label { display:grid; gap:6px; }
 .crm-links { display:grid; gap:10px; margin:12px 0; }
 .crm-links article { padding:12px; border:1px solid var(--line); border-radius:7px; }
+.crm-linked-identity { display:flex; align-items:center; flex-wrap:wrap; gap:8px 18px; }
 .crm-revision-pdf { display:inline-flex; align-items:center; gap:9px; }
 .crm-revision-pdf-icon { display:inline-flex; flex-direction:column; align-items:center; justify-content:center; width:30px; height:34px; border-radius:5px; background:#eaf2fa; color:#246397; }
 .crm-revision-pdf-icon span { font-size:8px; font-weight:700; line-height:9px; }
@@ -997,18 +998,20 @@ body .crm-workspace nav.app-section-tabs {
 .new-os.crm-proposal-page .crm-proposal-overview-card,
 .new-os.crm-proposal-page > .crm-links,
 .new-os.crm-proposal-page > .crm-proposal-panel { margin:12px 0 0; }
+.new-os.crm-proposal-page > .crm-links { margin-inline:16px; }
 .new-os.crm-proposal-page a.crm-proposal-origin-link { margin-bottom:0; }
 
 .new-os.crm-proposal-page > header > div:first-child { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
 .new-os.crm-proposal-page .crm-proposal-title-row { display:contents; }
 .new-os.crm-proposal-page .crm-proposal-title-row > h1 { grid-column:1/-1; grid-row:1; }
-.new-os.crm-proposal-page a.crm-proposal-origin-link { grid-column:1; grid-row:2; justify-self:start; text-decoration:none; }
+.new-os.crm-proposal-page .crm-proposal-origin { grid-column:1; grid-row:2; display:flex; align-items:center; flex-wrap:wrap; gap:8px 18px; min-width:0; }
+.new-os.crm-proposal-page .crm-proposal-origin a { text-decoration:none; }
 .new-os.crm-proposal-page .crm-proposal-title-meta { grid-column:2; grid-row:2; justify-self:end; }
 .new-os.crm-proposal-page .crm-proposal-stages,
 .new-os.crm-proposal-page .crm-proposal-overview-card { grid-column:1/-1; }
 @media(max-width:640px) {
  .new-os.crm-proposal-page .crm-proposal-title-row > h1 { padding-inline:12px; margin-bottom:8px; }
- .new-os.crm-proposal-page a.crm-proposal-origin-link { margin-left:12px; margin-right:6px; font-size:12px; }
+ .new-os.crm-proposal-page .crm-proposal-origin { margin-left:12px; margin-right:6px; font-size:12px; }
  .new-os.crm-proposal-page .crm-proposal-title-meta { margin-right:12px; min-width:0; }
  .crm-proposal-title-meta .crm-proposal-timing { gap:8px; }
  .crm-proposal-title-meta .crm-proposal-timing dd { font-size:11px; }
@@ -1029,7 +1032,7 @@ body .crm-workspace nav.app-section-tabs {
 
 @media(min-width:641px) {
  .new-os.crm-proposal-page .crm-proposal-title-row > h1 { padding-inline:16px; }
- .new-os.crm-proposal-page a.crm-proposal-origin-link { margin-left:16px; }
+ .new-os.crm-proposal-page .crm-proposal-origin { margin-left:16px; }
  .new-os.crm-proposal-page .crm-proposal-title-meta { margin-right:16px; }
 }
 

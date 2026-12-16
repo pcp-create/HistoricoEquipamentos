@@ -520,7 +520,7 @@ export default function NewServiceOrder({
                 ? "Editar OS " + (editData?.number || "")
                 : "Nova Ordem de Serviço"}
             </h1>{proposal?.headerActions}</div>
-            {proposal?.opportunityLink}
+            {proposal?.opportunityLink&&<div className="crm-proposal-origin">{proposal.opportunityLink}</div>}
             {proposal?.stageActions}
             {!proposal && <p>
               {editing
