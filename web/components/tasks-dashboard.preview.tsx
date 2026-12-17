@@ -49,12 +49,14 @@ import {
   Circle,
   LoaderCircle,
   CircleCheck,
+  Check,
   List,
   CalendarDays,
   Columns3,
   ChartNoAxesColumnIncreasing,
 } from "lucide-react";
 import { taskStageColumns, taskStageBoardColumns, taskColumn, taskColumns, type TaskColumn } from "@/lib/tasks/kanban";
+function CheckeredFlag(){return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 21V4m0 1c4-3 6 3 10 0s6-1 6-1v11c-4-2-6 1-10 1s-4-2-6 0"/><path d="M8 5v4m4-3v4m4-5v4M6 9h4m4 0h5m-11 4v3m4-6v4m4-5v4m-6 1h4m4-1h2" strokeWidth="1.2"/></svg>}
 import {
   allowedTaskAttachment,
   taskAttachmentAccept,
@@ -405,7 +407,13 @@ export function TaskDrawer({
                     </dd>
                   </>
                 )}
-                <dt>Equipamento / cliente</dt>
+                <dt>Cliente</dt>
+                <dd>
+                  <span>{t.customer_name || t.customer || "Não informado"}</span>
+                  {t.customer_trade_name&&<small className="task-customer-detail">{t.customer_trade_name}</small>}
+                  {(t.customer_city||t.customer_state)&&<small className="task-customer-detail">{[t.customer_city,t.customer_state].filter(Boolean).join(" / ")}</small>}
+                </dd>
+                <dt>Equipamento</dt>
                 <dd>
                   {t.equipment_id ? (
                     <a
@@ -420,7 +428,6 @@ export function TaskDrawer({
                   ) : (
                     "Sem equipamento vinculado"
                   )}
-                  <small>{t.customer}</small>
                 </dd>
                 <dt>Situação do processo</dt>
                 <dd>
@@ -481,7 +488,6 @@ export function TaskDrawer({
                   />{" "}
                   Atualizar prioridade automaticamente pelo alerta
                 </label>
-                <button onClick={() => save("update")} aria-label="Salvar Tarefa" title="Salvar Tarefa"><SaveActionIcon /> Salvar Tarefa</button>
               </fieldset>
               {t.status === "completed" && (
                 <p>
@@ -504,10 +510,7 @@ export function TaskDrawer({
                 <small>Recebem mudanças de responsável, alertas e conclusão. O responsável já recebe os avisos, sem duplicação.</small>
               </div>
 
-              <div className="task-followup-actions">
-                <button type="button" className="task-secondary-action" disabled={busy} onClick={()=>void save("followers")}><Save size={17}/>Salvar acompanhamento</button>
-              {t.status === "completed" &&
-                manuallyCompletableTask(t) && (
+              {t.status === "completed" && manuallyCompletableTask(t) && <div className="task-followup-actions">
                   <button
                     type="button"
                     disabled={busy}
@@ -516,9 +519,7 @@ export function TaskDrawer({
                   >
                     <RotateCcw size={17}/>Reabrir tarefa
                   </button>
-                )}
-
-              </div>
+              </div>}
               {t.source_key?.startsWith("time-request:")&&<TimeRequestApproval task={t} onChanged={(message: string) => { onChanged?.(); onClose(message); }}/>}
               <dl>
                 <dt>Status</dt>
@@ -678,25 +679,21 @@ export function TaskDrawer({
               </div>
             </section>
           </aside>
-          {t.status !== "completed" && opportunityTask(t) && <footer className="task-completion-footer">
-            <button type="button" className="button task-close-action" onClick={()=>onClose()}><X size={17}/>Fechar</button>
-            <p className="task-completion-help">Esta tarefa acompanha a oportunidade. O encerramento ocorre pela análise da perda ou após o faturamento das OSs e a revisão da programação.</p>
-          </footer>}
-          {t.status !== "completed" && manuallyCompletableTask(t) && (
-            <footer className="task-completion-footer">
+          <footer className="task-completion-footer">
               <button type="button" className="button task-close-action" disabled={busy} onClick={()=>onClose()}><X size={17}/>Fechar</button>
-              <button
+              <button type="button" disabled={busy} className="task-save-action" onClick={()=>void save(t.status==="completed"||t.source_key?.startsWith("time-request:")?"followers":"update")}><Check size={18}/>Salvar tarefa</button>
+              {t.status!=="completed"&&manuallyCompletableTask(t)&&<button
                 type="button"
                 disabled={busy || !data.canComplete}
                 title={!data.canComplete ? "Somente o responsável, administradores e gestores podem concluir esta tarefa." : undefined}
                 className="task-complete-action"
                 onClick={() => void save("move")}
               >
-                <CircleCheck size={17}/>Concluir tarefa
-              </button>
-              {!data.canComplete&&<p className="task-completion-help">Esta tarefa está com outro responsável. Use Fechar para sair sem encerrar o processo.</p>}
-            </footer>
-          )}
+                <CheckeredFlag/>Concluir tarefa
+              </button>}
+              {t.status!=="completed"&&opportunityTask(t)&&<p className="task-completion-help">Esta tarefa acompanha a oportunidade. O encerramento ocorre pela análise da perda ou após o faturamento das OSs e a revisão da programação.</p>}
+              {t.status!=="completed"&&manuallyCompletableTask(t)&&!data.canComplete&&<p className="task-completion-help">Esta tarefa está com outro responsável. Use Salvar tarefa para manter o processo aberto.</p>}
+          </footer>
         </div>
       )}
     </dialog>

@@ -7,10 +7,10 @@ import {useState} from 'react';
 import {Pencil,Trash2,X,Save} from 'lucide-react';
 import {brazilDay,type SalesVisit,type VisitPurpose} from '@/lib/visits/model';
 const local=(v:string)=>brazilDay(v)+'T'+new Date(v).toLocaleTimeString('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-export default function VisitAdminActions({visit,customer,purposes,onSaved,allowDelete=true,inline=false}:{visit:SalesVisit;customer:string;purposes:VisitPurpose[];onSaved:(message:string)=>Promise<void>;allowDelete?:boolean;inline?:boolean}){
+export default function VisitAdminActions({visit,customer,purposes,assignees=[],canReassign=false,onSaved,allowDelete=true,inline=false}:{visit:SalesVisit;customer:string;purposes:VisitPurpose[];assignees?:{id:string;name:string}[];canReassign?:boolean;onSaved:(message:string)=>Promise<void>;allowDelete?:boolean;inline?:boolean}){
  const [editing,setEditing]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [form,setForm]=useState({customerReminder:{enabled:false,days:1,message:defaultCustomerReminder},scheduled_at:'',completed_at:'',contact:'',phone:'',description:'',outcome:'',purpose_id:''});
- function open(){setForm({customerReminder:visit.customer_reminder?.enabled?visit.customer_reminder:{enabled:false,days:1,message:defaultCustomerReminder},scheduled_at:local(visit.scheduled_at),completed_at:visit.completed_at?local(visit.completed_at):'',contact:visit.contact,phone:visit.phone,description:visit.description,outcome:visit.outcome,purpose_id:String(visit.purpose_id||'')});setError('');setEditing(true)}
+ const [form,setForm]=useState({customerReminder:{enabled:false,days:1,message:defaultCustomerReminder},scheduled_at:'',completed_at:'',contact:'',phone:'',description:'',outcome:'',purpose_id:'',seller:''});
+ function open(){setForm({customerReminder:visit.customer_reminder?.enabled?visit.customer_reminder:{enabled:false,days:1,message:defaultCustomerReminder},scheduled_at:local(visit.scheduled_at),completed_at:visit.completed_at?local(visit.completed_at):'',contact:visit.contact,phone:visit.phone,description:visit.description,outcome:visit.outcome,purpose_id:String(visit.purpose_id||''),seller:visit.seller||''});setError('');setEditing(true)}
  async function submit(remove=false){
    if(busy)return;
    if(remove && !confirm(`Excluir a visita de ${customer}? Esta ação remove o registro e recalcula os indicadores de visitas.`))return;
@@ -28,6 +28,7 @@ export default function VisitAdminActions({visit,customer,purposes,onSaved,allow
  <div className="sales-between"><h2>Editar visita</h2><button type="button" disabled={busy} aria-label="Fechar edição" onClick={()=>setEditing(false)}><X/></button></div><p>{customer}</p>
  {error&&<ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>}
  <div className="sales-form-grid">
+ {canReassign&&<label>Nome do visitante<select aria-label="Nome do visitante" required value={form.seller} onChange={e=>setForm({...form,seller:e.target.value})}><option value="">Selecione o visitante</option>{form.seller&&!assignees.some(a=>a.id===form.seller)&&<option value={form.seller}>{form.seller} (atual)</option>}{assignees.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
  <label>Data e hora agendada<DateTimePicker label="Data e hora agendada" required value={form.scheduled_at} onChange={value=>setForm({...form,scheduled_at:value})}/></label>
  <label>Finalidade da Visita<select aria-label="Finalidade da Visita" required={!!visit.purpose_id} value={form.purpose_id} onChange={e=>setForm({...form,purpose_id:e.target.value})}><option value="">Não informada</option>{visit.purpose_id&&!purposes.some(p=>p.id===String(visit.purpose_id))&&<option value={String(visit.purpose_id)}>{visit.purpose_name || 'Finalidade anterior'} (inativa)</option>}{purposes.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
  <label>Pessoa de contato<input required maxLength={160} value={form.contact} onChange={e=>setForm({...form,contact:e.target.value})}/></label>

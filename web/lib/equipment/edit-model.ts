@@ -4,6 +4,7 @@ export const equipmentEditFields = [
  {key:'apelido',label:'Apelido',max:200},
  {key:'modeloGerador',label:'Modelo',max:100},
  {key:'numeroSerieGerador',label:'Número de série',max:100},
+ {key:'codigoIdentificacaoInterno',label:'ID Interno',max:100,productField:true},
  {key:'referenciaFabricante',label:'Referência do fabricante',max:100},
  {key:'potencia',label:'Potência',max:100},
  {key:'tensao',label:'Tensão',max:100},

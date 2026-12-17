@@ -87,15 +87,20 @@ export async function syncVisitTask(
       ],
     );
   } else if (!finished && !manualFollowUp && task.status !== "completed") {
+    const reassign = task.source_key === source && !task.priority_manual && task.assigned_to !== visit.seller;
     if (
       (task.due_date instanceof Date
         ? task.due_date.toISOString().slice(0, 10)
         : String(task.due_date).slice(0, 10)) !== due ||
-      task.customer !== customer
+      task.customer !== customer || reassign
     ) {
-      await c.query(
-        "UPDATE web_tasks SET due_date=$2,customer=$3,title='Realizar visita — '||$3,updated_at=now(),updated_by='Sistema',version=version+1 WHERE id=$1",
-        [task.id, due, customer],
+      task=(await c.query(
+        "UPDATE web_tasks SET due_date=$2,customer=$3,title='Realizar visita — '||$3,assigned_to=CASE WHEN $4 THEN $5 ELSE assigned_to END,first_assigned_at=CASE WHEN $4 THEN now() ELSE first_assigned_at END,updated_at=now(),updated_by='Sistema',version=version+1 WHERE id=$1 RETURNING *",
+        [task.id, due, customer, reassign, visit.seller],
+      )).rows[0];
+      if(reassign)await c.query(
+        "INSERT INTO web_task_notifications(task_id,task_version,recipient) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+        [task.id,task.version,visit.seller],
       );
     }
     if (when)

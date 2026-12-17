@@ -59,6 +59,7 @@ test("seller scope, lead isolation, completion, historical dates and idempotent 
     for(const f of ["010_tasks","018_task_assignment_reason","011_task_kanban","012_manual_tasks","016_task_order_links","015_task_origin_rules","041_task_completion_notifications","042_restricted_tasks","024_task_stages","027_task_stage_assignment","017_task_reminders","023_task_reminder_recurrence","044_task_followers"])await db.exec(readFileSync(new URL("../sql/"+f+".sql",import.meta.url),"utf8"));
     await db.exec(readFileSync(new URL("../sql/071_visit_contacts_actions.sql",import.meta.url),"utf8"));
     await db.exec(readFileSync(new URL("../sql/143_visit_customer_reminders.sql",import.meta.url),"utf8"));
+    await db.exec(readFileSync(new URL("../sql/165_visit_creator.sql",import.meta.url),"utf8"));
     await db.exec(readFileSync(new URL("../sql/072_visit_machine_registration.sql",import.meta.url),"utf8"));
     await db.exec(readFileSync(new URL("../sql/074_visit_disqualifications.sql",import.meta.url),"utf8"));
     for(const name of ["075_customer_registry","076_customer_seller"])await db.exec(readFileSync(new URL("../sql/"+name+".sql",import.meta.url),"utf8"));
@@ -437,6 +438,7 @@ test("seller scope, lead isolation, completion, historical dates and idempotent 
     assert.equal((await db.query<any>("SELECT count(*) n FROM web_tasks WHERE source_key=$1",['visit:'+invalidReminderId])).rows[0].n,0);
     await saveVisit(delegated,"a@test.com");
     assert.equal((await db.query<any>("SELECT seller FROM web_sales_visits WHERE id=$1",[delegated.id])).rows[0].seller,"b@test.com");
+    assert.equal((await db.query<any>("SELECT created_by FROM web_sales_visits WHERE id=$1",[delegated.id])).rows[0].created_by,"a@test.com");
     assert.ok((await visitsData("b@test.com")).visits.some((v:any)=>v.id===delegated.id));
     assert.ok(!(await visitsData("a@test.com")).visits.some((v:any)=>v.id===delegated.id));
     const automatic=(await db.query<any>("SELECT * FROM web_tasks WHERE source_key=$1",['visit:'+delegated.id])).rows[0];
@@ -455,6 +457,15 @@ test("seller scope, lead isolation, completion, historical dates and idempotent 
       assert.ok(notice.text.includes('Quem receberá a visita: '+delegated.contact));
       assert.ok(notice.text.includes('Contato: '+delegated.phone));
     }
+    const reassigned={...body,id:'cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd',seller:'b@test.com'};
+    await saveVisit(reassigned,'a@test.com');
+    await administerVisit({...reassigned,action:'admin_edit',version:1,seller:'a@test.com'},'a@test.com');
+    const reassignedRow=(await db.query<any>('SELECT seller,created_by FROM web_sales_visits WHERE id=$1',[reassigned.id])).rows[0];
+    assert.deepEqual(reassignedRow,{seller:'a@test.com',created_by:'a@test.com'});
+    assert.equal((await db.query<any>('SELECT assigned_to FROM web_tasks WHERE source_key=$1',['visit:'+reassigned.id])).rows[0].assigned_to,'a@test.com');
+    assert.equal((await visitsData('a@test.com',undefined,true)).visits.find((v:any)=>v.id===reassigned.id)?.created_by_name,'Vendedor A');
+    await assert.rejects(()=>administerVisit({...reassigned,action:'admin_edit',version:2,seller:'missing@test.com'},'a@test.com'));
+    await db.query("UPDATE web_task_notifications SET state='skipped' WHERE task_id=(SELECT id FROM web_tasks WHERE source_key=$1)",['visit:'+reassigned.id]);
     await syncTasks(async()=>[],{client:{query} as any});
     assert.equal((await db.query<any>("SELECT status FROM web_tasks WHERE id=$1",[automatic.id])).rows[0].status,'not_started');
     await saveVisit({action:'complete',id:delegated.id,version:1,completed_at:'2026-01-10T12:00:00Z',outcome:'Visita concluída pelo vendedor'},'b@test.com');
@@ -463,6 +474,7 @@ test("seller scope, lead isolation, completion, historical dates and idempotent 
     const closureNotices=await claimNotifications('https://example.test');
     assert.equal(closureNotices.length,2);assert.ok(closureNotices.every(n=>n.text.includes('Tarefa concluída')));
     assert.equal((await claimNotifications('https://example.test')).length,0);
+
 
     const delegatedHistory={...delegated,id:"aeaeaeae-aeae-4eae-8eae-aeaeaeaeaeae",action:"history",scheduled_at:"2026-01-10T12:00:00Z",outcome:"Visita registrada pela gestão"};
     await saveVisit(delegatedHistory,"a@test.com");

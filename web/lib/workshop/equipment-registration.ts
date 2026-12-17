@@ -55,6 +55,9 @@ async function saveLocal(db:any,row:any,session=m8Session){
   if(input.ownership==='own')await c.query(`INSERT INTO m8_product_catalog(company_id,product_id,name,unit,sale_price,minimum_price,collected_at,payload)
    VALUES(1,$1,$2,'UN',$3,$4,now(),$5) ON CONFLICT(company_id,product_id) DO NOTHING`,
    [row.equipment_id,payload.nome,payload.precoVenda??null,payload.precoVendaMinimo??null,JSON.stringify({...payload,id:Number(row.equipment_id)})]);
+  if(input.ownership==='own')await c.query(`INSERT INTO web_equipment_settings(equipment_id,document,updated_by) VALUES($1,$2,$3)
+   ON CONFLICT(equipment_id) DO UPDATE SET document=web_equipment_settings.document||$2::jsonb,updated_by=$3,updated_at=now(),version=web_equipment_settings.version+1`,
+   [row.equipment_id,JSON.stringify({serialOverride:input.serial}),row.actor]);
   equipment={id:String(row.equipment_id),name:payload.nome,model:input.model,serial:input.serial,brand:input.brand||'',client:''};
   link=input.customerKey?await saveEquipmentCustomerLink(c,equipment,input.customerKey,row.actor,input.source||'workshop',row.id):{client:'',integrationPending:false,taskId:null as string|null};
   await c.query('COMMIT');

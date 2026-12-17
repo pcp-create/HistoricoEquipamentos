@@ -14,15 +14,16 @@ async function snapshot(db:any,api:Awaited<ReturnType<typeof m8Session>>,id:stri
  if(!remote)throw new EquipmentEditError('O M8 não confirmou o equipamento. Atualize o cadastro antes de editar.',409);
  const products=await api('/v1/estoque/produto?'+new URLSearchParams({Id:id,Page:'1',PageSize:'1'}));
  const product=Array.isArray(products)?products.find(r=>String(r.id)===id):null;
- const values:Record<string,string>={};
- for(const field of equipmentEditFields)values[field.key]=String(('productDimension' in field?product?.[field.key]:remote[field.key])??local.payload?.[field.key]??'');
- values.modeloGerador ||= local.model||'';
- values.numeroSerieGerador=String(remote.numeroSerie??remote.numeroSerieGerador??local.serial??'');
  const settings=(await db.query('SELECT document,version FROM web_equipment_settings WHERE equipment_id=$1',[id])).rows[0]||null;
  const ownership=equipmentOwnership({...local.payload,...remote},settings?.document);
+ const values:Record<string,string>={};
+ for(const field of equipmentEditFields)values[field.key]=String(('productDimension' in field||'productField' in field?product?.[field.key]:remote[field.key])??local.payload?.[field.key]??'');
+ values.codigoIdentificacaoInterno=String(product?.codigoIdentificacaoInterno||local.payload?.codigoIdentificacaoInterno||'');
+ values.modeloGerador ||= local.model||'';
+ values.numeroSerieGerador=String(settings?.document?.serialOverride||remote.numeroSerie||remote.numeroSerieGerador||local.serial||local.payload?.numeroSerieGerador||'');
  const customers=await equipmentEditCustomers(db,id),transfer=await pendingEquipmentTransfer(db,id);
  const version=createHash('sha256').update(JSON.stringify({remote,values,settings,customers,transfer})).digest('hex');
- const unavailableFields=equipmentEditFields.filter(f=>('productDimension' in f?product?.[f.key]:remote[f.key])===undefined&&local.payload?.[f.key]===undefined&&!values[f.key]).map(f=>f.key);
+ const unavailableFields=equipmentEditFields.filter(f=>('productDimension' in f||'productField' in f?product?.[f.key]:remote[f.key])===undefined&&local.payload?.[f.key]===undefined&&!values[f.key]).map(f=>f.key);
  return {local,values,version,unavailableFields,settings,ownership,customers,transfer};
 }
 export async function readEquipmentEdit(id:unknown,db=database(),session=m8Session){const key=equipmentEditId(id),api=await session(1);const data=await snapshot(db,api,key);return {id:key,values:data.values,version:data.version,unavailableFields:data.unavailableFields,ownership:data.ownership,customers:data.customers,transfer:data.transfer?.document||null};}
@@ -49,10 +50,11 @@ export async function saveEquipmentEdit(raw:any,actor:string,db=database(),sessi
    const duplicate=(await c.query('SELECT equipment_id FROM m8_equipment_catalog WHERE present AND equipment_id<>$1 AND web_equipment_serial_key(serial)=$2 LIMIT 1',[id,normalizedEquipmentSerial(serial)])).rows[0];
    if(duplicate)throw new EquipmentEditError(`Esta série já pertence ao equipamento ${duplicate.equipment_id}.`);
   }
-  const dimensions=Object.fromEntries(Object.entries(changes).filter(([key])=>equipmentEditFields.some(f=>f.key===key&&'productDimension' in f)).map(([key,value])=>[key,Number(value)]));
-  const patch=Object.fromEntries(Object.entries(changes).filter(([key])=>!(key in dimensions)).map(([key,value])=>[key,key==='pesoBruto'?Number(value):value]));
-  if(Object.keys(dimensions).length){
-   const result=await api('/v1/estoque/produto/'+id,dimensions,'PATCH');
+  if('codigoIdentificacaoInterno' in changes&&before.ownership!=='own'&&ownership!=='own')throw new EquipmentEditError('O ID Interno é reservado a equipamentos próprios.');
+  const productChanges=Object.fromEntries(Object.entries(changes).filter(([key])=>equipmentEditFields.some(f=>f.key===key&&('productDimension' in f||'productField' in f))).map(([key,value])=>[key,key==='codigoIdentificacaoInterno'?value:Number(value)]));
+  const patch=Object.fromEntries(Object.entries(changes).filter(([key])=>!(key in productChanges)).map(([key,value])=>[key,key==='pesoBruto'?Number(value):value]));
+  if(Object.keys(productChanges).length){
+   const result=await api('/v1/estoque/produto/'+id,productChanges,'PATCH');
    if(String(result?.id)!==id)throw new M8RequestError('O M8 não confirmou as dimensões. Reabra a edição para conferir.',true);
    confirmed=true;
   }
@@ -64,10 +66,10 @@ export async function saveEquipmentEdit(raw:any,actor:string,db=database(),sessi
   const values={...before.values,...changes};
   const equipment={id,name:values.nome,model:values.modeloGerador,serial:values.numeroSerieGerador};
   if(Object.keys(changes).length)await c.query(`UPDATE m8_equipment_catalog SET name=$2,alias=$3,model=$4,models=$5,serial=$6,payload=payload||$7::jsonb,collected_at=clock_timestamp() WHERE equipment_id=$1`,[id,equipment.name,values.apelido,equipment.model,equipment.model?[equipment.model]:[],equipment.serial,JSON.stringify({...changes,...('numeroSerieGerador' in changes?{numeroSerie:equipment.serial}: {})})]);
-  if(Object.keys(dimensions).length)await c.query('UPDATE m8_product_catalog SET payload=payload||$2::jsonb WHERE product_id=$1',[id,JSON.stringify(dimensions)]);
+  if(Object.keys(productChanges).length)await c.query('UPDATE m8_product_catalog SET payload=payload||$2::jsonb WHERE product_id=$1',[id,JSON.stringify(productChanges)]);
   if('nome' in changes)await c.query("UPDATE m8_product_catalog SET name=$2,payload=jsonb_set(payload,'{nome}',to_jsonb($2::text)) WHERE product_id=$1",[id,equipment.name]);
-  if(ownership!==undefined&&ownership!==before.ownership){
-   const document={...(before.settings?.document||{}),ownership,fleetOwnership:ownership};
+  if((ownership!==undefined&&ownership!==before.ownership)||'numeroSerieGerador' in changes){
+   const document={...(before.settings?.document||{}),...(ownership!==undefined?{ownership,fleetOwnership:ownership}:{}),...('numeroSerieGerador' in changes?{serialOverride:equipment.serial}:{})};
    await c.query(`INSERT INTO web_equipment_settings(equipment_id,document,updated_by) VALUES($1,$2,$3) ON CONFLICT(equipment_id) DO UPDATE SET document=$2,updated_by=$3,updated_at=now(),version=web_equipment_settings.version+1`,[id,JSON.stringify(document),actor]);
   }
   await c.query("INSERT INTO web_equipment_events(equipment_id,kind,document,created_by,display_name) VALUES($1,'settings',$2,$3,$3)",[id,JSON.stringify({action:'m8_equipment_edit',before:{...Object.fromEntries(Object.keys(changes).map(k=>[k,before.values[k]])),...(ownership!==undefined?{ownership:before.ownership}:{})},after:{...changes,...(ownership!==undefined?{ownership}:{})}}),actor]);

@@ -226,6 +226,7 @@ export default function SalesVisitsManagement() {
   const maxChart = Math.max(1, ...chart.map((x) => x.count));
   const renderVisit = (v: SalesVisit) => (
     <VisitListRow key={v.id} visit={v} customer={customerMap.get(v.customer_key)?.name || "Cliente não disponível · " + v.customer_key} seller={sellerMap.get(v.seller || "")?.name || v.seller || "Não informado"} date={dateTime(v.scheduled_at)}>
+      <p>Criada por: {v.created_by_name || v.created_by || "Não informado"}</p>
       {v.status === "scheduled" && Date.parse(v.scheduled_at) < now && (
         <p className="sales-management-overdue">Agendamento atrasado</p>
       )}
@@ -245,7 +246,7 @@ export default function SalesVisitsManagement() {
       {v.status === "completed" && <VisitTaskButton visit={v} customer={customerMap.get(v.customer_key)?.name || v.customer_key}/>}
       <div className="sales-visit-actions sales-visit-management-actions">
       {v.status === "scheduled" && <VisitTaskButton visit={v} customer={customerMap.get(v.customer_key)?.name || v.customer_key}/>}
-      {data?.canEditVisits && <VisitAdminActions inline visit={v} customer={customerMap.get(v.customer_key)?.name || v.customer_key} purposes={data.purposes || []} onSaved={async message=>{setMessage(message);await reload()}}/>}
+      {data?.canEditVisits && <VisitAdminActions inline visit={v} customer={customerMap.get(v.customer_key)?.name || v.customer_key} purposes={data.purposes || []} assignees={data.assignees || []} canReassign={!!data.canManage} onSaved={async message=>{setMessage(message);await reload()}}/>}
       </div>
 
     </VisitListRow>

@@ -66,6 +66,8 @@ export type SalesVisit = {
   purpose_id?: string;
   purpose_name?: string;
   seller?: string;
+  created_by?: string | null;
+  created_by_name?: string | null;
   id: string;
   customer_key: string;
   scheduled_at: string;

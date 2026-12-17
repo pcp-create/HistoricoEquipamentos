@@ -30,7 +30,8 @@ test('equipment creation writes once, immediately selects the saved catalog entr
  try{
   await db.exec(`CREATE ROLE anon;CREATE ROLE authenticated;CREATE TABLE web_user_access(email text,enabled boolean);INSERT INTO web_user_access VALUES('user',true),('disabled',false);
   CREATE TABLE m8_product_catalog(company_id bigint,product_id bigint,name text,unit text,sale_price numeric,minimum_price numeric,collected_at timestamptz,payload jsonb,PRIMARY KEY(company_id,product_id));
-  CREATE TABLE m8_equipment_catalog(company_id int,equipment_id bigint PRIMARY KEY,name text,alias text,model text,models text[],serial text,brand text,serial_source text,issues jsonb,payload jsonb,present boolean,collected_at timestamptz);`);
+  CREATE TABLE m8_equipment_catalog(company_id int,equipment_id bigint PRIMARY KEY,name text,alias text,model text,models text[],serial text,brand text,serial_source text,issues jsonb,payload jsonb,present boolean,collected_at timestamptz);
+  CREATE TABLE web_equipment_settings(equipment_id bigint PRIMARY KEY,document jsonb,updated_by text,updated_at timestamptz DEFAULT now(),version integer DEFAULT 1);`);
   await db.exec(readFileSync('sql/088_workshop_equipment_registrations.sql','utf8'));
   await db.exec(`ALTER TABLE web_user_access ADD COLUMN role text DEFAULT 'employee';
   CREATE TABLE m8_customer_directory(person_id bigint,name text,collected_at timestamptz);INSERT INTO m8_customer_directory VALUES(10,'Cliente Teste',now());
@@ -72,6 +73,7 @@ test('equipment creation writes once, immediately selects the saved catalog entr
   assert.equal((await registerWorkshopEquipment(own,'user',session as any)).equipment?.id,'124');
   const immediate=(await db.query<any>('SELECT * FROM m8_product_catalog WHERE product_id=124')).rows[0];
   assert.equal(immediate.payload.codigoIdentificacaoInterno,'00042');assert.equal(Number(immediate.sale_price),15000);assert.equal(immediate.payload.modeloResumido,'P100');
+  assert.equal((await db.query<any>('SELECT document FROM web_equipment_settings WHERE equipment_id=124')).rows[0].document.serialOverride,own.serial);
   assert.equal((await db.query<any>('SELECT count(*) n FROM m8_product_catalog WHERE product_id=123')).rows[0].n,0);
   await db.exec("UPDATE m8_equipment_catalog SET present=false WHERE equipment_id=124;UPDATE m8_product_catalog SET name='Nome confirmado no ERP' WHERE product_id=124");
   await registerWorkshopEquipment(own,'user',session as any);

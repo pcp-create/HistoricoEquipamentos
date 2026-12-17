@@ -531,7 +531,7 @@ test("task lifecycle: deduplication, assignment notification, manual priority, n
     await db.query("UPDATE web_user_access SET enabled=true WHERE email='other@example.com'");
     let followed = await createTask({title:"Acompanhada",description:"",priority:"normal",assignedTo:user.email,dueDate:""},user);
     for(const n of await claimNotifications("https://example.com")) await acknowledgeNotification(n.id,n.token);
-    followed = await updateTask({action:"followers",id:String(followed.task.id),version:followed.task.version,followers:[user.email,'other@example.com','third@example.com',user.email]},user);
+    followed = await updateTask({action:"update",id:String(followed.task.id),version:followed.task.version,assignedTo:user.email,priority:'normal',automaticPriority:true,followers:[user.email,'other@example.com','third@example.com',user.email]},user);
     assert.equal(followed.task.followers.length,3);
     assert.equal((await claimNotifications("https://example.com")).length,0);
     followed = await updateTask({action:"update",id:String(followed.task.id),version:followed.task.version,assignedTo:'other@example.com',priority:'normal',automaticPriority:false,assignmentReason:'Redistribuição'},user);

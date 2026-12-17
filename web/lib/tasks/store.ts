@@ -296,6 +296,21 @@ export async function taskDetail(id: string, user?: AuthUser) {
     )
   ).rows[0];
   if (!task) throw new TaskInputError("Tarefa não encontrada.");
+  if(task.customer || task.order_id){
+    const available=(await db.query("SELECT to_regclass('public.m8_customer_directory') IS NOT NULL AS customers,to_regclass('public.m8_ordens_servico') IS NOT NULL AS orders")).rows[0];
+    if(available?.customers){
+      const customer=task.order_id&&available.orders
+        ?(await db.query(`SELECT d.name,d.payload FROM m8_ordens_servico o JOIN m8_customer_directory d ON d.company_id=o.company_id AND d.person_id=o.cliente_id WHERE o.company_id=$1 AND o.id_m8=$2 LIMIT 1`,[task.order_company,task.order_id])).rows[0]
+        :null;
+      const matched=customer||(task.customer?(await db.query(`SELECT name,payload FROM m8_customer_directory WHERE lower(btrim(name))=lower(btrim($1)) OR lower(btrim(COALESCE(NULLIF(payload->>'nomeFantasia',''),payload->>'fantasia','')))=lower(btrim($1)) ORDER BY (company_id=1) DESC,company_id LIMIT 1`,[task.customer])).rows[0]:null);
+      if(matched){
+        task.customer_name=matched.name||task.customer;
+        task.customer_trade_name=matched.payload?.nomeFantasia||matched.payload?.fantasia||matched.payload?.apelido||null;
+        task.customer_city=matched.payload?.municipioNome||null;
+        task.customer_state=matched.payload?.ufSigla||null;
+      }
+    }
+  }
   if(user){await taskProposalLinks(db,[task],user.email);await hydrateTaskProcesses(db,[task],user.email);await hydrateTaskTiming(db,[task]);await hydrateProcessDeadlines(db,[task]);}
   const notes = (
     await db.query(
@@ -385,6 +400,19 @@ export async function updateTask(body: any, user: AuthUser, transaction?: PoolCl
       await note(client,taskId,title,description,actor);
       await recordWorkshopTaskEvent(client,String(taskId),t.source_key,title,description,actor?.email||'Sistema');
     };
+    const saveFollowers=async(raw:unknown)=>{
+      if (!Array.isArray(raw) || raw.length>100 || raw.some((email:unknown)=>typeof email!=="string")) throw new TaskInputError("Selecione os usuários para acompanhamento.");
+      const followers=[...new Set<string>(raw.map((email:string)=>email.trim().toLowerCase()))];
+      if(t.source_key.startsWith("visit:")){
+        const creator=(await c.query("SELECT created_by FROM web_sales_visit_tasks WHERE task_id=$1 LIMIT 1",[id])).rows[0]?.created_by;
+        if(creator&&!followers.includes(creator))throw new TaskInputError("Mantenha o criador da visita em Acompanhamento.");
+      }
+      if(followers.length===(t.followers||[]).length&&followers.every(email=>(t.followers||[]).includes(email)))return;
+      const recipients=(await c.query("SELECT email,display_name,enabled,phone,role FROM web_user_access WHERE email=ANY($1::text[]) FOR SHARE",[followers])).rows;
+      if(recipients.length!==followers.length||recipients.some(u=>!u.enabled||!/^\d{10,15}$/.test(u.phone||"")))throw new TaskInputError("Selecione usuários ativos com WhatsApp cadastrado.");
+      await c.query("UPDATE web_tasks SET followers=$2 WHERE id=$1",[id,followers]);
+      await recordNote(c,id,"Pessoas para notificação atualizadas",recipients.length?recipients.map(u=>u.display_name||u.email).join(", "):"Nenhuma pessoa adicional selecionada.",user);
+    };
     const notifyReassignment = async (previous: string | null, next: string | null, reason: string) => {
       if (previous && previous.trim().toLowerCase() !== next?.trim().toLowerCase()) {
         await c.query("UPDATE web_tasks SET followers=array_append(COALESCE(followers,ARRAY[]::text[]),$2) WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM unnest(COALESCE(followers,ARRAY[]::text[])) f WHERE lower(trim(f))=lower(trim($2)))", [id, previous.trim().toLowerCase()]);
@@ -452,16 +480,7 @@ export async function updateTask(body: any, user: AuthUser, transaction?: PoolCl
       await c.query("UPDATE web_tasks SET status='completed',completed_at=now() WHERE id=$1",[id]);
       await recordNote(c,id,'Tratativa encerrada pelo solicitante','Resultado da aprovação recebido. Tratativa concluída.',user);
     } else if (body.action === "followers") {
-      if (!Array.isArray(body.followers) || body.followers.length>100 || body.followers.some((email:unknown)=>typeof email!=="string")) throw new TaskInputError("Selecione os usuários para acompanhamento.");
-      const followers = [...new Set<string>(body.followers.map((email:string)=>email.trim().toLowerCase()))];
-      if(t.source_key.startsWith("visit:")){
-        const creator=(await c.query("SELECT created_by FROM web_sales_visit_tasks WHERE task_id=$1 LIMIT 1",[id])).rows[0]?.created_by;
-        if(creator&&!followers.includes(creator))throw new TaskInputError("Mantenha o criador da visita em Acompanhamento.");
-      }
-      const recipients = (await c.query("SELECT email,display_name,enabled,phone,role FROM web_user_access WHERE email=ANY($1::text[]) FOR SHARE",[followers])).rows;
-      if (recipients.length!==followers.length || recipients.some(u=>!u.enabled || !/^\d{10,15}$/.test(u.phone || ""))) throw new TaskInputError("Selecione usuários ativos com WhatsApp cadastrado.");
-      await c.query("UPDATE web_tasks SET followers=$2 WHERE id=$1",[id,followers]);
-      await recordNote(c,id,"Pessoas para notificação atualizadas",recipients.length ? recipients.map(u=>u.display_name || u.email).join(", ") : "Nenhuma pessoa adicional selecionada.",user);
+      await saveFollowers(body.followers);
     } else if (body.action === "reopen") {
       if (!t.source_key.startsWith("manual:") || t.status !== "completed")
         throw new TaskInputError(
@@ -586,6 +605,7 @@ export async function updateTask(body: any, user: AuthUser, transaction?: PoolCl
         user,
       );
     } else if (body.action === "update") {
+      if(body.followers!==undefined)await saveFollowers(body.followers);
       if(t.source_key.startsWith("visit:")&&String(body.assignedTo||"").trim().toLowerCase()!==t.assigned_to)throw new TaskInputError("O responsável desta tarefa é definido na visita e não pode ser alterado pela tarefa.");
       if (t.status === "completed")
         throw new TaskInputError(

@@ -1,4 +1,4 @@
-import {orderReviewSignature} from "../lib/service-scheduling/order-review";
+import {orderReportExportBlockReason,orderReviewSignature} from "../lib/service-scheduling/order-review";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
@@ -11,6 +11,18 @@ import {readFileSync} from "node:fs";
 import sharp from "sharp";
 const one = "10000000-0000-4000-8000-000000000001",
   two = "20000000-0000-4000-8000-000000000002";
+test('a reviewed operation exports alone despite unresolved OS alerts; the full report remains blocked',()=>{
+  const alertRun={template:{stages:[{id:'inspection',fields:[{id:'condition',label:'Condição',type:'flag2',alertOptions:['NOK']}]}]},stages:{inspection:{status:'submitted',answers:{condition:'NOK'}}}};
+  const operations=[
+    {id:one,position:1,version:1,status:'reviewed',document:{checklistRun:alertRun}},
+    {id:two,position:2,version:1,status:'reviewed',document:{}},
+  ];
+  assert.equal(orderReportExportBlockReason(operations,null,[one]),'');
+  assert.match(orderReportExportBlockReason(operations,null,[one,two]),/alerta/);
+  operations[0].status='awaiting_review';
+  assert.match(orderReportExportBlockReason(operations,null,[one]),/revisão/);
+  assert.equal(orderReportExportBlockReason(operations,null,[one],true),'');
+});
 test("unified export validates selection, scopes data to the OS, and checks current review and photo ownership", async () => {
   const db = new PGlite(),
     g = globalThis as any,

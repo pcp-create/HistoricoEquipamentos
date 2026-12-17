@@ -148,7 +148,7 @@ export async function visitsData(email: string, db: any = database(), management
   customers.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   const visits = (
     await db.query(
-      "SELECT v.*,t.id::text AS task_id,t.status AS task_status,CASE WHEN EXISTS(SELECT 1 FROM web_sales_visit_tasks directed WHERE directed.visit_id=v.id AND directed.task_id=t.id AND directed.request_id<>v.id) THEN COALESCE(NULLIF(tu.display_name,''),t.assigned_to) END AS task_directed_to,p.name AS purpose_name FROM web_sales_visits v LEFT JOIN web_sales_visit_purposes p ON p.id=v.purpose_id LEFT JOIN LATERAL (SELECT task.* FROM web_tasks task WHERE task.source_key=ANY(ARRAY['visit:'||v.id::text,'manual:visit:'||v.id::text]) OR task.id IN(SELECT vt.task_id FROM web_sales_visit_tasks vt WHERE vt.visit_id=v.id) ORDER BY CASE WHEN task.source_key=ANY(ARRAY['visit:'||v.id::text,'manual:visit:'||v.id::text]) THEN 0 ELSE 1 END,task.id LIMIT 1) t ON true LEFT JOIN web_user_access tu ON tu.email=t.assigned_to WHERE $3::boolean OR (seller=$1 AND customer_key=ANY($2::text[])) ORDER BY scheduled_at DESC",
+      "SELECT v.*,COALESCE(NULLIF(creator.display_name,''),v.created_by) AS created_by_name,t.id::text AS task_id,t.status AS task_status,CASE WHEN EXISTS(SELECT 1 FROM web_sales_visit_tasks directed WHERE directed.visit_id=v.id AND directed.task_id=t.id AND directed.request_id<>v.id) THEN COALESCE(NULLIF(tu.display_name,''),t.assigned_to) END AS task_directed_to,p.name AS purpose_name FROM web_sales_visits v LEFT JOIN web_user_access creator ON creator.email=v.created_by LEFT JOIN web_sales_visit_purposes p ON p.id=v.purpose_id LEFT JOIN LATERAL (SELECT task.* FROM web_tasks task WHERE task.source_key=ANY(ARRAY['visit:'||v.id::text,'manual:visit:'||v.id::text]) OR task.id IN(SELECT vt.task_id FROM web_sales_visit_tasks vt WHERE vt.visit_id=v.id) ORDER BY CASE WHEN task.source_key=ANY(ARRAY['visit:'||v.id::text,'manual:visit:'||v.id::text]) THEN 0 ELSE 1 END,task.id LIMIT 1) t ON true LEFT JOIN web_user_access tu ON tu.email=t.assigned_to WHERE $3::boolean OR (seller=$1 AND customer_key=ANY($2::text[])) ORDER BY scheduled_at DESC",
       [email, keys, management],
     )
   ).rows;
@@ -267,7 +267,7 @@ export async function saveVisit(b: any, email: string,registerEquipment=register
           "Uma visita realizada não pode ter data futura.",
         );
       const inserted=await c.query(
-        `INSERT INTO web_sales_visits(id,seller,customer_key,scheduled_at,contact,phone,description,status,completed_at,outcome,purpose_id,contact_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(id) DO NOTHING RETURNING id`,
+        `INSERT INTO web_sales_visits(id,seller,customer_key,scheduled_at,contact,phone,description,status,completed_at,outcome,purpose_id,contact_id,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT(id) DO NOTHING RETURNING id`,
         [
           b.id,
           seller,
@@ -281,6 +281,7 @@ export async function saveVisit(b: any, email: string,registerEquipment=register
           outcome,
           purpose,
           selectedContact?.id||null,
+          email,
         ],
       );
       created=inserted.rows.length>0;
@@ -385,12 +386,17 @@ export async function administerVisit(b:any,email:string) {
       const at=instant(b.scheduled_at),contact=text(b,'contact',160,true),phone=text(b,'phone',40,true),description=text(b,'description',10000);
       if(!/^[+()\d\s.-]{8,40}$/.test(phone))throw new AdminInputError('Informe um telefone válido.');
       const purpose=b.purpose_id || null;
+      const seller=b.seller===undefined?old.seller:text(b,'seller',254,true).toLowerCase();
+      if(seller!==old.seller){
+        if(!canManageVisits(user))throw new Forbidden();
+        await visitIdentity(c,seller);
+      }
       if(purpose!==null && (!/^\d+$/.test(String(purpose)) || !(await c.query('SELECT 1 FROM web_sales_visit_purposes WHERE id=$1 AND (active OR id=$2)',[purpose,old.purpose_id])).rows.length))throw new AdminInputError('Selecione uma finalidade ativa.');
       if(!purpose && old.purpose_id)throw new AdminInputError('Selecione a finalidade da visita.');
       const completed=old.status==='completed'?instant(b.completed_at):null;
       if(completed && completed.getTime()>Date.now())throw new AdminInputError('A realização não pode ter data futura.');
       const outcome=old.status==='completed'?text(b,'outcome',10000,true):old.outcome;
-      after=(await c.query(`UPDATE web_sales_visits SET scheduled_at=$2,contact=$3,phone=$4,description=$5,purpose_id=$6,completed_at=$7,outcome=$8,version=version+1,updated_at=now() WHERE id=$1 RETURNING *`,[b.id,at,contact,phone,description,purpose,completed,outcome])).rows[0];
+      after=(await c.query(`UPDATE web_sales_visits SET scheduled_at=$2,contact=$3,phone=$4,description=$5,purpose_id=$6,completed_at=$7,outcome=$8,seller=$9,version=version+1,updated_at=now() WHERE id=$1 RETURNING *`,[b.id,at,contact,phone,description,purpose,completed,outcome,seller])).rows[0];
     }
     if(after){await saveCustomerReminder(c,b.id,b.customerReminder,email);await syncVisitTask(c,b.id,email);}
     await c.query("INSERT INTO web_access_events(event,email,actor,details) VALUES('sales_visit_admin',$1,$1,$2)",[email,JSON.stringify({action:b.action,before:old,after})]);
