@@ -15,6 +15,7 @@ export function validateOrderReportSelection(body: any): {
   operationIds: string[];
   mode: ReportMode;
   includeTimeline: boolean;
+  preliminary: boolean;
 } {
   const uuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,12 +44,13 @@ export function validateOrderReportSelection(body: any): {
     throw new OrderReportInputError("Tipo de relatório inválido.");
   if (body.includeTimeline != null && typeof body.includeTimeline !== "boolean")
     throw new OrderReportInputError("Opção de linha do tempo inválida.");
-  return { scheduleId: body.scheduleId, operationIds, mode, includeTimeline: body.includeTimeline ?? mode !== "summary" };
+  if(body.preliminary != null&&typeof body.preliminary!=="boolean")throw new OrderReportInputError("Opção de PDF prévio inválida.");
+  return { scheduleId: body.scheduleId, operationIds, mode, includeTimeline: body.includeTimeline ?? mode !== "summary",preliminary:body.preliminary===true };
 }
 
 /** Read one consistent snapshot, rechecking permissions and operation ownership server-side. */
 export async function loadOrderReport(body: any, email: string, portal = false, transaction?: PoolClient) {
-  const selection = portal ? {scheduleId:body.scheduleId,operationIds:[] as string[],mode:body.mode||"complete"} : validateOrderReportSelection(body);
+  const selection = portal ? {scheduleId:body.scheduleId,operationIds:[] as string[],mode:body.mode||"complete",preliminary:false} : validateOrderReportSelection(body);
   if(portal&&(!/^\d{1,18}$/.test(selection.scheduleId||"")||!["complete","summary"].includes(selection.mode)))throw new OrderReportInputError("Programação ou tipo de relatório inválido.");
   let { scheduleId, operationIds, mode } = selection;
   const c = transaction || await database().connect();
@@ -86,7 +88,7 @@ export async function loadOrderReport(body: any, email: string, portal = false, 
         "Uma operação selecionada está cancelada ou não possui relatório. Atualize a programação e confira a seleção.",
       );
     if(!portal){
-      const reason=await orderReviewExportReason(c,String(scheduleId),operationIds);
+      const reason=await orderReviewExportReason(c,String(scheduleId),operationIds,selection.preliminary);
       if(reason)throw new OrderReportConflict(reason);
     }
     const users = (

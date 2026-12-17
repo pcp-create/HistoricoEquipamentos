@@ -472,7 +472,7 @@ function FieldOperation({ row, active, now, refresh, open, onToggle }: any) {
         location,
       });
       await Promise.all([body.action!=="report_return"?load():Promise.resolve(),refresh()]);
-      if(!background)setMessage(result.queued?"Salvo no dispositivo. Aguardando sincronização.":"Registro salvo.");
+      if(!background)setMessage(result.queued?"Salvo no dispositivo, ainda não confirmado pelo sistema. Abra o sincronismo e confira se o registro foi enviado sem conflito.":"Registro salvo.");
       return true;
     } catch (e) {
       if(!background)setError((e as Error).message);
@@ -607,9 +607,9 @@ function FieldOperation({ row, active, now, refresh, open, onToggle }: any) {
                             if(!window.confirm('Devolver ao planejamento? O preenchimento e as fotos serão preservados. Os dados só serão apagados se o planejador confirmar a substituição do checklist.'))return;
                             if(await act({action:'report_return',version:operation.version,reason,confirmReturn:true,stages:getDrafts()}))setView('');
                           }}><ArrowLeft size={18}/> Devolver</button>
-                          {saveState.pending&&!reportActivityRunning&&<p role="status">Há alterações locais pendentes. Inicie ou retome a atividade e salve o relatório antes de enviar.</p>}
                           <button className="field-report-send" disabled={!ready||reportLoading||saveState.pending||saveState.saving||!saveState.complete||operation.document.responsible!==data.email} onClick={async()=>{if(sendingReport.current||saveState.pending||saveState.saving||!saveState.complete)return;sendingReport.current=true;setBusy(true);try{await saveState.waitForSave();if(await act({action:'report_send',version:operation.version,...(reportActivityRunning?{stages:getDrafts()}:{})})){setView('send');setConfirmFinish(true);}}finally{sendingReport.current=false;setBusy(false);}}}><Flag size={18}/> Enviar</button>
                         </div>
+                        {saveState.pending&&!reportActivityRunning&&<p className="field-report-action-notice" role="status">Há alterações locais pendentes. Inicie ou retome a atividade e salve o relatório antes de enviar.</p>}
                       </>}
                     </div>}
                   />
@@ -946,7 +946,7 @@ function FieldOperation({ row, active, now, refresh, open, onToggle }: any) {
           )}
           {warning && <ActionNotice type="warning" autoCloseMs={3000} onClose={()=>setWarning('')}>{warning}</ActionNotice>}
           {message && (
-            <ActionNotice type="warning" autoCloseMs={3000} onClose={()=>setMessage('')}>{message}</ActionNotice>
+            <ActionNotice type="warning" autoCloseMs={message.startsWith('Salvo no dispositivo')?0:3000} onClose={()=>setMessage('')}>{message}</ActionNotice>
           )}
         </div>
         </FieldReportScreen>

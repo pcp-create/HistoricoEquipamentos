@@ -22,6 +22,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Save, Trash2, RefreshCw, Plus, ClipboardList, Package, Wrench, ChartNoAxesCombined,Paperclip } from "lucide-react";
 import SiteHeader from "./site-header";
 import OrderSearchSelect from "./order-search-select";
+import {crmApi} from './crm-api';
 import OrderDeliveryHistory from "./order-delivery-history";
 import CurrencyInput from "./currency-input";
 import QuoteCatalogPicker from "./quote-catalog-picker";
@@ -74,8 +75,8 @@ async function api(body?: unknown, query = "") {
   return d;
 }
 export default function NewServiceOrder({
-  editing, returnTo, proposal,
-}: { returnTo?: string; editing?: { company: string; id: string }; proposal?: {
+  editing, returnTo, proposal, closingIntent,
+}: { returnTo?: string; editing?: { company: string; id: string }; closingIntent?:{id:string;company:string;customer:string;equipment:string;customerName:string;equipmentName:string}; proposal?: {
  customerDetails?:{trade_name?:string|null;city?:string|null;state?:string|null}|null;closing?:boolean;id:string;leadId?:string|null;equipmentRequired?:boolean;title:string;name?:string;createdAt?:string;typeName?:string;draft:OrderDraft;names:{customer:string;equipment:string};orderTypes:string[];locked?:boolean;
  opportunityLink?:React.ReactNode;overviewActions?:React.ReactNode;headerBottomActions?:React.ReactNode;stageActions?:React.ReactNode;productsFocus?:number;itemPriceApprovals?:any[];canApproveItemPrice?:boolean;onApproveItem?:(draft:OrderDraft,names:{customer:string;equipment:string},code:string)=>Promise<void>;activityTools?:React.ReactNode;headerActions?:React.ReactNode;footerActions?:React.ReactNode;saveLabel?:string;canCompleteReview?:boolean;typeControl?:React.ReactNode;orderType?:string;tools?:(validityControl:React.ReactNode)=>React.ReactNode;summaryTools?:React.ReactNode;onDirty?:(dirty:boolean)=>void;onSave:(draft:OrderDraft,names:{customer:string;equipment:string},completeReview?:boolean)=>Promise<void>;
 } } = {}) {
@@ -88,12 +89,12 @@ export default function NewServiceOrder({
   const [catalogKind, setCatalogKind] = useState<QuoteItem["kind"] | null>(null);
   const [editData, setEditData] = useState<any>(null);
   const router = useRouter();
-  const [form, setForm] = useState<OrderDraft>(() => proposal?.draft ?? blank()),
+  const [form, setForm] = useState<OrderDraft>(() => proposal?.draft ?? (closingIntent?{...blank(),company:closingIntent.company,customer:closingIntent.customer,equipment:closingIntent.equipment}:blank())),
     [meta, setMeta] = useState<any>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [tab, setTab] = useState("header"),
-    [names, setNames] = useState(proposal?.names ?? { customer: "", equipment: "" }),
+    [names, setNames] = useState(proposal?.names ?? (closingIntent?{customer:closingIntent.customerName,equipment:closingIntent.equipmentName}:{ customer: "", equipment: "" })),
     [sellers, setSellers] = useState<any[]>([]),
     [sellerBusy, setSellerBusy] = useState(false),
     [sellerError, setSellerError] = useState(""),
@@ -106,6 +107,7 @@ export default function NewServiceOrder({
     active = Boolean(
       current && !["rejected", "complete"].includes(current.state),
     );
+  const submissionKey=closingIntent?'closing-order-submission-'+closingIntent.id:'new-service-order-submission';
   useEffect(()=>{if(proposal?.productsFocus)setTab("material");},[proposal?.productsFocus]);
   const disabled = busy || attachmentBusy || active || Boolean(editing && !editData);
   const set = (key: keyof OrderDraft, value: string) => {
@@ -163,8 +165,12 @@ export default function NewServiceOrder({
         api(),
       ]);
       setMeta(m);
+      if(closingIntent){
+        const mca=m.types.filter((item:any)=>/^MCA(?:\s|\b)/i.test(item.name));
+        if(mca.length===1)setForm(current=>({...current,type:String(mca[0].id)}));
+      }
       setRecent(r.rows);
-      const saved = sessionStorage.getItem("new-service-order-submission");
+      const saved = sessionStorage.getItem(submissionKey);
       if (saved) {
         requestId.current = saved;
         const found = r.rows.find((r: any) => r.id === saved);
@@ -264,6 +270,14 @@ export default function NewServiceOrder({
     if (r.state === "complete") {
       try{await sendOrderAttachments(String(r.company||form.company),String(editing?.id||r.m8Id),files,file=>setAttachmentFiles(files=>files.filter(f=>f!==file)));}
       catch(e){throw Error('A OS foi salva no ERP, mas há anexos pendentes. Não crie a OS novamente. '+(e as Error).message);}
+      if(closingIntent){
+        try{
+          const closing=await crmApi('',{action:'create-closing',id:closingIntent.id,company:r.company,orderId:r.m8Id,origin:'Atendimento Emergencial',notes:form.notes});
+          sessionStorage.removeItem(submissionKey);
+          router.replace('/crm/fechamentos/'+closing.id);
+        }catch(e){throw Error('A OS foi criada, mas o fechamento ainda não foi vinculado. Use “Vincular OS ao fechamento” para tentar novamente. '+(e as Error).message);}
+        return r;
+      }
       if (editing) {
         sessionStorage.removeItem(
           "edit-service-order-" + editing.company + "-" + editing.id,
@@ -310,12 +324,7 @@ export default function NewServiceOrder({
     try {
       const id = requestId.current || crypto.randomUUID();
       requestId.current = id;
-      sessionStorage.setItem(
-        editing
-          ? "edit-service-order-" + editing.company + "-" + editing.id
-          : "new-service-order-submission",
-        id,
-      );
+      sessionStorage.setItem(editing?"edit-service-order-" + editing.company + "-" + editing.id:submissionKey,id);
       const prepared = await api(
         editing
           ? {
@@ -404,11 +413,7 @@ export default function NewServiceOrder({
   function reset() {
     if(!editing){setOpenedAt("");openingRequestTime.current="";}
     requestId.current = null;
-    sessionStorage.removeItem(
-      editing
-        ? "edit-service-order-" + editing.company + "-" + editing.id
-        : "new-service-order-submission",
-    );
+    sessionStorage.removeItem(editing?"edit-service-order-" + editing.company + "-" + editing.id:submissionKey);
     setCurrent(null);
     setError("");
   }
@@ -509,8 +514,8 @@ export default function NewServiceOrder({
             </Link>
           </ModuleHeaderActions>
         ) : (
-          <Link href={returnTo || "/historico"} className="os-back">
-            <ArrowLeft size={16} /> {returnTo ? "Voltar às vendas" : "Ordens de Serviço"}
+          <Link href={closingIntent?'/crm?tab=closings':returnTo || "/historico"} className="os-back">
+            <ArrowLeft size={16} /> {closingIntent?'Voltar aos fechamentos':returnTo ? "Voltar às vendas" : "Ordens de Serviço"}
           </Link>
         )}
         <header>
@@ -560,6 +565,8 @@ export default function NewServiceOrder({
           </div>}
         </header>
 
+        {closingIntent&&<p className="os-edit-notice">Nova OS para fechamento. Revise cliente e equipamento, preencha os dados obrigatórios e crie a OS. O fechamento será aberto automaticamente após a confirmação do M8.</p>}
+
         {!meta && (!proposal || error) && (
           <p role="status">
             {error ? "Não foi possível carregar os cadastros. " : "Carregando cadastros…"}
@@ -580,6 +587,7 @@ export default function NewServiceOrder({
         )}
         {!proposal&&<OrderAttachments company={String(editing?.company||current?.company||form.company)} order={editing?.id||(current?.state==='complete'?String(current.m8Id):undefined)} files={attachmentFiles} onFilesChange={setAttachmentFiles} disabled={busy||active} onBusy={setAttachmentBusy}/>}
         {current?.state==='complete'&&<Link href={`/historico?createdCompany=${current.company}&createdOrder=${editing?.id||current.m8Id}`}>Ver OS salva</Link>}
+        {closingIntent&&current?.state==='complete'&&<button type="button" disabled={busy} onClick={()=>{if(requestId.current)void advance(requestId.current);}}>Vincular OS ao fechamento</button>}
         {current && (
           <section className="os-result" aria-live="polite">
             <strong>
@@ -618,7 +626,7 @@ export default function NewServiceOrder({
                 Concluir envio da OS
               </button>
             )}
-            {["rejected", "complete"].includes(current.state) && (
+            {["rejected", "complete"].includes(current.state) && !(closingIntent&&current.state==='complete') && (
               <button
                 type="button"
                 disabled={busy||attachmentBusy||(current.state==='complete'&&attachmentFiles.length>0)}

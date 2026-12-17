@@ -115,7 +115,7 @@ function projectField(home, detail, body) {
     }
   }
   if (action === "start_work" || action === "start_travel") {
-    if (active?.operation_id===op.id&&active.kind!=='work')
+    if (active)
       throw Error(
         "Finalize o apontamento em andamento antes de iniciar outro.",
       );

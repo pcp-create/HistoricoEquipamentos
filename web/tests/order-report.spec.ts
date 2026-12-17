@@ -105,6 +105,7 @@ test("planner selects reviewed operations, previews chronology and modes, and do
         operationIds: [operations[0].id, operations[1].id],
         mode: "budget",
         includeTimeline: true,
+        preliminary: false,
       });
       if (!exports++)
         return r.fulfill({

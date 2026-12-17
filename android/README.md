@@ -1,4 +1,15 @@
-# Portal Técnico RJ — APK 2.2.37
+# Portal Técnico RJ — APK 2.2.39
+
+## Versão 2.2.39
+
+- Impede iniciar uma atividade ou deslocamento offline enquanto existir apontamento aberto em qualquer operação do técnico.
+- O aviso de registro salvo no aparelho permanece visível até ser fechado e informa que a confirmação depende da sincronização sem conflitos.
+- Instalar sobre a versão existente, sem desinstalar nem limpar os dados ou a fila pendente.
+
+## Versão 2.2.38
+
+- Avisos do relatório aparecem abaixo dos botões PDF, Salvar, Devolver e Enviar, sem esticar os botões.
+- Instalar sobre a versão existente, sem desinstalar nem limpar dados.
 
 ## Versão 2.2.37
 

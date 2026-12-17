@@ -36,11 +36,12 @@ export function orderReviewBlockReason(operations:any[],receipt:any,requireOrder
  return '';
 }
 /** Partial exports validate only the selected operations; a complete export still requires the OS receipt. */
-export function orderReportExportBlockReason(operations:any[],receipt:any,operationIds:string[]):string {
+export function orderReportExportBlockReason(operations:any[],receipt:any,operationIds:string[],preliminary=false):string {
  const ids=new Set(operationIds);
  const selected=operations.filter(operation=>ids.has(String(operation.id)));
  if(!ids.size)return 'Selecione pelo menos uma operação para gerar o relatório.';
  if(selected.length!==ids.size)return 'Selecione somente operações desta OS.';
+ if(preliminary&&selected.some(operation=>!['reviewed','completed'].includes(operation.status)))return '';
  return orderReviewBlockReason(selected,receipt,selected.length===operations.length);
 }
 /** The immutable audit receipt is the order-level review record (no operation owns it). */
@@ -55,8 +56,8 @@ export async function liveOrderReview(db:any,operations:any[],receipt:any){
  if(receipt)receipt.checklistAlertTasks=(receipt.checklistAlertTasks||[]).filter((t:any)=>live.has(String(t.taskId)));
  return receipt;
 }
-export async function orderReviewExportReason(db:any,scheduleId:string,operationIds?:string[]){
+export async function orderReviewExportReason(db:any,scheduleId:string,operationIds?:string[],preliminary=false){
  const operations=(await db.query('SELECT * FROM web_service_operations WHERE schedule_id=$1 ORDER BY position,id',[scheduleId])).rows;
  const receipt=await liveOrderReview(db,operations,await readOrderReview(db,scheduleId));
- return operationIds ? orderReportExportBlockReason(operations,receipt,operationIds) : orderReviewBlockReason(operations,receipt);
+ return operationIds ? orderReportExportBlockReason(operations,receipt,operationIds,preliminary) : orderReviewBlockReason(operations,receipt);
 }

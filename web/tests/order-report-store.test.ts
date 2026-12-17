@@ -74,6 +74,7 @@ test("unified export validates selection, scopes data to the OS, and checks curr
       () => validateOrderReportSelection({ ...body, mode: "unsafe" }),
       /Tipo/,
     );
+    assert.throws(() => validateOrderReportSelection({...body,preliminary:'true'}),/PDF prévio/);
     assert.throws(
       () =>
         validateOrderReportSelection({ ...body, operationIds: ["invalid"] }),
@@ -134,13 +135,17 @@ test("unified export validates selection, scopes data to the OS, and checks curr
       [one],
     );
     const pendingId='30000000-0000-4000-8000-000000000003';
-    await db.query("INSERT INTO web_service_operations VALUES($1,1,2,'awaiting_review',$2)",[pendingId,JSON.stringify({responsible:'tech',checklistRun:run})]);
+    await db.query("INSERT INTO web_service_operations VALUES($1,1,2,'awaiting_review',$2)",[pendingId,JSON.stringify({responsible:'tech',checklistRun:{template:{name:'Prévia',stages:[{id:'s',name:'Serviço',fields:[{id:'note',label:'Descrição',type:'text'}]}]},stages:{s:{status:'submitted',answers:{note:'Serviço em andamento'}}}}})]);
     const partial=await loadOrderReport({...body,mode:'summary',includeTimeline:false},'admin');
     assert.equal(partial.model.chapters.length,1);
     assert.equal(partial.model.chapters[0].id,one);
     assert.equal(partial.model.preliminary,false);
     await assert.rejects(loadOrderReport({...body,operationIds:[pendingId]},'admin'),/revisão/);
     await assert.rejects(loadOrderReport({...body,operationIds:[one,pendingId]},'admin'),/revisão/);
+    const preview=await loadOrderReport({...body,operationIds:[one,pendingId],preliminary:true},'admin');
+    assert.equal(preview.model.preliminary,true);
+    assert.match(preview.model.title,/PRÉVIA/);
+    assert.equal(preview.model.chapters.length,2);
     await db.query('DELETE FROM web_service_operations WHERE id=$1',[pendingId]);
     await db.query("UPDATE web_service_checklist_photos SET operation_id=$1", [
       two,

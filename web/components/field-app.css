@@ -826,3 +826,6 @@ dialog.field-report-screen {
 .field-location-gate-card h1 { margin:12px 0; font-size:22px; }
 .field-location-gate-card p { color:#526b82; line-height:1.5; }
 .field-location-gate-card button { width:100%; margin-top:8px; background:#24649c; border-color:#24649c; color:#fff; }
+
+.field-report-footer .field-report-action-notice { margin: 10px 0 0; line-height: 1.5; overflow-wrap: anywhere; }
+.field-report-footer .field-report-actions > :is(p, [role="status"], [role="alert"]) { grid-column: 1 / -1; }

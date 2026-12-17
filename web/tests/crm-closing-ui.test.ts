@@ -40,17 +40,15 @@ test('closing editor has five stages and confirms existing OS without conversion
  }finally{await browser.close();await new Promise<void>(r=>server.close(()=>r()));}
 });
 
-test('manual closing selects an existing OS and fills customer equipment and responsible seller',async()=>{
+test('manual closing selects customer and equipment before creating a new OS',async()=>{
  const bundle=await build({stdin:{contents:`import React from 'react';import {createRoot} from 'react-dom/client';import Create from './components/crm-closing-create';createRoot(document.getElementById('root')).render(<Create onClose={()=>{}}/>);`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,jsx:'automatic',outdir:'out',define:{'process.env':'{}'},loader:{'.css':'empty'},plugins:[{name:'navigation',setup(b){
  b.onResolve({filter:/^next\/(navigation|link)$/},a=>({path:a.path,namespace:'mock'}));
  b.onLoad({filter:/.*/,namespace:'mock'},a=>({loader:'tsx',resolveDir:process.cwd(),contents:a.path==='next/navigation'?`export const useRouter=()=>({push:path=>window.createdPath=path});export const useSearchParams=()=>new URLSearchParams();`:`import React from 'react';export default p=><a href={p.href}>{p.children}</a>`}));
  }}]});
- let created:any;
  const server=createServer(async(req,res)=>{
   if(req.url?.startsWith('/api/')){res.setHeader('Content-Type','application/json');
-   if(req.method==='POST'){let body='';for await(const part of req)body+=part;created=JSON.parse(body);res.end(JSON.stringify({id:created.id}));return;}
-   if(req.url.includes('closingOrders'))res.end(JSON.stringify({rows:[{id:'100',displayId:'15683',name:'Cliente de teste',detail:'Compressor'}],more:false}));
-   else if(req.url.includes('closingOrder='))res.end(JSON.stringify({orderId:'100',company:1,title:'Fechamento OS 15683',customerName:'Cliente de teste',equipmentName:'Compressor',seller:{email:'seller@test',display_name:'Vendedor do cliente'}}));
+   if(req.url.includes('lookup=customers'))res.end(JSON.stringify({rows:[{id:'99',name:'Cliente de teste'}]}));
+   else if(req.url.includes('opportunityEquipment'))res.end(JSON.stringify({rows:[{id:'555',name:'Compressor'}]}));
    else res.end('{}');return;
   }
   res.end(`<style>${readFileSync('components/crm.css','utf8')}${readFileSync('components/order-search-select.css','utf8')}</style><div id="root"></div><script>${bundle.outputFiles.find(f=>f.path.endsWith('.js'))!.text}</script>`);
@@ -62,14 +60,14 @@ test('manual closing selects an existing OS and fills customer equipment and res
  await expect(companySelect.locator('option',{hasText:'Criciúma'})).toHaveCount(1);
  await expect(companySelect.locator('option[value="29164"]')).toHaveText('Criciúma');
  await expect(companySelect.locator('option[value="27404"]')).toHaveCount(0);
- await page.getByRole('combobox',{name:'Ordem de Serviço existente'}).fill('15683');
+ await expect(page.getByRole('combobox',{name:'Ordem de Serviço existente'})).toHaveCount(0);
+ await page.getByRole('combobox',{name:'Cliente *'}).fill('Cliente');
  await page.getByRole('option',{name:/Cliente de teste/}).click();
- await expect(page.getByLabel('Cliente *',{exact:true})).toHaveValue('Cliente de teste');
- await expect(page.getByLabel('Equipamento',{exact:true})).toHaveValue('Compressor');
- await expect(page.getByLabel('Vendedor responsável *',{exact:true})).toHaveValue('Vendedor do cliente');
- await page.getByLabel('Observações',{exact:true}).fill('Atendimento emergencial');
- await page.getByRole('button',{name:'Criar fechamento',exact:true}).click();
- await expect.poll(()=>page.evaluate(()=>(window as any).createdPath)).toMatch(/^\/crm\/fechamentos\//);
- expect(created).toMatchObject({action:'create-closing',company:'1',orderId:'100',notes:'Atendimento emergencial',origin:'Atendimento Emergencial'});
+ await page.getByRole('combobox',{name:'Equipamento *'}).fill('Compressor');
+ await page.getByRole('option',{name:/Compressor/}).click();
+ await page.getByRole('button',{name:'Continuar para criar OS e fechamento'}).click();
+ await expect.poll(()=>page.evaluate(()=>(window as any).createdPath)).toMatch(/^\/OrdemServico\/nova\?closing=/);
+ const created=new URL('http://local'+await page.evaluate(()=>(window as any).createdPath));
+ expect(Object.fromEntries(created.searchParams)).toMatchObject({company:'1',customer:'99',equipment:'555'});
  }finally{await browser.close();await new Promise<void>(r=>server.close(()=>r()));}
 });

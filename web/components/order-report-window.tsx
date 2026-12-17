@@ -154,11 +154,11 @@ export default function OrderReportWindow({
   const operations: any[] = data.operations || [];
   const eligible = operations.filter(op => canIncludeInOrderReport(op, true));
   const ids = selected.filter((id) => eligible.some((op) => op.id === id));
-  const exportBlocked=orderReportExportBlockReason(operations,data.orderReview,ids);
   const model = useMemo(
     () => orderReport(data, ids, mode, true, includeTimeline),
     [data, ids.join(","), mode, includeTimeline],
   );
+  const exportBlocked=orderReportExportBlockReason(operations,data.orderReview,ids,model.preliminary);
   const close = () => {
     if (!busy) onClose();
   };
@@ -184,6 +184,7 @@ export default function OrderReportWindow({
           operationIds: ids,
           mode,
           includeTimeline,
+          preliminary:model.preliminary,
         }),
       });
       if (!response.ok) {
