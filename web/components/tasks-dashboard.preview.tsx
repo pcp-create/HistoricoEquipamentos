@@ -50,13 +50,13 @@ import {
   LoaderCircle,
   CircleCheck,
   Check,
+  Flag,
   List,
   CalendarDays,
   Columns3,
   ChartNoAxesColumnIncreasing,
 } from "lucide-react";
 import { taskStageColumns, taskStageBoardColumns, taskColumn, taskColumns, type TaskColumn } from "@/lib/tasks/kanban";
-function CheckeredFlag(){return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 21V4m0 1c4-3 6 3 10 0s6-1 6-1v11c-4-2-6 1-10 1s-4-2-6 0"/><path d="M8 5v4m4-3v4m4-5v4M6 9h4m4 0h5m-11 4v3m4-6v4m4-5v4m-6 1h4m4-1h2" strokeWidth="1.2"/></svg>}
 import {
   allowedTaskAttachment,
   taskAttachmentAccept,
@@ -689,7 +689,7 @@ export function TaskDrawer({
                 className="task-complete-action"
                 onClick={() => void save("move")}
               >
-                <CheckeredFlag/>Concluir tarefa
+                <Flag size={18}/>Finalizar Tarefa
               </button>}
               {t.status!=="completed"&&opportunityTask(t)&&<p className="task-completion-help">Esta tarefa acompanha a oportunidade. O encerramento ocorre pela análise da perda ou após o faturamento das OSs e a revisão da programação.</p>}
               {t.status!=="completed"&&manuallyCompletableTask(t)&&!data.canComplete&&<p className="task-completion-help">Esta tarefa está com outro responsável. Use Salvar tarefa para manter o processo aberto.</p>}

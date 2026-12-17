@@ -51,3 +51,20 @@ test('spectra belong to each point, survive project export/import and print in t
  await page.getByLabel('Anexar Velocidade de 01H',{exact:true}).setInputFiles({name:'broken.png',mimeType:'image/png',buffer:Buffer.from('not an image')});
  await expect(page.locator('.spectrum-thumb')).toHaveCount(3);
 });
+
+test('three spectrum points and footer fit on one printed page',async({page})=>{
+ await page.goto('/tools/vibration-report.html');
+ await page.getByRole('button',{name:'Novo relatório',exact:true}).click();
+ const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aHfsAAAAASUVORK5CYII=';
+ const points=Array.from({length:3},(_,index)=>({name:`Ponto ${index+1}`,velocity:2,acceleration:3,peak:4,spectra:{velocity:{name:'velocidade.png',data:image},envelope:{name:'envelope.png',data:image},acceleration:{name:'aceleracao.png',data:image}}}));
+ const project={version:3,title:'Análise de vibração',serviceOrder:'15791',equipments:[{id:'eq',machine:'Compressor',client:'Cliente',selected:true,status:'Não avaliado',date:'08/12/2026',components:[{name:'Motor',date:'08/12/2026',points}]}]};
+ await page.locator('#openProject').setInputFiles({name:'spectra.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
+ const popup=page.waitForEvent('popup');await page.locator('#preview').click();const report=await popup;
+ await report.emulateMedia({media:'print'});
+ const spectrumPage=report.locator('.v-spectrum-page');
+ await expect(spectrumPage).toHaveCount(1);
+ await expect(spectrumPage.locator('.v-point')).toHaveCount(3);
+ const bounds=await spectrumPage.evaluate(section=>({page:section.getBoundingClientRect().height,footer:section.querySelector('.v-footer')!.getBoundingClientRect().bottom,section:section.getBoundingClientRect().bottom}));
+ expect(bounds.page).toBeLessThanOrEqual(750);
+ expect(bounds.footer).toBeLessThanOrEqual(bounds.section+1);
+});

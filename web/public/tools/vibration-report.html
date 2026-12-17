@@ -669,7 +669,7 @@
 .v-graphs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:7px 10px}.v-graphs figure{margin:0;min-width:0}.v-graphs figcaption{font-size:10px;margin-bottom:4px}.v-graphs img{display:block;width:100%;height:125px;object-fit:contain}
 .v-footer{margin-top:auto;padding-top:10px;border-top:1px solid #d9e5ef;color:#738997;font-size:9px;line-height:1.6}
 @media screen and (max-width:700px){.spectrum-inputs{grid-template-columns:1fr}}
-@media print{@page{size:A4 landscape;margin:6mm 10mm}@page :first{margin:6mm 10mm}.report.vibration-pages{width:277mm!important}.report.vibration-pages>.v-page{margin:0!important;min-height:198mm;padding:0!important}.v-header,.v-point-heading,.v-table th,.v-group td{-webkit-print-color-adjust:exact;print-color-adjust:exact}#spectrumZoom{display:none!important}}
+@media print{@page{size:A4 landscape;margin:6mm 10mm}@page :first{margin:6mm 10mm}.report.vibration-pages{width:277mm!important}.report.vibration-pages>.v-page{margin:0!important;min-height:198mm;padding:0!important}.v-spectrum-page .v-point{height:169px;margin-bottom:5px}.v-spectrum-page .v-graphs img{height:105px}.v-header,.v-point-heading,.v-table th,.v-group td{-webkit-print-color-adjust:exact;print-color-adjust:exact}#spectrumZoom{display:none!important}}
 
 
 /* Accessible condition labels, preserved in printed reports. */
@@ -1116,7 +1116,7 @@
         }
         if($('general').value.trim())add(reportHeader('Considerações finais',clients)+`<p class="v-final">${escapeHtml($('general').value)}</p>`);
         $('report').className='report vibration-pages';
-        $('report').innerHTML=pages.map((body,index)=>`<section class="v-page">${body}<div class="v-footer">RJ Compressores · ${escapeHtml(clients)} · OS ${escapeHtml($('serviceOrder').value||'Não informada')}<br>Classificações informadas pelo responsável técnico. Valores ausentes não representam medição zero.${window.gwReportFooter("Vibração · Gestão Integrada",`Página ${index+1} de ${pages.length}`)}</div></section>`).join('');
+        $('report').innerHTML=pages.map((body,index)=>`<section class="v-page${body.includes('class="v-point"')?' v-spectrum-page':''}">${body}<div class="v-footer">RJ Compressores · ${escapeHtml(clients)} · OS ${escapeHtml($('serviceOrder').value||'Não informada')}<br>Classificações informadas pelo responsável técnico. Valores ausentes não representam medição zero.${window.gwReportFooter("Vibração · Gestão Integrada",`Página ${index+1} de ${pages.length}`)}</div></section>`).join('');
       }
 
       let activeEquipment = 0;

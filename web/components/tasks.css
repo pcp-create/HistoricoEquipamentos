@@ -1039,6 +1039,24 @@
 .task-drawer .task-completion-footer .task-save-action:hover:not(:disabled){background:#125a8a;border-color:#125a8a}
 .task-drawer .task-completion-footer .task-complete-action{flex:.85;border:1px solid #cbd8e5;background:#f5f8fb;color:#38546d;font-weight:600}
 .task-drawer .task-completion-footer .task-complete-action:hover:not(:disabled){background:#e8f0f7;border-color:#aec4d8}
+.task-drawer .task-completion-footer > .task-close-action,
+.task-drawer .task-completion-footer > .task-save-action,
+.task-drawer .task-completion-footer > .task-complete-action{
+  display:inline-flex;
+  flex:1 1 0;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  min-width:0;
+  min-height:52px;
+  padding:12px 16px;
+  border-radius:8px;
+  font-family:inherit;
+  font-size:15px;
+  font-weight:600;
+  line-height:1.2;
+}
+.task-drawer .task-completion-footer > button svg{width:18px;height:18px;flex:none}
 .task-drawer .task-completion-footer button:focus-visible{outline:3px solid #72aee1;outline-offset:2px}
 @media(max-width:640px){.task-drawer .task-completion-footer .task-close-action,.task-drawer .task-completion-footer .task-save-action,.task-drawer .task-completion-footer .task-complete-action{flex:1 1 100%;width:100%}}
 
