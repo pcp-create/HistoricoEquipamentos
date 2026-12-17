@@ -1,5 +1,6 @@
 import {test,expect,type Locator} from '@playwright/test';
 async function fillInternalDetails(form:Locator){
+ await form.getByLabel('Localização do equipamento *',{exact:true}).selectOption('RJ Compressores');
  await form.getByLabel('Código de Identificação Interno *',{exact:true}).fill('00042');
  await form.getByLabel(/^Altura/).fill('1.2');await form.getByLabel(/^Largura/).fill('0.8');await form.getByLabel(/^Comprimento/).fill('2.1');await form.getByLabel(/^Peso bruto/).fill('500.5');
 }

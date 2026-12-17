@@ -4,7 +4,7 @@ import {registerWorkshopEquipment} from '../lib/workshop/equipment-registration'
 import {reserveInternalSerial} from '../lib/equipment/internal-serial';
 import {serialCandidates} from '../lib/equipment/serial-search';
 import {M8RequestError} from '../lib/service-orders/m8';
-const internalDetails={internalCode:'00042',height:'1.2',width:'0.8',length:'2.1',weight:'500.5'};
+const internalDetails={internalCode:'00042',height:'1.2',width:'0.8',length:'2.1',weight:'500.5',location:'RJ Compressores'};
 const customer={brand:'Atlas Copco',customerKey:'m8:10',ownership:'customer',type:'screw',model:'GA 30',serial:'SN1234',hp:'40',pcm:'180.5',bar:'8.5',notes:'Revisão geral'};
 test('equipment defaults enforce the requested names, fiscal codes, optional quantities and prices',()=>{
  const input=equipmentRegistrationInput({...customer,origin:'EstrangeiraImportacaoDireta',grupoEstoqueId:1,ncm:'99999999'}),payload=equipmentRegistrationPayload(input,{family:1,unit:1});
@@ -44,10 +44,12 @@ test('equipment creation writes once, immediately selects the saved catalog entr
   await db.exec(readFileSync('sql/105_equipment_relation_integration.sql','utf8'));
 
   const personLinks:any[]=[];
+  const locations=new Map<string,any[]>();let locationFailure=false;
   const dimensionPatches:any[]=[];let dimensionsFailure=false;
   const writes:any[]=[],session=async(company:number)=>async(path:string,body?:any)=>{
    assert.equal(company,1);
    if(path.startsWith('/v1/estoque/equipamento/pessoa')){if(body){const row={id:body.equipamentoId+10000,pessoaId:body.pessoaId,equipamentoId:body.equipamentoId,pessoaNome:'Cliente Teste',ativo:true,motivoInativacao:''};personLinks.push(row);return {id:row.id};}return structuredClone(personLinks);}
+   if(path.includes('/localizacao')){const productId=path.split('/')[4],rows=locations.get(productId)||[];if(!body)return structuredClone(rows);if(locationFailure)throw new M8RequestError('Localização sem confirmação',true);const row={id:rows.length+1,estabelecimentoId:body.estabelecimentoId||1,nome:body.nome};rows.push(row);locations.set(productId,rows);return {id:row.id};}
    if(body&&path.startsWith('/v1/estoque/produto/')){dimensionPatches.push(body);if(dimensionsFailure)throw new M8RequestError('Falha nas dimensões',true);return {id:Number(path.split('/').at(-1))};}
    if(body){assert.equal(path,body.tipoProduto==='EquipamentoProduto'?'/v1/estoque/produto':'/v1/estoque/equipamento');writes.push(body);return {id:122+writes.length};}
    if(path.includes('/familia?'))return [{id:1,nome:'USO E CONSUMO'},{id:3,nome:'EQUIPAMENTO DE LOCAÇÃO'}];
@@ -70,6 +72,7 @@ test('equipment creation writes once, immediately selects the saved catalog entr
   const own={...input,ownership:'own',...internalDetails,type:'piston',model:'P100',serial:'OWN124',price:'15000',minimumPrice:'14000',requestId:randomUUID()};
   const ownResult=await registerWorkshopEquipment(own,'user',session as any);
   assert.equal(ownResult.state,'complete');assert.equal(ownResult.equipment?.id,'124');
+  assert.equal(locations.get('124')?.[0]?.nome,'RJ Compressores');
   assert.equal((await registerWorkshopEquipment(own,'user',session as any)).equipment?.id,'124');
   const immediate=(await db.query<any>('SELECT * FROM m8_product_catalog WHERE product_id=124')).rows[0];
   assert.equal(immediate.payload.codigoIdentificacaoInterno,'00042');assert.equal(Number(immediate.sale_price),15000);assert.equal(immediate.payload.modeloResumido,'P100');
@@ -105,6 +108,13 @@ test('equipment creation writes once, immediately selects the saved catalog entr
   assert.equal(measuredResult.state,'complete');assert.equal(writes.length,postCount);assert.deepEqual(dimensionPatches.at(-1),{produtoAltura:1.2,produtoLargura:0.8,produtoComprimento:2.1});
   assert.equal((await db.query<any>('SELECT payload FROM m8_equipment_catalog WHERE equipment_id=$1',[measuredResult.equipment.id])).rows[0].payload.produtoAltura,1.2);
   const patchCount=dimensionPatches.length;await registerWorkshopEquipment(measured,'user',session as any);assert.equal(dimensionPatches.length,patchCount);assert.equal(writes.length,postCount);
+  const pendingLocation={...own,serial:'LOCATION500',requestId:randomUUID(),location:'Oeste Compressores'};
+  locationFailure=true;const firstLocation=await registerWorkshopEquipment(pendingLocation,'user',session as any);
+  assert.equal(firstLocation.state,'uncertain');assert.match(firstLocation.message,/localização aguarda/);
+  const productsAfterLocation=writes.length;
+  locationFailure=false;const confirmedLocation=await registerWorkshopEquipment(pendingLocation,'user',session as any);
+  assert.equal(confirmedLocation.state,'complete');assert.equal(writes.length,productsAfterLocation);
+  assert.equal(locations.get(confirmedLocation.equipment.id)?.[0]?.nome,'Oeste Compressores');
  }finally{g.historyPool=old;await db.close();}
 });
 

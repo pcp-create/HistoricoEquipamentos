@@ -1,4 +1,5 @@
 import {normalizedEquipmentSerial} from '../equipment/serial';
+import {fleetLocations} from '../equipment/location';
 export const workshopEquipmentTypes = [
   {id:'dryer',label:'Secador de Ar',ncm:'84193900'},
   {id:'screw',label:'Compressor Parafuso',ncm:'84148012'},
@@ -29,6 +30,8 @@ export function equipmentRegistrationInput(input:any,{requireInternalDetails=tru
  if(customerKey&&!/^(m8:\d+|lead:[0-9a-f-]{36})$/i.test(customerKey))throw new EquipmentRegistrationError('Selecione um cliente válido.');
  const source=['workshop','visits','service-order'].includes(input.source)?input.source:'workshop';
  const internalCode=own?clean(input.internalCode,'o Código de Identificação Interno',100,requireInternalDetails):'';
+ const location=own?clean(input.location,'a localização',80,requireInternalDetails):'';
+ if(location&&!fleetLocations.includes(location as typeof fleetLocations[number]))throw new EquipmentRegistrationError('Selecione uma localização válida para a frota interna.');
  const measure=(key:string,label:string)=>{
 
   const value=number(input[key],label);
@@ -66,7 +69,7 @@ export function equipmentRegistrationInput(input:any,{requireInternalDetails=tru
  const price=own?number(input.price,'o valor de venda',2):null;
  const minimumPrice=own?number(input.minimumPrice,'o valor mínimo de venda',2):null;
  if(price!=null&&minimumPrice!=null&&minimumPrice>price)throw new EquipmentRegistrationError('O valor mínimo não pode superar o valor de venda.');
- return {...(internalSerial?{internalSerial:true as const,internalSerialId}:{}),...(brand?{brand}:{}),...(meter!=null?{meter}:{}),...(customerKey?{customerKey,source}:{}),ownership:input.ownership as 'own'|'customer',type:type.id,model,serial,hp,pcm,bar,notes,price,minimumPrice,origin:'Nacional' as const,noSerial,voltage:voltage.replace(/\s/g,''),frequency,pressure,pressureUnit,configuration,capacity,characteristics,internalCode,height,width,length,weight};
+ return {...(internalSerial?{internalSerial:true as const,internalSerialId}:{}),...(brand?{brand}:{}),...(meter!=null?{meter}:{}),...(customerKey?{customerKey,source}:{}),ownership:input.ownership as 'own'|'customer',type:type.id,model,serial,hp,pcm,bar,notes,price,minimumPrice,origin:'Nacional' as const,noSerial,voltage:voltage.replace(/\s/g,''),frequency,pressure,pressureUnit,configuration,capacity,characteristics,internalCode,height,width,length,weight,location};
 }
 export type RegistrationInput=ReturnType<typeof equipmentRegistrationInput>;
 const decimal=(value:number|null,unit:string,min=0)=>value==null?'':`${value.toLocaleString('pt-BR',{useGrouping:false,minimumFractionDigits:min,maximumFractionDigits:3})}${unit}`;

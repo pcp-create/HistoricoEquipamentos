@@ -2,6 +2,7 @@ import {synchronizeEquipmentCustomerLink} from '../equipment/relationship-integr
 import {claimInternalSerial} from '../equipment/internal-serial';
 import 'server-only';
 import {normalizedEquipmentSerial} from '../equipment/serial';
+import {saveProductLocation,type FleetLocation} from '../equipment/location';
 import {customerForEquipment,saveEquipmentCustomerLink,linkTaskAssignee} from '../equipment/customer-links';
 import {database} from '../db';
 import {m8Session,M8RequestError} from '../service-orders/m8';
@@ -25,11 +26,11 @@ async function registrationDefaults(api:Awaited<ReturnType<typeof m8Session>>,in
 }
 async function registrationResult(db:any,row:any,session=m8Session){
  const equipment=row.state==='complete'?await saveLocal(db,row,session):null;
- return equipment?.dimensionsPending?{state:'uncertain',message:equipment.message,equipment:null}:{state:row.state,message:row.message,equipment};
+ return equipment?.dimensionsPending||equipment?.locationPending?{state:'uncertain',message:equipment.message,equipment:null}:{state:row.state,message:row.message,equipment};
 }
 async function saveLocal(db:any,row:any,session=m8Session){
  const input=equipmentRegistrationInput(row.document,{requireInternalDetails:false});
- const {portalDimensionsConfirmed,...payload}=row.payload;
+ const {portalDimensionsConfirmed,portalLocationConfirmed,...payload}=row.payload;
  let equipment:any,link:any;
  const c=await db.connect();
  try{await c.query('BEGIN READ WRITE');
@@ -46,6 +47,19 @@ async function saveLocal(db:any,row:any,session=m8Session){
      return {dimensionsPending:true,message:'Equipamento '+row.equipment_id+' criado. As dimensões aguardam confirmação no M8. Clique em Consultar confirmação para concluir sem cadastrar novamente.'};
     }
     await c.query(`UPDATE web_workshop_equipment_registrations SET payload=payload||'{"portalDimensionsConfirmed":true}'::jsonb,updated_at=now() WHERE id=$1`,[row.id]);
+   }
+  }
+  if(input.ownership==='own'&&input.location){
+   const current=(await c.query('SELECT payload FROM web_workshop_equipment_registrations WHERE id=$1 FOR UPDATE',[row.id])).rows[0];
+   if(!current?.payload?.portalLocationConfirmed){
+    try{
+     const api=await session(1);
+     await saveProductLocation(api,String(row.equipment_id),input.location as FleetLocation);
+    }catch{
+     await c.query('ROLLBACK');
+     return {locationPending:true,message:'Equipamento '+row.equipment_id+' criado. A localização aguarda confirmação no M8. Clique em Consultar confirmação para concluir sem cadastrar novamente.'};
+    }
+    await c.query(`UPDATE web_workshop_equipment_registrations SET payload=payload||'{"portalLocationConfirmed":true}'::jsonb,updated_at=now() WHERE id=$1`,[row.id]);
    }
   }
   await c.query(`INSERT INTO m8_equipment_catalog(company_id,equipment_id,name,alias,model,models,serial,serial_source,issues,payload,present,collected_at,brand)
