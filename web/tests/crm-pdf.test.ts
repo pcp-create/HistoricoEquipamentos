@@ -31,7 +31,10 @@ test('CRM produces the landscape proposal model and paginates item descriptions'
  const allContent=manyPdf.context.enumerateIndirectObjects().filter(([,object])=>object instanceof PDFRawStream).map(([,object])=>Buffer.from(decodePDFRawStream(object as PDFRawStream).decode()).toString('latin1')).join('');
  for(const label of ['Serrana Compressores · Otacílio Costa','Criciúma Compressores · Criciúma'])assert.equal(allContent.split(Buffer.from(label,'latin1').toString('hex').toUpperCase()).length-1,manyPdf.getPageCount());
  for(let i=1;i<=manyPdf.getPageCount();i++)assert.ok(allContent.includes(Buffer.from(`Página ${i} de ${manyPdf.getPageCount()}`,'latin1').toString('hex').toUpperCase()));
- await assert.rejects(()=>proposalPdf({...proposal,document:{...proposal.document,items:[]}}),/Inclua/);
+ const empty=await PDFDocument.load(await proposalPdf({...proposal,document:{...proposal.document,items:[]}}));
+ const emptyContent=empty.context.enumerateIndirectObjects().filter(([,object])=>object instanceof PDFRawStream).map(([,object])=>Buffer.from(decodePDFRawStream(object as PDFRawStream).decode()).toString('latin1')).join('');
+ assert.equal(empty.getPageCount(),1);
+ assert.ok(emptyContent.includes(Buffer.from('Produtos e serviços não detalhados nesta proposta.','latin1').toString('hex').toUpperCase()));
 });
 
 test('proposal PDF receives trusted stock, seller delivery and simulated tax amounts',async()=>{

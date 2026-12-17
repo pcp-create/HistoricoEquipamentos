@@ -5,7 +5,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFPage } from "pdf-lib";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { addProposalFooter } from "../reports/pdf-footer";
-import { proposalDraft, CrmError } from "./model";
+import { proposalDraft } from "./model";
 import { proposalFinancials, itemFinancials } from "./financials";
 import { formatContactPhone } from "../contact-phone";
 import { DEFAULT_BACKUP_TERMS } from "./backup";
@@ -41,8 +41,6 @@ export async function proposalPdf(
     commercial = draft.commercial || {};
   // The route supplies trusted server-side tax and inventory enrichment; the parser strips client snapshots.
   draft.items = draft.items.map((item,index)=>({...item, taxes:proposal.document.items[index]?.taxes, availableStock:proposal.document.items[index]?.availableStock}));
-  if (!draft.items.length)
-    throw new CrmError("Inclua produtos ou serviços antes de gerar o PDF.");
   const pdf = await PDFDocument.create(),
     font = await pdf.embedFont(StandardFonts.Helvetica),
     bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -252,6 +250,10 @@ export async function proposalPdf(
     y+=18;
   }
   tableHeader("");
+  if (!draft.items.length) {
+    text("Produtos e serviços não detalhados nesta proposta.", M + 8, y + 5, 7);
+    y += 24;
+  }
   for(const kind of ["material","service"] as const) {
     const items=draft.items.filter(item=>item.kind===kind);
     if(!items.length) continue;
