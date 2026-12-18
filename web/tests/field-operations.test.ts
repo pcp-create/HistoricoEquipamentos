@@ -81,6 +81,8 @@ test("field actions enforce dispatch, own assignment, material review, shared ve
     await db.exec(`CREATE TABLE crm_order_links(proposal_id uuid,company_id int,order_id bigint);CREATE TABLE crm_proposals(id uuid,opportunity_id uuid);
  CREATE TABLE m8_ordens_servico(company_id integer,id_m8 bigint,numero_sequencia bigint,cliente_nome text,equipamento text,cliente_id bigint,observacao text);
    CREATE TABLE m8_customer_directory(company_id integer,person_id bigint,payload jsonb);
+   CREATE TABLE m8_customer_localities(company_id integer,person_id bigint,address_id bigint,address_type text,street text,number text,letter text,complement text,district text,city text,state text,postal_code text,country text,present boolean);
+   CREATE TABLE web_schedule_map_choices(schedule_id bigint,person_id bigint,address_id bigint);
    CREATE TABLE m8_os_produtos(company_id integer,ordem_servico_id bigint,id_m8 bigint,produto_id bigint,produto_nome text,quantidade numeric,unidade_nome text,esta_excluido boolean,aprovado text);
    CREATE TABLE integracao_m8_os_sync(company_id integer,ordem_servico_id bigint,finalized boolean,last_detail_at timestamptz);
    CREATE TABLE m8_equipment_catalog(equipment_id bigint,name text,serial text,present boolean);
@@ -90,13 +92,13 @@ test("field actions enforce dispatch, own assignment, material review, shared ve
    INSERT INTO integracao_m8_os_sync VALUES(1,100,false,now());
    INSERT INTO web_user_access(email,display_name,role,updated_by) VALUES('tech','Técnico','user','test'),('helper','Apoio','user','test'),('outsider','Outro','user','test');
    UPDATE web_service_schedule_settings SET document=document||'{"pauseReasons":[{"id":"rest","name":"Descanso","minutes":15}],"vehicles":[{"id":"v1","name":"Veículo 1"},{"id":"v2","name":"Veículo 2"}]}'::jsonb;`);
-    await db.exec(`ALTER TABLE m8_ordens_servico ADD COLUMN produto_equipamento_id bigint,ADD COLUMN emissao timestamptz,ADD COLUMN data_abertura timestamptz,ADD COLUMN data_garantia timestamptz,ADD COLUMN tipo_atendimento_nome text,ADD COLUMN tipo_atendimento_id int,ADD COLUMN ativo boolean,ADD COLUMN status text;
+    await db.exec(`ALTER TABLE m8_ordens_servico ADD COLUMN produto_equipamento_id bigint,ADD COLUMN emissao timestamptz,ADD COLUMN data_abertura timestamptz,ADD COLUMN data_garantia timestamptz,ADD COLUMN tipo_atendimento_nome text,ADD COLUMN tipo_atendimento_id int,ADD COLUMN tipo_nome text,ADD COLUMN endereco_entrega_id bigint,ADD COLUMN endereco_entrega_nome text,ADD COLUMN ativo boolean,ADD COLUMN status text;
     ALTER TABLE m8_order_equipment_links ADD COLUMN method text;
     CREATE TABLE service_order_registries(kind text,id int,name text,warranty_description text,creates_maintenance_plan boolean,maintenance_interval_hours numeric);
     CREATE TABLE service_order_submissions(company_id int,m8_id bigint,request jsonb,header jsonb,created_at timestamptz);
     CREATE TABLE m8_equipamentos(company_id int,ordem_servico_id bigint,equipamento_produto_id bigint);`);
     await db.exec(readFileSync(new URL('../sql/093_service_execution_workflow.sql',import.meta.url),'utf8'));
-    await db.exec("ALTER TABLE web_tasks ADD COLUMN followers text[] DEFAULT '{}';INSERT INTO web_user_access(email,display_name,updated_by) VALUES('test','Planejador','test');");
+    await db.exec("ALTER TABLE web_tasks ADD COLUMN followers text[] DEFAULT '{}',ADD COLUMN parent_task_id bigint,ADD COLUMN operation_position integer;CREATE FUNCTION ensure_order_process_task(integer,bigint,text) RETURNS bigint LANGUAGE sql AS 'SELECT NULL::bigint';INSERT INTO web_user_access(email,display_name,updated_by) VALUES('test','Planejador','test');");
     const schedule = (
       await db.query<any>(
         "INSERT INTO web_service_schedules(company_id,order_id,created_by) VALUES(1,100,'test') RETURNING *",
@@ -498,6 +500,10 @@ test("field actions enforce dispatch, own assignment, material review, shared ve
     await assert.rejects(act('report_return',{version:beforeReturn.version,reason:'Checklist incorreto',confirmDiscard:true},'helper'),/responsável/);
     await assert.rejects(act('report_return',{version:beforeReturn.version,reason:'Checklist incorreto'}),/Confirme/);
     await assert.rejects(act('report_return',{version:beforeReturn.version-1,reason:'Checklist incorreto',confirmDiscard:true}),/alterada/);
+    const openReturnSession=randomUUID();
+    await db.query("INSERT INTO web_field_sessions(id,operation_id,actor,kind,state) VALUES($1,$2,'tech','work','paused')",[openReturnSession,id]);
+    await assert.rejects(act('report_return',{version:beforeReturn.version,reason:'Checklist incorreto',confirmReturn:true}),/Finalize os apontamentos ativos/);
+    await db.query("UPDATE web_field_sessions SET state='finished',finished_at=now() WHERE id=$1",[openReturnSession]);
     const sessionsBefore=(await db.query<any>('SELECT count(*) AS count FROM web_field_sessions WHERE operation_id=$1',[id])).rows[0].count;
     await act('report_return',{version:beforeReturn.version,reason:'Checklist incorreto',confirmReturn:true,stages:[{stageId:'s',answers:{f:'Preservar rascunho ao devolver'}}],offline:{owner:'tech',capturedAt:new Date().toISOString(),baseVersion:beforeReturn.version}});
     const returnedOperation=(await db.query<any>('SELECT * FROM web_service_operations WHERE id=$1',[id])).rows[0];

@@ -601,7 +601,7 @@ function FieldOperation({ row, active, now, refresh, open, onToggle }: any) {
                         <div className="field-report-actions">
                           <FieldPdfButton operationId={row.id}/>
                           <button className={"field-report-save"+(saveState.pending?" has-pending":"")} disabled={!saveState.pending||!ready||!reportActivityRunning||reportLoading||saveState.saving} onClick={()=>void save()}><SaveActionIcon/> Salvar</button>
-                          <button type="button" disabled={busy||reportLoading||locked||!!checklistRun?.partialSubmission||operation.document.responsible!==data.email} onClick={async()=>{
+                          <button type="button" disabled={busy||reportLoading||locked||!!session||!!checklistRun?.partialSubmission||operation.document.responsible!==data.email} onClick={async()=>{
                             const reason=window.prompt('Informe o motivo da devolução do checklist');
                             if(!reason?.trim())return;
                             if(!window.confirm('Devolver ao planejamento? O preenchimento e as fotos serão preservados. Os dados só serão apagados se o planejador confirmar a substituição do checklist.'))return;
@@ -609,6 +609,7 @@ function FieldOperation({ row, active, now, refresh, open, onToggle }: any) {
                           }}><ArrowLeft size={18}/> Devolver</button>
                           <button className="field-report-send" disabled={!ready||reportLoading||saveState.pending||saveState.saving||!saveState.complete||operation.document.responsible!==data.email} onClick={async()=>{if(sendingReport.current||saveState.pending||saveState.saving||!saveState.complete)return;sendingReport.current=true;setBusy(true);try{await saveState.waitForSave();if(await act({action:'report_send',version:operation.version,...(reportActivityRunning?{stages:getDrafts()}:{})})){setView('send');setConfirmFinish(true);}}finally{sendingReport.current=false;setBusy(false);}}}><Flag size={18}/> Enviar</button>
                         </div>
+                        {session&&<p className="field-report-action-notice" role="status">Finalize o apontamento em aberto antes de devolver o relatório para ajuste do checklist.</p>}
                         {saveState.pending&&!reportActivityRunning&&<p className="field-report-action-notice" role="status">Há alterações locais pendentes. Inicie ou retome a atividade e salve o relatório antes de enviar.</p>}
                       </>}
                     </div>}

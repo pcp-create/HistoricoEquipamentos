@@ -1,4 +1,9 @@
-# Portal Técnico RJ — APK 2.2.39
+# Portal Técnico RJ — APK 2.2.40
+
+## Versão 2.2.40
+
+- Bloqueia a devolução do relatório para ajuste do checklist enquanto houver apontamento em aberto na operação e orienta o técnico a finalizá-lo.
+- Instalar sobre a versão existente, sem desinstalar nem limpar os dados ou a fila pendente.
 
 ## Versão 2.2.39
 
