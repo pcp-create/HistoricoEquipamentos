@@ -109,6 +109,7 @@ test("scheduling includes once, versions operations, protects execution and reco
     await db.exec(
       "CREATE TABLE m8_order_equipment_links(company_id integer,order_id bigint,equipment_id bigint,stale boolean);CREATE TABLE m8_equipment_catalog(equipment_id bigint,name text,serial text,present boolean);CREATE TABLE web_service_checklist_photos(id bigint,operation_id uuid);CREATE TABLE m8_ordens_servico(company_id integer,id_m8 bigint);INSERT INTO m8_ordens_servico VALUES(1,100);CREATE TABLE m8_os_produtos(company_id integer,ordem_servico_id bigint,id_m8 bigint,esta_excluido boolean);INSERT INTO m8_os_produtos VALUES(1,100,55,false);INSERT INTO web_user_access(email,display_name,job_title,role,updated_by) VALUES('tech@test.com','Técnico','Técnico','user','test'),('other@test.com','Outro','Técnico','user','test');",
     );
+    await db.exec("ALTER TABLE web_tasks ADD COLUMN parent_task_id bigint,ADD COLUMN operation_position integer;CREATE FUNCTION ensure_order_process_task(integer,bigint,text) RETURNS bigint LANGUAGE sql AS 'SELECT NULL::bigint';");
     await db.exec(`UPDATE web_service_schedule_settings SET document=document||'{"vehicles":[{"id":"v1","name":"Veículo 1"}]}'::jsonb`);
     const admin = "guih.waltrick@gmail.com",
       user = "tech@test.com";
@@ -186,6 +187,11 @@ test("scheduling includes once, versions operations, protects execution and reco
 
     // A sole machine on the OS must not override an explicitly unassigned operation.
     await db.exec("INSERT INTO m8_equipment_catalog VALUES(77,'Máquina da OS','ABC',true);INSERT INTO m8_order_equipment_links VALUES(1,100,77,false)");
+    await assert.rejects(send("dispatch"),/Selecione um checklist antes de enviar/);
+    assert.equal((await db.query<any>("SELECT sent_at FROM web_service_operations WHERE id=$1",[ops[0].id])).rows[0].sent_at,null);
+    const initialChecklist={id:'initial',name:'Checklist inicial',items:[],stages:[]};
+    await db.query("UPDATE web_service_schedule_settings SET document=jsonb_set(document,'{checklists}',$1::jsonb)",[JSON.stringify([initialChecklist])]);
+    ops[0]=(await send('operation',{document:{...doc,vehicleId:'',time:'11:00',checklistId:'initial'}})).operation;
     const sentWithoutVehicle=await send("dispatch");
     ops[0]=sentWithoutVehicle.operation;
     assert.match(sentWithoutVehicle.warning,/sem veículo programado/);

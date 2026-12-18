@@ -638,6 +638,8 @@ export async function mutateSchedule(b: any, email: string) {
       }
       document={...document,equipmentLocked:true,firstSentAt:document.firstSentAt || operation.sent_at || new Date().toISOString()};
       if(document.checklistReturn&&!document.checklistId)throw new ScheduleInputError("Selecione o checklist corrigido antes de reenviar.");
+      if(!document.checklistId)throw new ScheduleInputError("Selecione um checklist antes de enviar a operação ao técnico.");
+      if(!config.document.checklists.some((v:any)=>v.id===document.checklistId))throw new ScheduleInputError("O checklist selecionado não está mais cadastrado. Selecione outro antes de enviar.");
       if(document.checklistId&&!document.checklistRun){
         const template=config.document.checklists.find((v:any)=>v.id===document.checklistId);
         if(!template)throw new ScheduleInputError("Checklist não encontrado.");

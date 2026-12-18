@@ -1234,16 +1234,16 @@ function OperationRow({
             onClick={() => void persist()}
            title={"Salvar operação " + operationNumber(o.position)}><SaveActionIcon /></button>
           {data.canEditSettings && <button className="operation-icon-action" type="button"
-            title={o.status==='reviewed'?"Voltar para revisão":reportSubmission(o.document.checklistRun)?"Devolver relatório ao técnico":o.sent_at?"Retornar OS ao planejamento":"Enviar ao técnico"}
+            title={o.status==='reviewed'?"Voltar para revisão":reportSubmission(o.document.checklistRun)?"Devolver relatório ao técnico":o.sent_at?"Retornar OS ao planejamento":!d.checklistId?"Selecione um checklist antes de enviar ao técnico":"Enviar ao técnico"}
             aria-label={o.status==='reviewed'?"Voltar para revisão":reportSubmission(o.document.checklistRun)?"Devolver relatório ao técnico":o.sent_at?"Retornar OS ao planejamento":"Enviar ao técnico"}
-            disabled={busy||dirty||(reportSubmission(o.document.checklistRun)?o.status==="completed":o.sent_at?(locked||!!o.document.checklistRun?.partialSubmission):(o.status!=="scheduled"||!d.responsible))}
+            disabled={busy||dirty||(reportSubmission(o.document.checklistRun)?o.status==="completed":o.sent_at?(locked||!!o.document.checklistRun?.partialSubmission):(o.status!=="scheduled"||!d.responsible||!d.checklistId))}
             onClick={()=>{
               if(reportSubmission(o.document.checklistRun)){
                 if(o.status==='reviewed'&&!window.confirm('Voltar para revisão? O relatório será reaberto para ajustes pelo planejador.'))return;
                 void mutate({action:'report_reopen',operationId:o.id,version:o.version});return;
               }
               if(!o.sent_at){void mutate({action:"dispatch",operationId:o.id,version:o.version});return;}
-              const reason=window.prompt('Retornar esta operação da OS ao planejamento? Ela sairá do portal do técnico até ser reenviada. Dados ainda não sincronizados podem ser perdidos parcialmente. Informe o motivo do retorno:');
+              const reason=window.prompt('Retornar esta operação da OS ao planejamento? Os apontamentos em aberto desta operação serão finalizados automaticamente no horário atual, e ela sairá do portal do técnico até ser reenviada. Dados ainda não sincronizados podem ser perdidos parcialmente. Informe o motivo do retorno:');
               if(reason===null)return;
               void mutate({action:'recall',operationId:o.id,version:o.version,confirmReturn:true,reason});
             }}>{o.sent_at||reportSubmission(o.document.checklistRun)?<Undo2 size={18} aria-hidden="true"/>:<Send size={18} aria-hidden="true"/>}</button>}
