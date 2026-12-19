@@ -32,6 +32,7 @@ import {
   Clock3,
   Database,
   Eye,
+  FileDown,
   Filter,
   LoaderCircle,
   Package,
@@ -1075,12 +1076,15 @@ export function OrderDetails({
 }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [detailError, setDetailError] = useState("");
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportError, setReportError] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!selection) return;
     const controller = new AbortController();
     setDetail(null);
     setDetailError("");
+    setReportError("");
     dialogRef.current?.showModal();
     api(
       `/api/orders/${selection.company_id}/${selection.id}`,
@@ -1095,6 +1099,30 @@ export function OrderDetails({
   function closeDetail() {
     dialogRef.current?.close();
     onClose();
+  }
+  async function downloadSummaryReport() {
+    setReportBusy(true);
+    setReportError("");
+    try {
+      const response = await apiFetch(`/api/orders/${selection.company_id}/${selection.id}/report`, { cache: "no-store" });
+      if (!response.ok) {
+        const body = await response.json();
+        throw Error(body.error || "Não foi possível gerar o relatório resumido.");
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const filename = response.headers.get("content-disposition")?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename ? decodeURIComponent(filename) : `Relatorio-OS-${selection.number || selection.id}-resumido.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) {
+      setReportError((e as Error).message);
+    } finally {
+      setReportBusy(false);
+    }
   }
   return (
     <dialog
@@ -1131,6 +1159,7 @@ export function OrderDetails({
           </div>
         ) : (
           <div className="drawer-body">
+            {reportError && <ActionNotice type="error" onClose={() => setReportError("")}>{reportError}</ActionNotice>}
             <OrderPendingTaskLinks company={selection.company_id} orderId={selection.id} compact/>
             <OrderDeliveryHistory key={`delivery-history:${selection.company_id}:${selection.id}`} company={String(selection.company_id)} order={selection.id}/>
             <OrderActivity key={`activity:${selection.company_id}:${selection.id}`} company={String(selection.company_id)} order={selection.id}/>
@@ -1140,6 +1169,13 @@ export function OrderDetails({
                 {date(detail.order.emissao || detail.order.data_abertura)}
               </span>
               <strong>{money(detail.order.total_geral)}</strong>
+            </div>
+            <div className="detail-order-actions">
+              <div><span className="detail-order-actions-label">Status da programação</span><HistoryProgrammingAction orderStatus={String(detail.order.status || "")} company={selection.company_id} orderId={selection.id}/></div>
+              <button type="button" className="detail-order-report-button" disabled={reportBusy} onClick={() => void downloadSummaryReport()}>
+                {reportBusy ? <LoaderCircle size={17} className="spin" /> : <FileDown size={17} />}
+                {reportBusy ? "Gerando PDF…" : "Baixar relatório resumido da OS"}
+              </button>
             </div>
             <h3>{shown(detail.order.cliente_nome)}</h3>
             <p className="muted">

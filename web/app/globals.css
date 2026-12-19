@@ -966,6 +966,19 @@ footer > span {
   color: #345373;
   font-size: 17px;
 }
+.detail-order-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: -8px 0 24px;
+}
+.detail-order-actions-label { display: block; color: #6c8098; font-size: 12px; font-weight: 600; }
+.detail-order-actions .history-programming-action { margin-top: 4px; font-size: 12px; }
+.detail-order-report-button { display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid #c8d9ea; border-radius: 7px; background: #f5f9fd; color: #245b8c; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.detail-order-report-button:hover:not(:disabled) { background: #e9f3fc; }
+.detail-order-report-button:disabled { opacity: .6; cursor: wait; }
 .drawer-body h3 {
   font-size: 18px;
   margin-bottom: 8px;
