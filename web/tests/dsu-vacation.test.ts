@@ -4,8 +4,8 @@ import { vacationActive, vacationReply, VACATION_GROUP } from "../lib/dsu/vacati
 import type { Incoming } from "../lib/dsu/protocol";
 
 test("férias coletivas seguem o calendário de Brasília", () => {
-  assert.equal(vacationActive(new Date("2026-12-21T02:59:59Z")), false);
-  assert.equal(vacationActive(new Date("2026-12-21T03:00:00Z")), true);
+  assert.equal(vacationActive(new Date("2026-12-19T02:59:59Z")), false);
+  assert.equal(vacationActive(new Date("2026-12-19T03:00:00Z")), true);
   assert.equal(vacationActive(new Date("2027-01-04T02:59:59Z")), true);
   assert.equal(vacationActive(new Date("2027-01-04T03:00:00Z")), false);
 });

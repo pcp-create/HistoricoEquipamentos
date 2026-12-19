@@ -7,7 +7,7 @@ export function vacationActive(now = new Date()): boolean {
     timeZone: "America/Sao_Paulo",
     year: "numeric", month: "2-digit", day: "2-digit",
   }).format(now);
-  return day >= "2026-12-21" && day < "2027-01-04";
+  return day >= "2026-12-19" && day < "2027-01-04";
 }
 
 type VacationState = { step?: "name" | "summary" | "sent"; name?: string; firstMessage?: string };
