@@ -1,5 +1,11 @@
 # Assistente RJ (DSU)
 
+## Férias coletivas 2026/2027
+
+Entre 21/12/2026 00:00 e 04/01/2027 00:00, no horário de Brasília, o atendimento externo usa um desvio temporário na API DSU. O assistente informa as férias coletivas, solicita nome/empresa e depois um resumo. A primeira mensagem livre é preservada e incluída no encaminhamento. A resposta ao grupo `120363431573017770@g.us` contém nome do cliente, telefone, resumo e link para resposta. O fluxo normal volta automaticamente em 04/01/2027; números de colaboradores mantêm o atendimento de tarefas. O JID é o `remoteJid` do grupo, nunca o `participant` da mensagem de exemplo.
+
+O workflow n8n ativo continua o mesmo, pois seu nó de envio já percorre as respostas `sendText` retornadas pela API. Publicar a aplicação antes do início das férias e verificar que **DSU — Responder WhatsApp1** aceita o JID de grupo no campo `number`. Testar com um número externo e conferir primeiro o recebimento no grupo, depois a confirmação ao cliente. Não duplicar o webhook nem importar o workflow separado.
+
 **DSU — Digital Support Unit · Assistente Digital de Suporte e Informação**.
 
 Versão atual preparada para a instância **BotDemandas**, com menus numerados enviados por `sendText`. Listas e botões interativos foram substituídos por texto devido às falhas de entrega na instalação Evolution 2.3.7. Os fluxos atuais de avisos, alertas e conclusão continuam responsáveis pelos envios automáticos; o novo fluxo recebe mensagens e responde à conversa. Não altera agendamentos existentes.
