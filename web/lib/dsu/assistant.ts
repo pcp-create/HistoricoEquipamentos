@@ -554,6 +554,11 @@ export async function processMessage(
       await c.query("COMMIT");
       return {replies: event.outgoingControl || old?.state?.step === "paused" ? [] : [{endpoint:"sendText",body:{number:event.phone,text:"Atendimento automático encerrado e pausado nesta conversa. Digite MENU para reativar o assistente."}}]};
     }
+    if (old?.state?.step === "paused" && !old.state.pauseReason && !/^menu$/i.test(control)) {
+      await c.query("UPDATE web_dsu_sessions SET updated_at=now() WHERE instance=$1 AND phone=$2", [event.instance, phone]);
+      await c.query("COMMIT");
+      return {replies:[]};
+    }
     if (vacationActive() && !event.outgoingControl) {
       const staff = (await c.query("SELECT phone,enabled FROM web_user_access WHERE coalesce(phone,'')<>''")).rows.filter(u => phoneKey(u.phone) === phone);
       // Preserve the employee task flow and never treat an ambiguous staff number as a customer.
@@ -563,7 +568,7 @@ export async function processMessage(
       }
       if (staff.length === 0) {
         const state = old?.state || {};
-        const result = vacationReply(event, state.vacation || {});
+        const result = vacationReply(event, /^menu$/i.test(control) ? {} : state.vacation || {});
         state.vacation = result.state;
         await c.query(
           "INSERT INTO web_dsu_sessions(instance,phone,actor_email,state) VALUES($1,$2,NULL,$3::jsonb) ON CONFLICT(instance,phone) DO UPDATE SET actor_email=NULL,state=excluded.state,updated_at=now()",
