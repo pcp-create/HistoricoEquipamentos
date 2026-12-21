@@ -418,6 +418,16 @@ test("field actions enforce dispatch, own assignment, material review, shared ve
       )
     ).rows[0];
     assert.ok(Number(event.hours) >= 1 && Number(event.hours) < 1.02);
+    // An old offline acknowledgement had no vehicle. Planning assigned v1
+    // later, so replay of the saved trip must use that assignment without
+    // rewriting or discarding the technician's queued records.
+    await db.query("UPDATE web_field_events SET document=jsonb_set(document,'{vehicleId}','null'::jsonb) WHERE operation_id=$1 AND actor='tech' AND action='info_read'",[id]);
+    await assert.rejects(act('start_travel',{odometer:800,vehicleId:''}),/Confirme nas Informações/);
+    const offlineVersion=(await fieldData('tech',id)).operation.version;
+    await act('start_travel',{odometer:800,vehicleId:'',offline:{owner:'tech',capturedAt:new Date().toISOString(),baseVersion:offlineVersion}});
+    const recoveredTrip=(await db.query<any>("SELECT id,vehicle_id FROM web_field_sessions WHERE operation_id=$1 AND state='running'",[id])).rows[0];
+    assert.equal(recoveredTrip.vehicle_id,'v1');
+    await act('stop',{sessionId:recoveredTrip.id,odometer:801});
     await act('info_read',{vehicleId:'v2'});
     assert.equal((await fieldData('tech',id)).actualVehicleId,'v2');
     assert.equal((await fieldData('tech',id)).operation.document.vehicleId,'v1');

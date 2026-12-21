@@ -456,13 +456,19 @@ export async function fieldAction(b: any, email: string) {
         throw new FieldError(
           "Finalize o apontamento em andamento antes de iniciar outro.",
         );
-      const actualVehicleId=await confirmedVehicle(c,p.id,email,p.document.vehicleId);
+      const confirmedVehicleId=await confirmedVehicle(c,p.id,email,p.document.vehicleId);
+      // A queued trip can predate a vehicle assigned by planning. Preserve an
+      // explicit technician choice; otherwise use the current planned vehicle
+      // only for offline replay when the earlier info_read recorded no vehicle.
+      const actualVehicleId=confirmedVehicleId || (b.action==='start_travel' && b.offline
+        ? b.vehicleId || p.document.vehicleId || null
+        : null);
       if (b.action === "start_travel" && !actualVehicleId)
         throw new FieldError(
           "Confirme nas Informações o veículo que será utilizado no atendimento.",
         );
       if(b.action==='start_travel'&&!settings.vehicles?.some((v:any)=>v.id===actualVehicleId))throw new FieldError('O veículo utilizado não está mais cadastrado. Confirme outro nas Informações.');
-      if(b.action==='start_travel'&&b.vehicleId!==undefined&&b.vehicleId!==actualVehicleId)throw new FieldError('O veículo utilizado mudou. Confirme novamente nas Informações.');
+      if(b.action==='start_travel'&&b.vehicleId&&b.vehicleId!==actualVehicleId)throw new FieldError('O veículo utilizado mudou. Confirme novamente nas Informações.');
       if(b.teamMembers && (b.action!=="start_work" || b.offline))throw new FieldError("Inicie a atividade em equipe com conexão à internet.");
       const start = b.action === "start_travel" ? odometer(b.odometer) : null;
       const sessionId = b.offline ? b.requestId : randomUUID();
