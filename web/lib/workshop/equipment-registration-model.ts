@@ -4,6 +4,7 @@ export const workshopEquipmentTypes = [
   {id:'dryer',label:'Secador de Ar',ncm:'84193900'},
   {id:'screw',label:'Compressor Parafuso',ncm:'84148012'},
   {id:'piston',label:'Compressor Pistão',ncm:'84148011'},
+  {id:'chiller',label:'Chiller',ncm:'84186999'},
   {id:'separator',label:'Separador de Condensado',ncm:'84213990'},
   {id:'piston-unit',label:'Unidade Compressora Pistão',ncm:'84148011',ownOnly:true},
 ] as const;
@@ -84,6 +85,7 @@ export function equipmentRegistrationName(input:RegistrationInput){
   case 'piston':parts=[['COMPRESSOR PISTÃO',pcm].filter(Boolean).join(' '),input.model,hp,pressure,electrical];break;
   case 'piston-unit':parts=[['UNIDADE COMPRESSORA PISTÃO',pcm].filter(Boolean).join(' '),input.model,hp];break;
   case 'dryer':parts=[['SECADOR DE AR',pcm].filter(Boolean).join(' '),input.model,electrical];break;
+  case 'chiller':parts=[['CHILLER',hp].filter(Boolean).join(' '),input.model,pressure,electrical];break;
   case 'separator':parts=[['SEPARADOR CONDENSADO',input.configuration,decimal(input.capacity,'L')].filter(Boolean).join(' '),input.model,pressure];break;
  }
  return [...parts,input.characteristics,`SÉRIE ${input.serial}`].filter(Boolean).join(' - ').replace(/\s+/g,' ').toLocaleUpperCase('pt-BR');

@@ -126,6 +126,7 @@ test('owned equipment names follow every POP order and do not invent unavailable
   [{type:'piston-unit',model:'W900',noSerial:true,pcm:'60',hp:'15',characteristics:'5 cilindros',bar:'8',voltage:'380',frequency:'60'},'UNIDADE COMPRESSORA PISTÃO 60PCM - W900 - 15HP - 5 CILINDROS - SÉRIE N/C'],
   [{type:'piston-unit',model:'CJ60',noSerial:true,pcm:'60',hp:'15'},'UNIDADE COMPRESSORA PISTÃO 60PCM - CJ60 - 15HP - SÉRIE N/C'],
   [{type:'dryer',model:'Titan Plus 150',noSerial:true,pcm:'150',voltage:'220',frequency:'60',hp:'20',bar:'12'},'SECADOR DE AR 150PCM - TITAN PLUS 150 - 220V/60HZ - SÉRIE N/C'],
+  [{type:'chiller',model:'CH 120',serial:'CH120',hp:'30',bar:'8',voltage:'380',frequency:'60'},'CHILLER 30HP - CH 120 - 8,0BAR - 380V/60HZ - SÉRIE CH120'],
   [{type:'separator',model:'SC425',serial:'630088',configuration:'Vertical',capacity:'425',pressure:'175',pressureUnit:'PSI',bar:'12'},'SEPARADOR CONDENSADO VERTICAL 425L - SC425 - 175PSI/12BAR - SÉRIE 630088'],
   [{type:'separator',serial:'947',configuration:'VERTICAL',capacity:'1000',bar:'10'},'SEPARADOR CONDENSADO VERTICAL 1000L - 10,0BAR - SÉRIE 947'],
   [{type:'screw',model:' GA30 ',serial:'SN500'},'COMPRESSOR PARAFUSO - GA30 - SÉRIE SN500'],

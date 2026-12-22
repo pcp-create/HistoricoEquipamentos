@@ -17,6 +17,12 @@
 .crm-wide { grid-column:1/-1; }
 .crm-dialog .order-search-select { margin:0; }
 .crm-closing-create fieldset > .order-search-select:last-of-type .order-search-menu { top:auto; bottom:calc(100% + 5px); max-height:min(340px,45dvh); }
+.crm-closing-create .crm-closing-create-actions { justify-content:flex-end; gap:12px; margin-top:28px; padding-top:18px; border-top:1px solid #dbe6ef; }
+.crm-closing-create .crm-closing-create-actions .button { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:48px; margin:0; padding:11px 20px; border-radius:9px; font-size:14px; font-weight:650; line-height:1.35; white-space:normal; text-align:center; }
+.crm-closing-create .crm-closing-create-cancel { background:#fff; color:#285779; border-color:#cbddec; }
+.crm-closing-create .crm-closing-create-continue { box-shadow:0 3px 8px #17466d26; }
+.crm-closing-create .crm-closing-create-continue svg { flex:none; }
+@media(max-width:640px){.crm-closing-create .crm-closing-create-actions{display:grid;grid-template-columns:1fr;gap:10px;margin-top:22px}.crm-closing-create .crm-closing-create-actions .button{width:100%}.crm-closing-create .crm-closing-create-continue{grid-row:1}}
 .crm-form-grid fieldset { border:1px solid var(--line); border-radius:8px; }
 .crm-error { color:#a32727; padding:12px; border:1px solid #efc5c5; background:#fff6f6; border-radius:7px; }
 .crm-info { padding:14px; background:#eff6fc; border:1px solid var(--line); border-radius:8px; margin:14px 0; }

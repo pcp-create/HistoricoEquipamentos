@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
-import {X} from 'lucide-react';
+import {ArrowRight,X} from 'lucide-react';
 import OrderSearchSelect from './order-search-select';
 import {activeCompanyIds,companyName} from '@/lib/company-names';
 import useModalScrollLock from './use-modal-scroll-lock';
@@ -16,5 +16,5 @@ export default function CrmClosingCreate({onClose}:{onClose:()=>void}){
  <label>Empresa *<select value={company} onChange={e=>{setCompany(e.target.value);setCustomer(null);setEquipment(null);}}>{activeCompanyIds.map(value=><option key={value} value={value}>{companyName(value)}</option>)}</select></label>
  <OrderSearchSelect label="Cliente *" required customerIdentity value={customer?.id||''} selectedLabel={customer?.name||''} endpoint="/api/service-orders?lookup=customers" onChange={row=>{setCustomer(row);setEquipment(null);}}/>
  <OrderSearchSelect label="Equipamento *" required value={equipment?.id||''} selectedLabel={equipment?.name||''} disabled={!customer} endpoint={customer?`/api/crm?opportunityEquipment=1&customer=${customer.id}`:undefined} onChange={setEquipment}/>
- </fieldset><div className="crm-actions"><button type="button" className="button" onClick={onClose}>Cancelar</button><button className="button primary" disabled={!customer||!equipment}>Continuar para criar OS e fechamento</button></div></form></dialog>;
+ </fieldset><div className="crm-actions crm-closing-create-actions"><button type="button" className="button crm-closing-create-cancel" onClick={onClose}>Cancelar</button><button className="button primary crm-closing-create-continue" disabled={!customer||!equipment}>Continuar para criar OS e fechamento<ArrowRight size={18} aria-hidden="true"/></button></div></form></dialog>;
 }
