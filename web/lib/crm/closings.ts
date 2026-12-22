@@ -7,6 +7,24 @@ import {M8RequestError,m8Session} from '../service-orders/m8';
 import {orderConfirmation} from './order-confirmation';
 import {activeCompanyIds} from '../company-names';
 
+/** Cancels only the local commercial closing; the linked OS and ERP remain untouched. */
+export async function cancelClosing(input:any,actor:string){
+ const id=uuid(input?.id),expected=version(input?.version),reason=text(input?.reason,4000,true,'Justificativa do cancelamento');
+ const c=await database().connect();
+ try{
+  await c.query('BEGIN READ WRITE');
+  const row=(await c.query('SELECT p.version,p.status,p.opportunity_id,cl.state,cl.company_id,cl.order_id,cl.task_id FROM crm_proposals p JOIN crm_closings cl ON cl.proposal_id=p.id WHERE p.id=$1 FOR UPDATE OF p,cl',[id])).rows[0];
+  if(!row||row.version!==expected)throw new CrmError('O fechamento foi alterado. Atualize antes de cancelar.');
+  if(row.status==='cancelled')throw new CrmError('Este fechamento já foi cancelado.');
+  if(['sending','uncertain'].includes(row.state))throw new CrmError('Aguarde a confirmação da liberação antes de cancelar o fechamento.');
+  if((await c.query("SELECT 1 FROM crm_proposal_email_attempts WHERE proposal_id=$1 AND state IN ('sending','uncertain')",[id])).rows.length)throw new CrmError('Há um envio de e-mail em andamento ou aguardando conferência.');
+  const updated=(await c.query("UPDATE crm_proposals SET status='cancelled',version=version+1,updated_by=$2,updated_at=now() WHERE id=$1 RETURNING version",[id,actor])).rows[0];
+  await c.query("INSERT INTO crm_events(opportunity_id,proposal_id,actor,action,details) VALUES($1,$2,$3,'closing_cancelled',$4::jsonb)",[row.opportunity_id,id,actor,JSON.stringify({reason,companyId:row.company_id,orderId:String(row.order_id),taskId:String(row.task_id||'')})]);
+  if(row.task_id)await c.query("INSERT INTO web_task_notes(task_id,title,description,automatic,created_by,created_name) VALUES($1,'Fechamento cancelado',$2,true,$3,$3)",[row.task_id,reason,actor]);
+  await c.query('COMMIT');return updated;
+ }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
+}
+
 export {customerProcessSeller as closingSeller} from './customer-process-seller';
 import {customerProcessSeller as closingSeller} from './customer-process-seller';
 export async function closingOrderChoices(q:string,company:string,page=1){

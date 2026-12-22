@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
-import {insertClosing,finalizeClosing,closingOrderChoices,closingOrderContext,createClosing} from '../lib/crm/closings';
+import {insertClosing,finalizeClosing,cancelClosing,closingOrderChoices,closingOrderContext,createClosing} from '../lib/crm/closings';
 import {emptyDraft} from '../lib/crm/model';
 import {M8RequestError} from '../lib/service-orders/m8';
 import {proposalEmailSettings,saveProposalEmailSettings} from '../lib/crm/proposal-email';
@@ -119,6 +119,14 @@ test('closing preserves review task, stages, isolated email, and releases only o
  assert.deepEqual(writes,[{path:'/v1/assistenciatecnica/ordemservico/101/statusfluxo',body:{statusFluxoId:18},method:'PATCH'}]);
  assert.equal((await db.query('SELECT * FROM crm_order_links')).rows.length,0);
  assert.equal((await db.query<any>("SELECT * FROM web_task_process_stages WHERE task_id=$1 AND label LIKE '%Conferido%'",[manual.taskId])).rows.length,0);
+
+ await assert.rejects(cancelClosing({id:manualId,version:2,reason:'  '},'seller'),/Justificativa/);
+ await assert.rejects(cancelClosing({id:manualId,version:99,reason:'Cliente desistiu'},'seller'),/Atualize/);
+ const erpBefore=(await db.query<any>('SELECT status,status_lancamento_id FROM m8_ordens_servico WHERE company_id=1 AND id_m8=101')).rows[0];
+ await cancelClosing({id:manualId,version:2,reason:'Cliente desistiu'},'seller');
+ assert.equal((await db.query<any>('SELECT status FROM crm_proposals WHERE id=$1',[manualId])).rows[0].status,'cancelled');
+ assert.deepEqual((await db.query<any>('SELECT status,status_lancamento_id FROM m8_ordens_servico WHERE company_id=1 AND id_m8=101')).rows[0],erpBefore);
+ assert.equal((await db.query<any>("SELECT details->>'reason' reason FROM crm_events WHERE proposal_id=$1 AND action='closing_cancelled'",[manualId])).rows[0].reason,'Cliente desistiu');
 
  }finally{g.historyPool=old;await db.close();}
 });

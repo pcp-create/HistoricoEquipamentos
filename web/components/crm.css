@@ -16,6 +16,7 @@
 .crm-form-grid label { display:grid; gap:6px; min-width:0; }
 .crm-wide { grid-column:1/-1; }
 .crm-dialog .order-search-select { margin:0; }
+.crm-closing-create fieldset > .order-search-select:last-of-type .order-search-menu { top:auto; bottom:calc(100% + 5px); max-height:min(340px,45dvh); }
 .crm-form-grid fieldset { border:1px solid var(--line); border-radius:8px; }
 .crm-error { color:#a32727; padding:12px; border:1px solid #efc5c5; background:#fff6f6; border-radius:7px; }
 .crm-info { padding:14px; background:#eff6fc; border:1px solid var(--line); border-radius:8px; margin:14px 0; }

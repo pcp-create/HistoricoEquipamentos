@@ -1,5 +1,5 @@
 import {preventiveOpportunityContext} from '@/lib/crm/preventive-opportunity';
-import {closingOrderChoices,closingOrderContext,createClosing,finalizeClosing} from '@/lib/crm/closings';
+import {closingOrderChoices,closingOrderContext,createClosing,finalizeClosing,cancelClosing} from '@/lib/crm/closings';
 import {taskOpportunityContext} from '@/lib/crm/task-opportunity';
 import {opportunityEquipment} from '@/lib/crm/opportunity-equipment';
 import {crmSellerScope,assertCrmVisibility} from '@/lib/crm/visibility';
@@ -46,11 +46,12 @@ export async function POST(req:Request){if(!sameOrigin(req))return json({error:'
   else if(['advance','retry'].includes(b.action)){
    const link=(await database().query('SELECT proposal_id FROM crm_order_links WHERE id=$1',[b.id])).rows[0];
    if(!link)throw new Forbidden();await assertCrmVisibility('proposal',link.proposal_id,scope);
-  }else if(['finalize-closing','price-review','prepare-external-delivery','confirm-external-delivery','approve-item-price','cancel-proposal','save-proposal','request_price_approval','reopen_proposal','request_review','complete_review','send-proposal-email','prepare-proposal-email','resolve-proposal-email','proposal-email-contact'].includes(b.action))await assertCrmVisibility('proposal',b.id,scope);
+  }else if(['finalize-closing','cancel-closing','price-review','prepare-external-delivery','confirm-external-delivery','approve-item-price','cancel-proposal','save-proposal','request_price_approval','reopen_proposal','request_review','complete_review','send-proposal-email','prepare-proposal-email','resolve-proposal-email','proposal-email-contact'].includes(b.action))await assertCrmVisibility('proposal',b.id,scope);
  }
  switch(b.action){
  case 'create-closing':return json(await createClosing(b,user.email,scope));
  case 'finalize-closing':return json(await finalizeClosing(b,user.email));
+ case 'cancel-closing':return json(await cancelClosing(b,user.email));
  case 'create-lead':return json(await createLead(b,user.email));
  case 'save-stage-limits':if(!canOpenPath(userModules(await accessRecord(user.email)),'/configuracoes/cadastros/crm'))throw new Forbidden();return json(await saveStageLimits(b,user.email));
  case 'restore-minimum':return json(await restorePendingMinimum(Number(b.restorationId),user.email));

@@ -63,7 +63,12 @@ test('manual closing selects customer and equipment before creating a new OS',as
  await expect(page.getByRole('combobox',{name:'Ordem de Serviço existente'})).toHaveCount(0);
  await page.getByRole('combobox',{name:'Cliente *'}).fill('Cliente');
  await page.getByRole('option',{name:/Cliente de teste/}).click();
+ await page.setViewportSize({width:950,height:500});
  await page.getByRole('combobox',{name:'Equipamento *'}).fill('Compressor');
+ await expect(page.getByRole('option',{name:/Compressor/})).toBeVisible();
+ const placement=await page.evaluate(()=>{const input=document.querySelector<HTMLInputElement>('input[aria-label="Equipamento *"]')!;const menu=input.closest('.order-search-select')!.querySelector('.order-search-menu')!;const dialog=input.closest('dialog')!;return {input:input.getBoundingClientRect().top,menuTop:menu.getBoundingClientRect().top,menuBottom:menu.getBoundingClientRect().bottom,dialogTop:dialog.getBoundingClientRect().top};});
+ expect(placement.menuTop).toBeGreaterThanOrEqual(placement.dialogTop);
+ expect(placement.menuBottom).toBeLessThan(placement.input);
  await page.getByRole('option',{name:/Compressor/}).click();
  await page.getByRole('button',{name:'Continuar para criar OS e fechamento'}).click();
  await expect.poll(()=>page.evaluate(()=>(window as any).createdPath)).toMatch(/^\/OrdemServico\/nova\?closing=/);
