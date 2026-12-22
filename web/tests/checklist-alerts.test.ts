@@ -33,6 +33,7 @@ test('fixed status choices reject tampering and detect only configured selected 
  assert.throws(()=>validateAlertTask({}),/responsável/);
  assert.throws(()=>validateAlertTask({assignedTo:'a',description:''}),/Descreva/);
  assert.throws(()=>validateAlertTask({assignedTo:'a',description:'Tratar',reportMode:'unsafe'}),/relatório/);
+ assert.throws(()=>validateAlertTaskGroups(checklistAlerts(run),[{...taskInput,alertKeys:checklistAlerts(run).map(alertKey)}]),/ação da tarefa/);
 });
 test('order review atomically groups alerts across operations and controls final report exports',async()=>{
  const db=new PGlite(),g=globalThis as any,old=g.historyPool;
@@ -41,6 +42,7 @@ test('order review atomically groups alerts across operations and controls final
  await db.exec('CREATE ROLE anon; CREATE ROLE authenticated;');
  for(const name of ['008_administration','009_employees','010_tasks','011_task_kanban','012_manual_tasks','016_task_order_links','018_task_assignment_reason','022_task_activity_progress','024_task_stages','027_task_stage_assignment','028_service_scheduling','029_order_links','030_service_schedule_visibility','031_schedule_item_sources','037_field_operations','038_time_adjustment_requests','039_material_withdrawals','073_task_approvals']) await db.exec(readFileSync(new URL('../sql/'+name+'.sql',import.meta.url),'utf8'));
  await db.exec(readFileSync(new URL('../sql/093_service_execution_workflow.sql',import.meta.url),'utf8'));
+ await db.exec(readFileSync(new URL('../sql/109_order_task_actions.sql',import.meta.url),'utf8'));
  await db.exec("ALTER TABLE web_tasks ADD COLUMN followers text[] NOT NULL DEFAULT '{}';");
  await db.exec(`CREATE TABLE m8_ordens_servico(company_id int,id_m8 bigint,numero_sequencia bigint,cliente_nome text,equipamento text);
  CREATE TABLE m8_equipment_catalog(equipment_id bigint,name text,present boolean);
@@ -83,7 +85,8 @@ test('order review atomically groups alerts across operations and controls final
  assert.equal(alerts.length,2);
  assert.notEqual(alertKey(alerts[0]),alertKey(alerts[1]));
  const request={action:'order_review',scheduleId:'1',signature:orderReviewSignature(ops)};
- const task={assignedTo:admin,description:'Corrigir as duas falhas',reportMode:'complete',taskType:'approval'};
+ const actionId=(await query("SELECT id::text FROM web_order_task_actions WHERE name='Gerar Orçamento'")).rows[0].id;
+ const task={assignedTo:admin,description:'Corrigir as duas falhas',reportMode:'complete',taskType:'approval',actionId};
  const grouped=[{...task,alertKeys:alerts.map(alertKey)}];
  await assert.rejects(mutateSchedule({...request,alertTasks:[]},admin),/Distribua/);
  await assert.rejects(mutateSchedule({...request,signature:'stale',alertTasks:grouped},admin),/alterada/);
@@ -115,6 +118,7 @@ test('order review atomically groups alerts across operations and controls final
  assert.equal(records.length,1);assert.equal(records[0].alerts.length,2);
  const created=(await query('SELECT * FROM web_tasks WHERE id=$1',[records[0].taskId])).rows[0];
  assert.equal(created.task_type,'approval');assert.equal(created.approval_state,'pending');
+ assert.equal(String(created.action_id),actionId);assert.equal(created.action_name,'Gerar Proposta');
  assert.match(created.title,/12345.*01, 02/);
  const attachments=(await query('SELECT filename,content FROM web_task_attachments WHERE task_id=$1',[records[0].taskId])).rows;
  assert.equal(attachments.length,1);assert.match(attachments[0].filename,/unificado-Completo/);
@@ -185,7 +189,7 @@ test('order review atomically groups alerts across operations and controls final
 
 test('alert task groups require exact, nonduplicated coverage and preserve existing assignments',()=>{
  const alerts=[1,2,3].map(i=>({stageId:'s',fieldId:'f'+i,stage:'Etapa',label:'Alerta',value:'NOK',comment:'Detalhe'}));
- const task={assignedTo:'a@test.com',description:'Corrigir',reportMode:'summary'};
+ const task={assignedTo:'a@test.com',description:'Corrigir',reportMode:'summary',actionId:'1'};
  const keys=alerts.map(alertKey);
  assert.equal(validateAlertTaskGroups(alerts,[{...task,alertKeys:keys}]).length,1);
  assert.equal(validateAlertTaskGroups(alerts,keys.map(key=>({...task,alertKeys:[key]}))).length,3);

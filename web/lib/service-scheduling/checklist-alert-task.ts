@@ -4,6 +4,7 @@ import {validateRunAlertComments} from './checklists';
 import 'server-only';
 import type {PoolClient} from 'pg';
 import {createTask} from '../tasks/store';
+import {selectedOrderTaskAction,reportProcessAction} from '../tasks/order-actions';
 import {checklistAlerts,checklistAlertSignature,validateAlertTask,pendingChecklistAlerts,validateAlertTaskGroups} from './checklist-alerts';
 import {renderTaskChecklistPdf} from './checklist-pdf';
 import {technicalReport} from './technical-report';
@@ -51,9 +52,11 @@ export async function createAlertGroup(c:PoolClient,operation:any,schedule:any,d
  }
  const result=existingTaskId?{task:{id:existingTaskId}}:await createTask({taskType:taskInput.taskType,title:`${alerts.length?"Alertas":"Tarefa"} da OS ${number} · Operação ${position}`.slice(0,160),description:taskInput.description,assignedTo:taskInput.assignedTo,priority:'high',dueDate:'',orderCompany:String(schedule.company_id),orderId:String(schedule.order_id)}, {id:email,email,user_metadata:{display_name:actor?.display_name||email}},c);
  const taskId=String(result.task.id);
- await c.query("UPDATE web_tasks SET origin='Revisão de relatório' WHERE id=$1",[taskId]);
+ const action=taskInput.actionId?await selectedOrderTaskAction(c,taskInput.actionId):null;
+ if(taskInput.actionId&&(!action||!reportProcessAction(action.name)))throw Error('Selecione uma ação da tarefa disponível.');
+ await c.query("UPDATE web_tasks SET origin='Revisão de relatório',action_id=COALESCE($2,action_id),action_name=COALESCE($3,action_name) WHERE id=$1",[taskId,action?.id||null,action?reportProcessAction(action.name):null]);
  if(attachment&&existingTaskId)await c.query("DELETE FROM web_task_attachments WHERE task_id=$1 AND (filename LIKE $2 OR filename LIKE $3)",[taskId,`Relatorio-OS-%-Operacao-${position}-%-Previo.pdf`,'OS %-Previo.pdf']);
  if(alerts.length)await c.query("INSERT INTO web_task_notes(task_id,title,description,automatic,created_by,created_name) VALUES($1,'Alertas identificados no checklist',$2,true,$3,$4)",[taskId,alerts.map(a=>`Operação ${position} · ${a.stage} · ${a.label}: ${a.value}\nComentário: ${a.comment||"Não informado"}`).join('\n'),email,actor?.display_name||email]);
  if(attachment)await c.query('INSERT INTO web_task_attachments(task_id,filename,content_type,content,created_by,created_name) VALUES($1,$2,$3,$4,$5,$6)',[taskId,attachment.filename,'application/pdf',Buffer.from(attachment.bytes),email,actor?.display_name||email]);
- return {...document,checklistAlertTasks:[...(document.checklistAlertTasks||[]).filter((t:any)=>!existingTaskId||String(t.taskId)!==existingTaskId),{taskId,signature:checklistAlertSignature(alerts),alerts,assignedTo:taskInput.assignedTo,description:taskInput.description,reportMode:taskInput.reportMode,taskType:taskInput.taskType,at:new Date().toISOString(),by:email}]};
+ return {...document,checklistAlertTasks:[...(document.checklistAlertTasks||[]).filter((t:any)=>!existingTaskId||String(t.taskId)!==existingTaskId),{taskId,signature:checklistAlertSignature(alerts),alerts,assignedTo:taskInput.assignedTo,description:taskInput.description,reportMode:taskInput.reportMode,taskType:taskInput.taskType,actionId:action?.id,at:new Date().toISOString(),by:email}]};
 }

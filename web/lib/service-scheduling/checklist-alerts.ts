@@ -15,7 +15,8 @@ export function validateAlertTask(input:any){
  if(typeof input.description!=='string'||!input.description.trim()||input.description.length>8000)throw Error('Descreva a tarefa dos alertas (até 8.000 caracteres).');
  if(!['complete','summary','budget'].includes(input.reportMode))throw Error('Selecione o tipo de relatório para anexar à tarefa.');
  if(input.taskType!==undefined&&!['standard','approval'].includes(input.taskType))throw Error('Selecione um tipo de tarefa válido.');
- return {taskType:(input.taskType||'standard') as 'standard'|'approval',assignedTo:input.assignedTo.trim().toLowerCase(),description:input.description.trim(),reportMode:input.reportMode as 'complete'|'summary'|'budget'};
+ if(input.actionId!==undefined&&input.actionId!==''&&!/^[1-9]\d{0,17}$/.test(String(input.actionId)))throw Error('Selecione uma ação da tarefa válida.');
+ return {taskType:(input.taskType||'standard') as 'standard'|'approval',assignedTo:input.assignedTo.trim().toLowerCase(),description:input.description.trim(),reportMode:input.reportMode as 'complete'|'summary'|'budget',actionId:input.actionId?String(input.actionId):undefined};
 }
 
 export const alertKey=(a:ChecklistAlert)=>JSON.stringify(a.operationId?[a.operationId,a.stageId,a.fieldId,a.value]:[a.stageId,a.fieldId,a.value]);
@@ -33,7 +34,8 @@ export function validateAlertTaskGroups(alerts:ChecklistAlert[],input:any,requir
  const result=groups.map(group=>{
   const existingTaskId=allowExisting&&typeof group?.existingTaskId==='string'&&/^[1-9]\d{0,14}$/.test(group.existingTaskId)?group.existingTaskId:undefined;
   if(group?.existingTaskId&&!existingTaskId)throw Error('Informe uma tarefa válida.');
-  const task=existingTaskId?{existingTaskId,assignedTo:'',description:'',reportMode:'complete' as const,taskType:'standard' as const}:validateAlertTask(group);
+  const task=existingTaskId?{existingTaskId,assignedTo:'',description:'',reportMode:'complete' as const,taskType:'standard' as const,actionId:undefined}:validateAlertTask(group);
+  if(!existingTaskId&&!task.actionId)throw Error('Selecione a ação da tarefa dos alertas antes de concluir a revisão.');
   if(!Array.isArray(group.alertKeys))throw Error('Seleção de alertas inválida.');
   const selected=group.alertKeys.map((key:any)=>{
    const alert=alerts.find(a=>alertKey(a)===key);
