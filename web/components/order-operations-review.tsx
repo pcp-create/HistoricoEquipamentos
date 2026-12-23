@@ -20,6 +20,7 @@ export default function OrderOperationsReview({data,busy,error,mutate,onClose,di
   const reviewed=reviewedOrderOperations(operations);
   const excluded=operations.filter(o=>!reviewed.includes(o));
   const alerts=orderChecklistAlerts(reviewed), alertDocument=orderAlertDocument(operations,data.orderReview);
+  const previewAlerts=orderChecklistAlerts(excluded.filter(o=>o.status==='awaiting_review'));
   const pending=pendingChecklistAlerts(alertDocument,alerts);
 
   const concluded=reviewed.length>0&&data.orderReview?.signature===orderReviewSignature(operations)&&pending.length===0;
@@ -57,7 +58,7 @@ export default function OrderOperationsReview({data,busy,error,mutate,onClose,di
         </select></label>
     <nav className="operation-review-tabs order-review-tabs" aria-label="Revisão da OS">
       <button type="button" aria-pressed={tab==='operations'} onClick={()=>setTab('operations')}>Operações</button>
-      <button type="button" className={pending.length?'review-tab-alerts':undefined} aria-pressed={tab==='alerts'} onClick={()=>setTab('alerts')}><AlertTriangle size={16}/>Alertas da OS ({alerts.length})</button>
+      <button type="button" className={pending.length||previewAlerts.length?'review-tab-alerts':undefined} aria-pressed={tab==='alerts'} onClick={()=>setTab('alerts')}><AlertTriangle size={16}/>Alertas da OS ({alerts.length+previewAlerts.length})</button>
     </nav>
         </div>
       </div>
@@ -72,6 +73,14 @@ export default function OrderOperationsReview({data,busy,error,mutate,onClose,di
     </div>)}
     </div>
     <section hidden={tab!=="alerts"} className="order-review-alert-panel">
+      {previewAlerts.length>0&&<div className="alert-task-summary" role="status">
+        <strong>{previewAlerts.length} alerta(s) identificado(s) em operação(ões) aguardando revisão.</strong>
+        <p>Salve os ajustes e conclua a revisão da operação para atribuir esses alertas a uma tarefa.</p>
+        <ul>{previewAlerts.map(alert=><li key={`${alert.operationId}:${alert.stageId}:${alert.fieldId}`}>
+          Operação {operationNumber(alert.operationPosition)} · {alert.stage} · {alert.label}: {alert.value}
+          {alert.comment&&` · ${alert.comment}`}
+        </li>)}</ul>
+      </div>}
       {excluded.length>0&&<p className="alert-task-summary" role="status">Operações {excluded.map(o=>operationNumber(o.position)).join(', ')} pendentes: não serão incluídas no relatório anexado às tarefas. Somente as operações revisadas serão anexadas.</p>}
       <ChecklistAlertReview scope="order"  alerts={alerts} document={alertDocument} editable={data.canEditSettings&&!concluded} busy={busy||hasPendingEdits} users={data.users||[]} value={alertTasks} onChange={value=>{setAlertTasks(value);if(value.length||pendingEdits.current.size)dirtyOperations.add(dirtyKey);else dirtyOperations.delete(dirtyKey);}}/>
     </section>
