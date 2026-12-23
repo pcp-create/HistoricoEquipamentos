@@ -4,20 +4,29 @@ import {companyHistoryIds,companyName,currentCompanyId} from '../lib/company-nam
 import {projection} from '../lib/sales-projection/model';
 import {m8Session} from '../lib/service-orders/m8';
 
-test('Criciuma groups history but creates only on successor; Oeste has separate identity',()=>{
- assert.deepEqual(companyHistoryIds('29164'),[27404,29164]);
- assert.deepEqual(companyHistoryIds('27404'),[27404,29164]);
+test('Criciuma establishments remain separate in history and creation uses only successor',()=>{
+ assert.deepEqual(companyHistoryIds('29164'),[29164]);
+ assert.deepEqual(companyHistoryIds('27404'),[27404]);
  assert.deepEqual(companyHistoryIds('29165'),[29165]);
  assert.equal(currentCompanyId('27404'),'29164');
- assert.equal(companyName('29164'),companyName('27404'));
+ assert.equal(companyName('29164'),'Criciúma Filial');
+ assert.equal(companyName('27404'),'Criciúma (Antigo pra histórico)');
  assert.equal(companyName('29165'),'Oeste');
 });
-test('report groups Criciuma totals and keeps actual establishment on detail links',()=>{
+test('report separates Criciuma totals and keeps actual establishment on detail links',()=>{
  const facts=[27404,29164,29165].map((c,i)=>({company_id:c,id:String(i+1),kind:'fFaturamento',payload:{empresaId:c,status:'Processado',emissao:'2026-12-02',totalGeral:100}}));
  const result=projection(facts,[],'2026-12','2026-12-03');
- assert.equal(result.rows.find(r=>r.company===27404)?.billed,200);
+ assert.equal(result.rows.find(r=>r.company===27404)?.billed,100);
+ assert.equal(result.rows.find(r=>r.company===29164)?.billed,100);
  assert.equal(result.rows.find(r=>r.company===29165)?.billed,100);
  assert.deepEqual(result.details.map(r=>r.company),[27404,29164,29165]);
+});
+test('contract forecasts stay with their original Criciuma establishment',()=>{
+ const contracts=[27404,29164].map((company_id,index)=>({company_id,id:`contract-${index}`,kind:'fContratos',payload:{estabelecimentoId:27404,pessoaId:index+1,_billingSchedule:{version:1,installments:[{period:'2026-12',amount:(index+1)*100,number:1,total:1,charges:[]}]}}}));
+ const result=projection(contracts,[],'2026-12','2026-12-03');
+ assert.equal(result.rows.find(row=>row.company===27404)?.contracts,100);
+ assert.equal(result.rows.find(row=>row.company===29164)?.contracts,200);
+ assert.deepEqual(result.details.map(row=>row.company),[27404,29164]);
 });
 test('ERP blocks creation on retired establishment while preserving historical reads',async()=>{
  process.env.M8_TENANT='test';process.env.M8_USERNAME='test';process.env.M8_PASSWORD='test';

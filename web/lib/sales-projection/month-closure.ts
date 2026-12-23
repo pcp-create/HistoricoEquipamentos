@@ -32,6 +32,8 @@ export function applyClosedForecast(rows:Summary[],baseline?:Summary[]):Summary[
  if(!baseline)return rows;
  const amounts=new Map(baseline.map(row=>[row.company,row.projection]));
  return rows.map(row=>{
+  // Older snapshots combined both Criciúma establishments; their forecast cannot be split reliably.
+  if(!amounts.has(29164)&&(row.company===27404||row.company===29164))return row;
   const projection=amounts.get(row.company);
   if(projection===undefined)return row;
   return {...row,projection,pending:Math.max(0,rounded(projection-row.billed))};

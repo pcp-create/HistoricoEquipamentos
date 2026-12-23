@@ -4,7 +4,8 @@ import flowOwners from "./flow-owners.json";
 export const companies = [
   { id: 1, name: "RJ Indústria" },
   { id: 2, name: "RJ Serrana" },
-  { id: 27404, name: "Criciúma Compressores" },
+  { id: 27404, name: "Criciúma (Antigo pra histórico)" },
+  { id: 29164, name: "Criciúma Filial" },
   { id: 29165, name: "Oeste" },
 ];
 export type SourceRow = {
@@ -78,7 +79,6 @@ export function projection(
     contractPending: 0,
   }));
   const byCompany = new Map(rows.map((r) => [r.company, r]));
-  byCompany.set(29164, byCompany.get(27404)!);
   const seenContracts = new Set<string>();
   const addCandidate = (company:number, person:unknown, value:number, detail:Detail) => {
     if (!person || value <= 0) return;
@@ -87,7 +87,7 @@ export function projection(
     contractCandidates.get(key)!.add(detail);
   };
   for (const f of facts.filter((f) => f.kind === "fContratos").sort((a,b)=>a.company_id-b.company_id)) {
-    const p = f.payload, c = Number(p.estabelecimentoId || f.company_id), r = byCompany.get(c);
+    const p = f.payload, c = f.company_id, r = byCompany.get(c);
     const identity = `${c}:${f.id}`;
     if (!r || seenContracts.has(identity)) continue;
     seenContracts.add(identity);
@@ -120,7 +120,7 @@ export function projection(
   const invoices = new Set<string>();
   for (const f of [...facts].sort((a, b) => a.company_id - b.company_id)) {
     const p = f.payload,
-      c = Number(p.empresaId || f.company_id), r = byCompany.get(c);
+      c = f.company_id, r = byCompany.get(c);
     if (
       !r ||
       p.status !== "Processado" ||
@@ -169,7 +169,7 @@ export function projection(
   for (const o of orders) {
     if (o.payload._m8Deletion || o.payload.status === "Excluida") continue;
     const p = o.payload,
-      c = Number(p.empresaId || o.company_id), r = byCompany.get(c);
+      c = o.company_id, r = byCompany.get(c);
     if (
       !r ||
       !String(p.situacaoNome || "")

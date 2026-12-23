@@ -2,7 +2,8 @@ export const evolutionCompanies = [
   { id: "all", name: "Grupo RJ", short: "Consolidado do grupo" },
   { id: "1", name: "RJ Indústria", short: "RJ Indústria" },
   { id: "2", name: "RJ Serrana", short: "Serrana" },
-  { id: "27404", name: "Criciúma Compressores", short: "Criciúma" },
+  { id: "27404", name: "Criciúma (Antigo pra histórico)", short: "Criciúma (Antigo)" },
+  { id: "29164", name: "Criciúma Filial", short: "Criciúma Filial" },
   { id: "29165", name: "Oeste", short: "Oeste" },
   { id: "rj-equipamentos", name: "RJ Equipamentos", short: "RJ Equipamentos" },
 ];
@@ -137,7 +138,7 @@ export function buildEvolution(
     }),
   }));
   const equipmentIndex = series.findIndex(row => row.company === "rj-equipamentos");
-  const startPeriods: Record<string,string> = {"1":"2012-01","2":"2019-04","27404":"2024-07","29165":"2026-12","rj-equipamentos":"9999-12"};
+  const startPeriods: Record<string,string> = {"1":"2012-01","2":"2019-04","27404":"2024-07","29164":"2026-12","29165":"2026-12","rj-equipamentos":"9999-12"};
   const consolidated = {
     company: "all",
     years: series[0].years.map((_, index) => {

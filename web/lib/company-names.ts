@@ -1,8 +1,8 @@
 const names: Record<string, string> = {
   "1": "RJ Industria",
   "2": "Serrana",
-  "27404": "Criciúma",
-  "29164": "Criciúma",
+  "27404": "Criciúma (Antigo pra histórico)",
+  "29164": "Criciúma Filial",
   "29165": "Oeste",
 };
 export function companyName(value: unknown): string {
@@ -15,13 +15,13 @@ export function companyNamesInText(value: string): string {
   );
 }
 
-/** ERP identities remain distinct; only presentation and history filters group the branches. */
+/** Keep the retired establishment available for historical consultation. */
 export const activeCompanyIds = ["1", "2", "29164", "29165"];
 export function companyHistoryIds(value: string): number[] {
-  return ["27404", "29164"].includes(value) ? [27404, 29164] : [Number(value)];
+  return [Number(value)];
 }
 export function currentCompanyId(value: string): string {
   return value === "27404" ? "29164" : value;
 }
-/** Stable reporting key retains the historical Criciúma series. */
-export function reportingCompanyId(value: number): number { return value === 29164 ? 27404 : value; }
+/** Report filters now preserve each establishment's ERP identity. */
+export function reportingCompanyId(value: number): number { return value; }

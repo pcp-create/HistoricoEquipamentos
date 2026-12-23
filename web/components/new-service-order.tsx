@@ -485,7 +485,7 @@ export default function NewServiceOrder({
                 <span className="os-field-title">
                   Empresa <b>*</b>
                 </span>
-                {form.company === "27404" && (editing || proposal) ? <strong>{companyName(form.company)} · estabelecimento histórico (27404)</strong> : <OrderSearchSelect
+                {form.company === "27404" && (editing || proposal) ? <strong>{companyName(form.company)}</strong> : <OrderSearchSelect
                   label="Empresa"
                   disabled={Boolean(editing||proposal)}
                   value={form.company}

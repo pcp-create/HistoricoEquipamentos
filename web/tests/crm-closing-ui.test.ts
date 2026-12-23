@@ -58,7 +58,7 @@ test('manual closing selects customer and equipment before creating a new OS',as
  const companySelect=page.getByLabel('Empresa *');
  await expect(companySelect.locator('option')).toHaveCount(4);
  await expect(companySelect.locator('option',{hasText:'Criciúma'})).toHaveCount(1);
- await expect(companySelect.locator('option[value="29164"]')).toHaveText('Criciúma');
+ await expect(companySelect.locator('option[value="29164"]')).toHaveText('Criciúma Filial');
  await expect(companySelect.locator('option[value="27404"]')).toHaveCount(0);
  await expect(page.getByRole('combobox',{name:'Ordem de Serviço existente'})).toHaveCount(0);
  await page.getByRole('combobox',{name:'Cliente *'}).fill('Cliente');

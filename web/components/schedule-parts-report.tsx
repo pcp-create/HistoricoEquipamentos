@@ -14,7 +14,7 @@ const qty=(n:number|null)=>n==null?'Não confirmado':n.toLocaleString('pt-BR',{m
 const date=(d:string|null)=>d?d.slice(0,10).split('-').reverse().join('/'):'Sem previsão';
 const arrival=(g:PartsGroup)=>g.arrivals?.length?g.arrivals.map(a=>`${date(a.date)} · OC ${a.order} · ${qty(a.quantity)} ${g.unit}`).join('; '):g.purchaseQuantity>0?'Sem previsão':'—';
 const stamp=(d:string|null)=>d?new Date(d).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Não coletado';
-const company=(n:number)=>({1:'RJ Indústria',2:'Serrana',27404:'Criciúma',29164:'Criciúma',29165:'Oeste'}[n]||String(n));
+const company=(n:number)=>({1:'RJ Indústria',2:'Serrana',27404:'Criciúma (Antigo pra histórico)',29164:'Criciúma Filial',29165:'Oeste'}[n]||String(n));
 export default function PartsReport({sales}:{sales?:{period:string;keys:string[]}}={}){
  const [view,setView]=useState('availability'),[statuses,setStatuses]=useState<string[]>([]),[showExcluded,setShowExcluded]=useState(false),[flows,setFlows]=useState<string[]>([]),[owners,setOwners]=useState<string[]>([]);
  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date());

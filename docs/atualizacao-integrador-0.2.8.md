@@ -4,7 +4,8 @@ Desde 01/12/2026, novas OS da Criciúma pertencem ao estabelecimento **29164**.
 O **27404** continua na coleta para preservar histórico e vínculos; não renumerar
 registros, OS ou documentos existentes. Oeste usa **29165**.
 
-O portal aceita os cinco estabelecimentos e agrupa 27404/29164 como Criciúma.
+O portal aceita os cinco estabelecimentos. Nas consultas, 27404 aparece como
+“Criciúma (Antigo pra histórico)” e 29164 como “Criciúma Filial”.
 A implantação web e a instalação do worker Ubuntu são etapas distintas.
 
 ## Atualização do servidor

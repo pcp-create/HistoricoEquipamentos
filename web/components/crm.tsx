@@ -1080,7 +1080,7 @@ export function OpportunityDialog({
             </label>
             <label>
               Empresa *
-              {data.id && form.company === "27404" ? <strong>{companyName(form.company)} · estabelecimento histórico (27404)</strong> : <select
+              {data.id && form.company === "27404" ? <strong>{companyName(form.company)}</strong> : <select
                 disabled={!!data.customer_locked || Number(data.order_count) > 0}
                 value={form.company}
                 onChange={(e) => change("company", e.target.value)}
