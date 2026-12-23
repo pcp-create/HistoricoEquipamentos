@@ -6,7 +6,6 @@ import {
   ChevronRight,
   RefreshCw,
   Plus,
-  Search,
   X,
   Clock,
   User,
@@ -540,7 +539,6 @@ export default function CalendarWorkspace(p: Props) {
             <label className="cw-search">
               Pesquisar
               <span>
-                <Search size={17} />
                 <input
                   value={p.search}
                   onChange={(e) => p.onSearch(e.target.value)}
