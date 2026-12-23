@@ -375,7 +375,7 @@ export default function OrderReportWindow({
           </div>
         )}
       </div>
-      {model.preliminary && <p className="order-report-preliminary" role="status">PRÉVIO — NÃO REVISADO. Há operações selecionadas com revisão pendente. O documento está sujeito a alterações.</p>}
+      {model.preliminary && <p className="order-report-preliminary" role="status">PRÉVIO — NÃO REVISADO. Há revisão ou alertas pendentes nas operações selecionadas. O documento está sujeito a alterações.</p>}
       <footer className="operation-review-footer order-report-footer">
         <button type="button" className="order-report-timeline-switch" role="switch" aria-checked={includeTimeline} disabled={busy} onClick={()=>setIncludeTimeline(value=>!value)}><span className="order-report-switch-track" aria-hidden="true"><span/></span>Exibir linha do tempo</button>
         <label>

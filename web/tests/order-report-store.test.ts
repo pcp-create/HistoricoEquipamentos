@@ -1,4 +1,4 @@
-import {orderReportExportBlockReason,orderReviewSignature} from "../lib/service-scheduling/order-review";
+import {orderReportExportBlockReason,orderReportNeedsPreliminary,orderReviewSignature} from "../lib/service-scheduling/order-review";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
@@ -19,6 +19,9 @@ test('a reviewed operation exports alone despite unresolved OS alerts; the full 
   ];
   assert.equal(orderReportExportBlockReason(operations,null,[one]),'');
   assert.match(orderReportExportBlockReason(operations,null,[one,two]),/alerta/);
+  assert.equal(orderReportNeedsPreliminary(operations,null,[one,two]),true);
+  assert.equal(orderReportExportBlockReason(operations,null,[one,two],true),'');
+  assert.equal(orderReportNeedsPreliminary(operations,null,[one]),true);
   operations[0].status='awaiting_review';
   assert.match(orderReportExportBlockReason(operations,null,[one]),/revisão/);
   assert.equal(orderReportExportBlockReason(operations,null,[one],true),'');

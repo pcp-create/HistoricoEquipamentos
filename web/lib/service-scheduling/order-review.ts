@@ -41,9 +41,15 @@ export function orderReportExportBlockReason(operations:any[],receipt:any,operat
  const selected=operations.filter(operation=>ids.has(String(operation.id)));
  if(!ids.size)return 'Selecione pelo menos uma operação para gerar o relatório.';
  if(selected.length!==ids.size)return 'Selecione somente operações desta OS.';
- if(preliminary&&selected.some(operation=>!['reviewed','completed'].includes(operation.status)))return '';
+ if(preliminary)return '';
  if(selected.length<operations.length&&selected.every(operation=>['reviewed','completed'].includes(operation.status)))return '';
  return orderReviewBlockReason(selected,receipt,selected.length===operations.length);
+}
+export function orderReportNeedsPreliminary(operations:any[],receipt:any,operationIds:string[]):boolean {
+ const ids=new Set(operationIds);
+ const selected=operations.filter(operation=>ids.has(String(operation.id)));
+ if(selected.some(operation=>!['reviewed','completed'].includes(operation.status)))return true;
+ return pendingChecklistAlerts(orderAlertDocument(operations,receipt),orderChecklistAlerts(selected)).length>0;
 }
 /** The immutable audit receipt is the order-level review record (no operation owns it). */
 export async function readOrderReview(db:any,scheduleId:string){

@@ -9,6 +9,7 @@ import { technicalReport, reportEquipment, customerPauses } from "./technical-re
 import { timeLogs, elapsedTime } from "./time-logs";
 import { reportSubmission } from "./checklists";
 import { operationNumber } from "./operation-number";
+import { orderReportNeedsPreliminary } from "./order-review";
 
 export const canIncludeInOrderReport = (operation: any, allowUnreviewed = false) =>
   (allowUnreviewed ? operation.status !== "cancelled" : ["reviewed", "completed"].includes(operation.status)) &&
@@ -235,12 +236,13 @@ export function orderReport(
       data.settings?.document?.pauseReasons,
     ).filter((s) => !["location", "client"].includes(s.id)),
   }));
+  const preliminary = preview && orderReportNeedsPreliminary(source,data.orderReview,operationIds);
   return {
     summaryFilename: summaryReportFilename(order, operations.map(({op})=>op), String(data.schedule.order_id)),
     order: String(order.numero_sequencia || data.schedule.order_id),
     mode,
-    preliminary: preview && operations.some(({op})=>!["reviewed","completed"].includes(op.status)),
-    title: (preview && operations.some(({op})=>!["reviewed","completed"].includes(op.status))?"PRÉVIA · ":"")+"Relatório unificado da OS",
+    preliminary,
+    title: (preliminary?"PRÉVIA · ":"")+"Relatório unificado da OS",
     report: filterReport(overview, mode),
     chapters,
   };

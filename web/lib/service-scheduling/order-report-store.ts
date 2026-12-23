@@ -129,6 +129,7 @@ export async function loadOrderReport(body: any, email: string, portal = false, 
       true,
       portal ? true : body.includeTimeline ?? mode !== "summary",
     );
+    if(!portal){model.preliminary=selection.preliminary;model.title=(selection.preliminary?"PRÉVIA · ":"")+"Relatório unificado da OS";}
     const photos: any[] = [];
     for (const chapter of model.chapters) {
       const ids = [
@@ -170,6 +171,6 @@ export async function orderReportPdf(body: any, email: string, portal = false, t
       equipment: "",
       photos,
     }),
-    filename: model.mode!=="budget"?model.summaryFilename:`Relatorio-OS-${model.order.replace(/[^\w-]/g, "")}-unificado-${model.preliminary ? "PREVIO-" : ""}${reportFilenameMode[model.mode]}.pdf`,
+    filename: model.preliminary||model.mode==="budget"?`Relatorio-OS-${model.order.replace(/[^\w-]/g, "")}-unificado-${model.preliminary ? "PREVIO-" : ""}${reportFilenameMode[model.mode]}.pdf`:model.summaryFilename,
   };
 }
