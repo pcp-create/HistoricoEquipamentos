@@ -10,11 +10,15 @@ export async function billingEvolution() {
     const db = database();
     const [data, sync] = await Promise.all([
       db.query<LiveMonth>(
-        `WITH documents AS (
-    SELECT DISTINCT ON(kind,id) kind,id,company_id,payload FROM m8_commercial_facts
-    WHERE present AND kind IN('fFaturamento','fDevolucoesCompra','fDevolucoesOutros') AND company_id IN(1,2,27404,29164,29165) ORDER BY kind,id,company_id
+        `WITH sourced AS (
+    SELECT kind,id,company_id,payload,COALESCE(NULLIF(payload->>'empresaId',''),company_id::text) issuer
+    FROM m8_commercial_facts
+    WHERE present AND kind IN('fFaturamento','fDevolucoesCompra','fDevolucoesOutros') AND company_id IN(1,2,27404,29164,29165)
+   ), documents AS (
+    SELECT DISTINCT ON(kind,id,issuer) kind,id,issuer,payload FROM sourced
+    ORDER BY kind,id,issuer,(company_id::text=issuer) DESC,company_id
    ), valid AS (
-    SELECT kind,company_id::text company,
+    SELECT kind,issuer company,
      left(payload->>'emissao',7) period,(payload->>'totalGeral')::numeric amount
     FROM documents WHERE payload->>'status'='Processado' AND COALESCE(payload->>'estaExcluido','false')<>'true'
      AND payload->>'emissao' ~ '^20[0-9]{2}-(0[1-9]|1[0-2])-' AND payload->>'totalGeral' ~ '^-?[0-9]+(\\.[0-9]+)?$'

@@ -22,3 +22,13 @@ test('legacy snapshots are flagged instead of using the header; ambiguous invoic
  const duplicates=projection([contract,{...contract,company_id:2},invoice('10',8000)],[],'2026-10','2026-10-30');assert.equal(duplicates.rows[0].contracts,8000);assert.equal(duplicates.rows[0].contractBilled,8000);
  const ambiguous=projection([contract,{...contract,id:'82'},invoice('10',8000)],[],'2026-10','2026-10-30');assert.equal(ambiguous.rows[0].contractBilled,0);assert.equal(ambiguous.ambiguousContractInvoices,1);
 });
+test('invoice collected under another M8 context pays the issuing branch contract once',()=>{
+ const branchContract:SourceRow={...contract,company_id:29164,id:'85',payload:{...contract.payload,pessoaId:27496,pessoaNome:'PLASZOM',estabelecimentoId:29164,_billingSchedule:contractSchedule({pessoaId:27496,final:'2027-01-01'},[{id:84,inicioFaturamento:'2026-12-01',finalFaturamento:'2027-01-01',total:19000,periodicidadeFaturamento:'Mensal'}],[])}};
+ const branchInvoice:SourceRow={company_id:29164,kind:'fFaturamento',id:'53385',payload:{empresaId:29164,pessoaId:27496,emissao:'2026-12-23T03:00:00',status:'Processado',totalGeral:19000,estaExcluido:false}};
+ const result=projection([branchContract,{...branchInvoice,company_id:1},branchInvoice,{...branchInvoice,company_id:29165}],[],'2026-12','2026-12-23');
+ const branch=result.rows.find(row=>row.company===29164)!;
+ assert.equal(branch.contractBilled,19000);
+ assert.equal(branch.contractPending,0);
+ assert.equal(result.details.find(row=>row.company===29164&&row.kind==='contracts')?.fields?.billed,19000);
+ assert.equal(result.details.filter(row=>row.kind==='contractBilled'&&row.id==='53385').length,1);
+});

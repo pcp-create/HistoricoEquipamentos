@@ -117,10 +117,24 @@ export function projection(
     }
     for(const [customer,cents] of customerTotals) addCandidate(c,customer,cents/100,contractDetail);
   }
-  const invoices = new Set<string>();
-  for (const f of [...facts].sort((a, b) => a.company_id - b.company_id)) {
+  // M8 can return the same invoice in several collection contexts. Its
+  // empresaId identifies the issuing establishment, regardless of the context
+  // that returned it (including invoices issued by a newly created branch).
+  const invoiceFacts = new Map<string, SourceRow>();
+  for (const f of facts.filter((row) => row.kind === "fFaturamento")) {
+    const issuer = Number(f.payload.empresaId) || f.company_id;
+    const key = `${issuer}:${f.id}`;
+    const previous = invoiceFacts.get(key);
+    if (!previous || (previous.company_id !== issuer && f.company_id === issuer))
+      invoiceFacts.set(key, f);
+  }
+  for (const f of [
+    ...facts.filter((row) => row.kind !== "fFaturamento"),
+    ...invoiceFacts.values(),
+  ]) {
     const p = f.payload,
-      c = f.company_id, r = byCompany.get(c);
+      c = f.kind === "fFaturamento" ? Number(p.empresaId) || f.company_id : f.company_id,
+      r = byCompany.get(c);
     if (
       !r ||
       p.status !== "Processado" ||
@@ -130,8 +144,6 @@ export function projection(
       continue;
     const value = amount(p.totalGeral);
     if (f.kind === "fFaturamento") {
-      if (invoices.has(f.id)) continue;
-      invoices.add(f.id);
       r.billed += value;
       const matches = contractCandidates.get(`${c}:${contractKey(p.pessoaId,value)}`);
       const isContract = matches?.size === 1;
