@@ -105,8 +105,9 @@ test("calendar labels identify the customer in the requested source-specific ord
       ...base,
       source: "operations",
       title: "OS 15000 · Operação 01",
+      status: "executing",
     }),
-    "OS 15000 · Operação 01 · Cliente Alfa",
+    "OS 15000/01 · Cliente Alfa - Em execução",
   );
   assert.equal(
     calendarEventText({ ...base, source: "visits", title: "Prospecção" }),

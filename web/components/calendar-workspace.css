@@ -191,11 +191,16 @@
 }
 .cw-filters {
   display: grid;
-  grid-template-columns:
-    minmax(140px, 1fr) minmax(130px, 0.7fr) minmax(200px, 2fr)
-    160px;
+  grid-template-columns: repeat(3, minmax(130px, 1fr)) minmax(200px, 2fr);
   gap: 12px;
 }
+.cw-programming-filter { display: grid; gap: 6px; color: #63788f; font-size: 11px; font-weight: 600; min-width: 0; position: relative; }
+.cw-programming-filter summary { list-style: none; cursor: pointer; height: 38px; box-sizing: border-box; border: 1px solid #d5e0eb; border-radius: 7px; padding: 9px 10px; background: white; color: #294c6e; font-size: 13px; font-weight: 400; }
+.cw-programming-filter summary::-webkit-details-marker { display: none; }
+.cw-programming-filter summary::after { content: "⌄"; float: right; }
+.cw-programming-options { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; max-height: 250px; overflow: auto; background: white; border: 1px solid #d5e0eb; border-radius: 7px; box-shadow: 0 8px 20px #173a5820; padding: 6px; }
+.cw-programming-options label { display: flex; align-items: center; gap: 8px; padding: 7px; font-size: 13px; font-weight: 400; color: #294c6e; cursor: pointer; }
+.cw-programming-options input { width: auto; height: auto; }
 .cw-filters label {
   display: grid;
   gap: 6px;

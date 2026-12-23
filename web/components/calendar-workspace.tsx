@@ -24,6 +24,7 @@ import {
 } from "@/lib/calendar/model";
 import {
   calendarEventText,
+  operationStatusLabels,
   eventInterval,
   eventTone,
   timedEventLayout,
@@ -46,6 +47,9 @@ type Props = {
   search: string;
   employee: string;
   employees: { id: string; name: string }[];
+  programmingStatuses?: string[];
+  availableProgrammingStatuses?: string[];
+  onProgrammingStatuses?: (statuses: string[]) => void;
   events: CalendarEvent[];
   days: string[];
   loading: boolean;
@@ -247,6 +251,7 @@ export default function CalendarWorkspace(p: Props) {
       Number(p.employee !== "me") +
       Number(p.state !== "all") +
       Number(!!p.search.trim());
+  const activeFilters = active + Number(!!p.programmingStatuses?.length);
   const grouped = new Map(
     p.days.map((day) => [day, p.events.filter((event) => event.day === day)]),
   );
@@ -516,6 +521,22 @@ export default function CalendarWorkspace(p: Props) {
                 <option value="cancelled">Cancelados</option>
               </select>
             </label>
+            {(p.source === "operations" || p.source === "all") && p.onProgrammingStatuses && (
+              <div className="cw-programming-filter">
+                <span>Status Programação</span>
+                <details>
+                  <summary>{p.programmingStatuses?.length ? `${p.programmingStatuses.length} selecionado(s)` : "Todos os status"}</summary>
+                  <div className="cw-programming-options">
+                    {(p.availableProgrammingStatuses || []).sort((a,b) => (operationStatusLabels[a] || a).localeCompare(operationStatusLabels[b] || b, "pt-BR")).map(status => (
+                      <label key={status}>
+                        <input type="checkbox" checked={p.programmingStatuses?.includes(status) || false} onChange={e => p.onProgrammingStatuses!(e.target.checked ? [...(p.programmingStatuses || []), status] : (p.programmingStatuses || []).filter(item => item !== status))} />
+                        {operationStatusLabels[status] || status}
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              </div>
+            )}
             <label className="cw-search">
               Pesquisar
               <span>
@@ -528,11 +549,11 @@ export default function CalendarWorkspace(p: Props) {
               </span>
             </label>
           </div>
-          {!!active && (
+          {!!activeFilters && (
             <div className="cw-filter-summary">
               <span>
                 <SlidersHorizontal size={14} />
-                {active} {active === 1 ? "filtro ativo" : "filtros ativos"}
+                {activeFilters} {activeFilters === 1 ? "filtro ativo" : "filtros ativos"}
               </span>
               <button
                 type="button"
@@ -541,6 +562,7 @@ export default function CalendarWorkspace(p: Props) {
                   p.onState("all");
                   p.onSearch("");
                   p.onEmployee("me");
+                  p.onProgrammingStatuses?.([]);
                 }}
               >
                 <X size={14} />

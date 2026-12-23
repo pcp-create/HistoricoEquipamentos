@@ -1,6 +1,6 @@
 "use client";
 import CalendarWorkspace from "./calendar-workspace";
-import {monthGridRange} from "@/lib/calendar/presentation";
+import {monthGridRange, operationStatusLabels} from "@/lib/calendar/presentation";
 import ModuleHeaderActions from "./module-header-actions";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -64,6 +64,7 @@ export default function UnifiedCalendar({
   const [identity,setIdentity]=useState({email:"",canManage:false});
   const [message,setMessage]=useState("");
   const [employee,setEmployee]=useState("me");
+  const [programmingStatuses,setProgrammingStatuses]=useState<string[]>([]);
   const [employees,setEmployees]=useState<{id:string;name:string}[]>([]);
   const [day, setDay] = useState(calendarDay),
     [view, setView] = useState<"month" | "week" | "day">("month"),
@@ -142,7 +143,9 @@ export default function UnifiedCalendar({
         ),
       ]
     : availableEvents;
-  const visible = filterCalendarEvents(scopedEvents, source, state, search);
+  const visible = filterCalendarEvents(scopedEvents, source, state, search).filter(
+    event => !programmingStatuses.length || event.source !== "operations" || programmingStatuses.includes(event.status),
+  );
   const selected = visible.filter((e) =>
     view === "month" ? e.day === day : true,
   );
@@ -210,7 +213,7 @@ export default function UnifiedCalendar({
   if (general || workspace) return <>
     {message&&<ActionNotice type="success" onClose={()=>setMessage('')}>{message}</ActionNotice>}
     {appointment&&<CalendarAppointmentForm event={appointment==='new'?undefined:appointment} day={day} email={identity.email} employees={employees} canManage={identity.canManage} onClose={()=>setAppointment(null)} onSaved={()=>{setAppointment(null);setRetry(n=>n+1);setMessage('Compromisso atualizado.');}}/>}
-    <CalendarWorkspace allowCreate={general} showEmployees={general} title={general ? undefined : "Calendário de tarefas"} subtitle={general ? undefined : "Acompanhe as tarefas e os compromissos relacionados à sua programação."} onOpen={onOpen} renderEvent={renderEvent} day={day} view={view} source={source} state={state} search={search} employee={employee} employees={employees} events={visible} days={days} loading={loading} failed={failed} updated={updated} canCreate={!!identity.email&&!loading}
+    <CalendarWorkspace allowCreate={general} showEmployees={general} title={general ? undefined : "Calendário de tarefas"} subtitle={general ? undefined : "Acompanhe as tarefas e os compromissos relacionados à sua programação."} onOpen={onOpen} renderEvent={renderEvent} day={day} view={view} source={source} state={state} search={search} employee={employee} employees={employees} events={visible} days={days} loading={loading} failed={failed} updated={updated} canCreate={!!identity.email&&!loading} programmingStatuses={general ? programmingStatuses : undefined} onProgrammingStatuses={general ? setProgrammingStatuses : undefined} availableProgrammingStatuses={[...new Set([...Object.keys(operationStatusLabels), ...scopedEvents.filter(event=>event.source==="operations").map(event=>event.status)])]}
       onDay={setDay} onView={setView} onSource={setSource} onState={setState} onSearch={setSearch} onEmployee={setEmployee} onMove={move} onRefresh={()=>setRetry(n=>n+1)} onCreate={date=>{setDay(date);setAppointment('new');}} onEdit={setAppointment}/>
     <ActionNotice onClose={()=>setError('')} actions={<button type="button" onClick={()=>setRetry(n=>n+1)}>Tentar novamente</button>}>{error}</ActionNotice>
   </>;

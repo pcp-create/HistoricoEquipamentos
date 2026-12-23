@@ -74,8 +74,13 @@ export function timedEventLayout(events: CalendarEvent[]) {
 
 /** Compact labels keep the source identifier and customer visible in every view. */
 export function calendarEventText(event: CalendarEvent) {
-  if (event.source === "operations")
-    return [event.title, event.customer].filter(Boolean).join(" · ");
+  if (event.source === "operations") {
+    const title = event.title.replace(/^(OS\s+\S+)\s*·\s*Operação\s+(\d+)/i, "$1/$2");
+    const status = operationStatusLabels[event.status] || event.status;
+    return [title, [event.customer, status].filter(Boolean).join(" - ")]
+      .filter(Boolean)
+      .join(" · ");
+  }
   if (event.source === "visits")
     return [event.customer, event.title].filter(Boolean).join(" · ");
   if (event.source === "tasks") {
@@ -86,3 +91,14 @@ export function calendarEventText(event: CalendarEvent) {
   }
   return event.title;
 }
+export const operationStatusLabels: Record<string, string> = {
+  planning: "Em planejamento",
+  pending: "Pendente",
+  scheduled: "Programada",
+  awaiting_execution: "Aguardando execução",
+  executing: "Em execução",
+  awaiting_review: "Aguardando revisão",
+  reviewed: "Revisada",
+  completed: "Concluída",
+  cancelled: "Cancelada",
+};
