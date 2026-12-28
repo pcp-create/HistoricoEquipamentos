@@ -1160,9 +1160,8 @@ export function OrderDetails({
         ) : (
           <div className="drawer-body">
             {reportError && <ActionNotice type="error" onClose={() => setReportError("")}>{reportError}</ActionNotice>}
-            <OrderPendingTaskLinks company={selection.company_id} orderId={selection.id} compact/>
+            <OrderPendingTaskLinks company={selection.company_id} orderId={selection.id}/>
             <OrderDeliveryHistory key={`delivery-history:${selection.company_id}:${selection.id}`} company={String(selection.company_id)} order={selection.id}/>
-            <OrderActivity key={`activity:${selection.company_id}:${selection.id}`} company={String(selection.company_id)} order={selection.id}/>
             <div className="detail-summary">
               <Badge status={String(detail.order.status || "")} />
               <span>
@@ -1174,7 +1173,7 @@ export function OrderDetails({
               <div><span className="detail-order-actions-label">Status da programação</span><HistoryProgrammingAction orderStatus={String(detail.order.status || "")} company={selection.company_id} orderId={selection.id}/></div>
               <button type="button" className="detail-order-report-button" disabled={reportBusy} onClick={() => void downloadSummaryReport()}>
                 {reportBusy ? <LoaderCircle size={17} className="spin" /> : <FileDown size={17} />}
-                {reportBusy ? "Gerando PDF…" : "Baixar relatório resumido da OS"}
+                {reportBusy ? "Gerando PDF…" : "Baixar relatório"}
               </button>
             </div>
             <h3>{shown(detail.order.cliente_nome)}</h3>
@@ -1387,6 +1386,7 @@ export function OrderDetails({
               </summary>
               <FieldList fields={detail.order} />
             </details>
+            <OrderActivity key={`activity:${selection.company_id}:${selection.id}`} company={String(selection.company_id)} order={selection.id}/>
             {detail.equipment.map((eq, i) => (
               <details className="all-fields" key={i}>
                 <summary>

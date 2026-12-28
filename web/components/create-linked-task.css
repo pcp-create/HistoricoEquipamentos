@@ -66,6 +66,10 @@
 }
 
 .linked-task-menu .equipment-activity-menu-action{border-top:1px solid #edf0f4;color:#925044;font-size:12px;gap:7px;white-space:normal}
+.linked-task-menu > .linked-task-menu-error { margin: 6px; padding: 8px; border-radius: 5px; background: #fff1f1; color: #9a3434; font-size: 12px; line-height: 1.4; }
+.order-closing-remove-dialog h2 { margin: 0; font-size: 19px; }
+.order-closing-remove-dialog p { line-height: 1.5; }
+.order-closing-remove-dialog footer { justify-content: flex-end; margin-top: 18px; }
 
 .customer-contact-picker .order-search-options button {padding:12px;min-height:66px;border-radius:7px;}
 .customer-contact-picker .order-search-options button+button {border-top:1px solid #edf2f7;}

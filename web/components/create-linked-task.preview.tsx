@@ -3,8 +3,12 @@ import {createPortal} from "react-dom";
 import {EquipmentEditDialog} from "./equipment-edit-button";
 import ActionNotice from "./action-notice";
 import { useEffect, useRef, useState } from "react";
-import { MoreVertical, ClipboardPlus, Ban, RotateCcw, Link2, Pencil, X } from "lucide-react";
+import { MoreVertical, ClipboardPlus, Ban, RotateCcw, Link2, Pencil, X, FilePlus2, CircleMinus } from "lucide-react";
 import { apiFetch } from "@/lib/client-api-cache";
+import {crmApi} from "./crm-api";
+import {useSessionAccess} from "./session-access";
+import {canOpenPath} from "@/lib/user-modules";
+import {activeCompanyIds} from "@/lib/company-names";
 import Link from "next/link";
 import {processedOrder} from "@/lib/service-orders/edit-status";
 import LinkOrder from "./link-order";
@@ -24,6 +28,9 @@ type LinkContext = {
   equipmentActivityBusy?:boolean;
 };
 export default function CreateLinkedTask(props: LinkContext) {
+  const {modules} = useSessionAccess();
+  const canUseClosings = !modules || canOpenPath(modules,"/crm");
+  const canCreateClosing = activeCompanyIds.includes(String(props.orderCompany));
   const [mounted,setMounted]=useState(false);
   useEffect(()=>setMounted(true),[]);
   const [editingEquipment,setEditingEquipment]=useState(false);
@@ -33,7 +40,45 @@ export default function CreateLinkedTask(props: LinkContext) {
   const [linking, setLinking] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const linkDialog = useRef<HTMLDialogElement>(null);
+  const removeDialog = useRef<HTMLDialogElement>(null);
+  const closingRequest = useRef(crypto.randomUUID());
+  const [closing,setClosing] = useState<{id:string;version:number}|null>(null);
+  const [closingLoaded,setClosingLoaded] = useState(false);
+  const [closingBusy,setClosingBusy] = useState(false);
+  const [closingError,setClosingError] = useState("");
+  const [removingClosing,setRemovingClosing] = useState(false);
+  const [removeReason,setRemoveReason] = useState("");
   useEffect(() => { if (linking) linkDialog.current?.showModal(); }, [linking]);
+  useEffect(() => { if (removingClosing) removeDialog.current?.showModal(); }, [removingClosing]);
+  useEffect(() => {
+    if (!menuOpen || !canUseClosings || !props.orderId || !props.orderCompany) return;
+    const controller = new AbortController();
+    setClosingLoaded(false);
+    setClosingError("");
+    void crmApi(`?closingForOrder=1&company=${encodeURIComponent(String(props.orderCompany))}&orderId=${encodeURIComponent(props.orderId)}`,undefined,controller.signal)
+      .then(data => {setClosing(data.closing);setClosingLoaded(true);})
+      .catch(error => {if (!controller.signal.aborted) {setClosingError((error as Error).message);setClosingLoaded(true);}});
+    return () => controller.abort();
+  }, [menuOpen,canUseClosings,props.orderId,props.orderCompany]);
+  async function generateClosing(){
+    if (!props.orderId || !props.orderCompany || closingBusy) return;
+    setClosingBusy(true);setClosingError("");
+    try {
+      const result=await crmApi("",{action:"create-closing",id:closingRequest.current,company:props.orderCompany,orderId:props.orderId,origin:"OS Existente"});
+      window.location.assign(`/crm/fechamentos/${result.id}`);
+    } catch(error) {setClosingError((error as Error).message);setClosingBusy(false);}
+  }
+  async function removeClosing(event:React.FormEvent){
+    event.preventDefault();
+    if (!closing || !removeReason.trim() || closingBusy) return;
+    setClosingBusy(true);setClosingError("");
+    try {
+      await crmApi("",{action:"cancel-closing",id:closing.id,version:closing.version,reason:removeReason});
+      setClosing(null);setRemovingClosing(false);setRemoveReason("");
+      closingRequest.current=crypto.randomUUID();
+    } catch(error) {setClosingError((error as Error).message);}
+    finally {setClosingBusy(false);}
+  }
   return (
     <span className="linked-task-actions" onClick={(e) => e.stopPropagation()}>
       <button
@@ -41,7 +86,7 @@ export default function CreateLinkedTask(props: LinkContext) {
         className="linked-task-menu-trigger"
         onClick={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
-          const menuHeight=(props.orderId?200:props.onEquipmentActivityChange?108:60)+(props.allowEquipmentEdit?48:0);
+          const menuHeight=(props.orderId?250:props.onEquipmentActivityChange?108:60)+(props.allowEquipmentEdit?48:0);
           if (menu.current) {
             menu.current.style.left =
               Math.max(8, Math.min(box.right - 184, window.innerWidth - 200)) +
@@ -80,12 +125,26 @@ export default function CreateLinkedTask(props: LinkContext) {
           {props.orderStatus != null && !processedOrder(props.orderStatus) && <Link className="edit-order-menu-link" href={`/OrdemServico/editar?empresa=${props.orderCompany}&id=${props.orderId}`} onClick={()=>menu.current?.hidePopover()}><Pencil size={17}/> Editar OS</Link>}
           <ScheduleOrderButton company={Number(props.orderCompany)} orderId={props.orderId}/>
           <button type="button" onClick={() => { menu.current?.hidePopover(); setLinking(true); }}><Link2 size={17} aria-hidden="true"/> Vincular OS</button>
+          {canUseClosings && (!closingLoaded ? <button type="button" disabled>Consultando fechamento…</button> : closing ? <>
+            <Link className="edit-order-menu-link" href={`/crm/fechamentos/${closing.id}`} onClick={()=>menu.current?.hidePopover()}><FilePlus2 size={17}/> Abrir fechamento</Link>
+            <button type="button" disabled={closingBusy} onClick={() => {menu.current?.hidePopover();setClosingError("");setRemovingClosing(true);}}><CircleMinus size={17} aria-hidden="true"/> Remover do fechamento</button>
+          </> : !closingError && canCreateClosing && <button type="button" disabled={closingBusy} onClick={() => void generateClosing()}><FilePlus2 size={17} aria-hidden="true"/> {closingBusy ? "Gerando fechamento…" : "Gerar fechamento"}</button>)}
         </>}
+        {closingError && <p className="linked-task-menu-error" role="alert">{closingError}</p>}
       </div>
       {editingEquipment&&props.equipmentId&&<EquipmentEditDialog id={props.equipmentId} onClose={()=>setEditingEquipment(false)} onSaved={()=>{setEditingEquipment(false);props.onEquipmentSaved?.();}}/>}
       {linking && props.orderId && props.orderCompany && <dialog ref={linkDialog} className="linked-task-dialog order-link-dialog" aria-label="Vincular OS" onCancel={() => setLinking(false)}>
         <header className="order-link-dialog-heading"><span className="order-link-heading-icon"><Link2 size={22}/></span><div><h2>Vincular OS</h2><p>Relacione outra ordem de serviço a esta OS.</p></div><button type="button" aria-label="Fechar vínculo de OS" onClick={() => { linkDialog.current?.close(); setLinking(false); }}><X size={20}/></button></header>
         <LinkOrder company={props.orderCompany} id={props.orderId} initiallyOpen/>
+      </dialog>}
+      {removingClosing && <dialog ref={removeDialog} className="linked-task-dialog order-closing-remove-dialog" aria-label="Remover do fechamento" onCancel={() => {if(!closingBusy)setRemovingClosing(false);}}>
+        <form onSubmit={event => void removeClosing(event)}>
+          <header><h2>Remover OS do fechamento</h2><button type="button" aria-label="Fechar" disabled={closingBusy} onClick={() => setRemovingClosing(false)}><X size={18}/></button></header>
+          <p>Informe o motivo. A OS continuará no ERP e sairá da lista de fechamentos do CRM.</p>
+          <label>Justificativa *<textarea required maxLength={4000} rows={4} value={removeReason} onChange={event => setRemoveReason(event.target.value)} autoFocus/></label>
+          {closingError && <p role="alert" className="linked-task-menu-error">{closingError}</p>}
+          <footer><button type="button" disabled={closingBusy} onClick={() => setRemovingClosing(false)}>Voltar</button><button type="submit" disabled={closingBusy || !removeReason.trim()}>{closingBusy ? "Removendo…" : "Remover do fechamento"}</button></footer>
+        </form>
       </dialog>}
       {creating && (
         <LinkedTaskForm

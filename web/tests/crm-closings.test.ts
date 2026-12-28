@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
-import {insertClosing,finalizeClosing,cancelClosing,closingOrderChoices,closingOrderContext,createClosing} from '../lib/crm/closings';
+import {insertClosing,finalizeClosing,cancelClosing,closingOrderChoices,closingOrderContext,closingForOrder,createClosing} from '../lib/crm/closings';
 import {emptyDraft} from '../lib/crm/model';
 import {M8RequestError} from '../lib/service-orders/m8';
 import {proposalEmailSettings,saveProposalEmailSettings} from '../lib/crm/proposal-email';
@@ -50,7 +50,7 @@ test('closing preserves review task, stages, isolated email, and releases only o
  CREATE TABLE web_service_operations(id uuid,schedule_id int);
  CREATE TABLE web_sales_visits(id uuid,status text,purpose_id bigint);
  CREATE TABLE web_sales_visit_purposes(id bigint,name text);`);
- for(const file of ['148_commercial_task_continuity','150_planning_process_assignee','154_crm_closings','155_closing_task_continuity','156_cancelled_commercial_tasks','158_closing_primary_task'])await db.exec(readFileSync(`sql/${file}.sql`,'utf8'));
+ for(const file of ['148_commercial_task_continuity','150_planning_process_assignee','154_crm_closings','155_closing_task_continuity','156_cancelled_commercial_tasks','158_closing_primary_task','166_recreate_cancelled_closings'])await db.exec(readFileSync(`sql/${file}.sql`,'utf8'));
  const task=(await db.query<any>("INSERT INTO web_tasks(source_key,title,origin,assigned_to,order_company,order_id) VALUES('manual:order-report-task:1','Gerar fechamento','Revisão de Relatório','seller',1,100) RETURNING id::text")).rows[0];
  const id=randomUUID(),source={draft:{...emptyDraft(),company:'1',customer:'99',type:'2',equipment:'555',payment:'1'},names:{customer:'Cliente',equipment:'Compressor'}};
  const raw={id,company:1,orderId:100,title:'Fechamento teste',notes:'Correção conforme relatório',origin:'Revisão de Relatório'};
@@ -124,9 +124,18 @@ test('closing preserves review task, stages, isolated email, and releases only o
  await assert.rejects(cancelClosing({id:manualId,version:99,reason:'Cliente desistiu'},'seller'),/Atualize/);
  const erpBefore=(await db.query<any>('SELECT status,status_lancamento_id FROM m8_ordens_servico WHERE company_id=1 AND id_m8=101')).rows[0];
  await cancelClosing({id:manualId,version:2,reason:'Cliente desistiu'},'seller');
+ assert.equal(await closingForOrder(1,101),null);
  assert.equal((await db.query<any>('SELECT status FROM crm_proposals WHERE id=$1',[manualId])).rows[0].status,'cancelled');
  assert.deepEqual((await db.query<any>('SELECT status,status_lancamento_id FROM m8_ordens_servico WHERE company_id=1 AND id_m8=101')).rows[0],erpBefore);
  assert.equal((await db.query<any>("SELECT details->>'reason' reason FROM crm_events WHERE proposal_id=$1 AND action='closing_cancelled'",[manualId])).rows[0].reason,'Cliente desistiu');
+ const replacementId=randomUUID();
+ await db.exec('BEGIN');
+ const replacement=await insertClosing({query},{...raw,id:replacementId,orderId:101},'seller',source);
+ await db.exec('COMMIT');
+ assert.equal(replacement.id,replacementId);
+ assert.equal((await closingForOrder(1,101))?.id,replacementId);
+ assert.equal((await db.query<any>('SELECT count(*)::int total FROM crm_closings WHERE company_id=1 AND order_id=101 AND removed_at IS NULL')).rows[0].total,1);
+ assert.equal((await db.query<any>('SELECT count(*)::int total FROM crm_closings WHERE company_id=1 AND order_id=101')).rows[0].total,2);
 
  }finally{g.historyPool=old;await db.close();}
 });

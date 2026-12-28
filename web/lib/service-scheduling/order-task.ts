@@ -34,7 +34,7 @@ export async function createOrderTask(body:any,email:string,deps={pdf:orderRepor
   const generatesOpportunity=['gerar proposta','gerar oportunidade','gerar orçamento'].includes(action?.name?.trim().toLocaleLowerCase('pt-BR')||'');
   const generatesClosing=action?.name?.trim().toLocaleLowerCase('pt-BR')==='gerar fechamento';
   if(generatesClosing){
-   const prior=(await c.query('SELECT task_id FROM crm_closings WHERE company_id=$1 AND order_id=$2',[schedule.company_id,schedule.order_id])).rows[0];
+   const prior=(await c.query('SELECT task_id FROM crm_closings WHERE company_id=$1 AND order_id=$2 AND removed_at IS NULL',[schedule.company_id,schedule.order_id])).rows[0];
    if(prior){await assertTaskAccess(String(prior.task_id),email,c);await c.query('COMMIT');return {taskId:String(prior.task_id)};}
   }
   const mainTask=generatesClosing?await primaryOrderTask(c,Number(schedule.company_id),String(schedule.order_id)):null;

@@ -19,6 +19,7 @@ export async function cancelClosing(input:any,actor:string){
   if(['sending','uncertain'].includes(row.state))throw new CrmError('Aguarde a confirmação da liberação antes de cancelar o fechamento.');
   if((await c.query("SELECT 1 FROM crm_proposal_email_attempts WHERE proposal_id=$1 AND state IN ('sending','uncertain')",[id])).rows.length)throw new CrmError('Há um envio de e-mail em andamento ou aguardando conferência.');
   const updated=(await c.query("UPDATE crm_proposals SET status='cancelled',version=version+1,updated_by=$2,updated_at=now() WHERE id=$1 RETURNING version",[id,actor])).rows[0];
+  await c.query('UPDATE crm_closings SET removed_at=now() WHERE proposal_id=$1',[id]);
   await c.query("INSERT INTO crm_events(opportunity_id,proposal_id,actor,action,details) VALUES($1,$2,$3,'closing_cancelled',$4::jsonb)",[row.opportunity_id,id,actor,JSON.stringify({reason,companyId:row.company_id,orderId:String(row.order_id),taskId:String(row.task_id||'')})]);
   if(row.task_id)await c.query("INSERT INTO web_task_notes(task_id,title,description,automatic,created_by,created_name) VALUES($1,'Fechamento cancelado',$2,true,$3,$3)",[row.task_id,reason,actor]);
   await c.query('COMMIT');return updated;
@@ -27,6 +28,11 @@ export async function cancelClosing(input:any,actor:string){
 
 export {customerProcessSeller as closingSeller} from './customer-process-seller';
 import {customerProcessSeller as closingSeller} from './customer-process-seller';
+export async function closingForOrder(companyValue:unknown,orderValue:unknown){
+ const company=positive(companyValue),order=positive(orderValue);
+ const row=(await database().query("SELECT cl.proposal_id id,p.version,p.status FROM crm_closings cl JOIN crm_proposals p ON p.id=cl.proposal_id WHERE cl.company_id=$1 AND cl.order_id=$2 AND cl.removed_at IS NULL AND p.status<>'cancelled'",[company,order])).rows[0];
+ return row||null;
+}
 export async function closingOrderChoices(q:string,company:string,page=1){
  if(!Number.isSafeInteger(page)||page<1||page>100000)throw new CrmError('Página inválida.');
  if(!activeCompanyIds.includes(company))throw new CrmError('Selecione um estabelecimento ativo para criar o fechamento. Use 29164 para Criciúma.');
@@ -46,7 +52,7 @@ export async function closingOrderContext(companyValue:unknown,orderValue:unknow
 export async function insertClosing(c:any,raw:any,actor:string,source:any,taskId?:string,sellerScope=''){
  const id=uuid(raw.id),company=positive(raw.company),order=positive(raw.orderId);
  await c.query('SELECT pg_advisory_xact_lock($1,$2)',[company,order]);
- const previous=(await c.query('SELECT cl.proposal_id,cl.task_id,p.created_by FROM crm_closings cl JOIN crm_proposals p ON p.id=cl.proposal_id WHERE cl.company_id=$1 AND cl.order_id=$2',[company,order])).rows[0];
+ const previous=(await c.query('SELECT cl.proposal_id,cl.task_id,p.created_by FROM crm_closings cl JOIN crm_proposals p ON p.id=cl.proposal_id WHERE cl.company_id=$1 AND cl.order_id=$2 AND cl.removed_at IS NULL',[company,order])).rows[0];
  if(previous?.proposal_id===id&&previous.created_by===actor)return {id,taskId:previous.task_id};
  if(previous)throw new CrmError('Esta OS já possui um fechamento. Abra o fechamento existente.');
  const os=(await c.query('SELECT * FROM m8_ordens_servico WHERE company_id=$1 AND id_m8=$2',[company,order])).rows[0];
@@ -67,7 +73,7 @@ export async function insertClosing(c:any,raw:any,actor:string,source:any,taskId
  await c.query(`INSERT INTO crm_opportunities(id,type_id,title,customer_id,customer_name,company_id,notes,created_by,updated_by,commercial) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8,$9)`,[oid,type.opportunity_type_id,title,os.cliente_id,os.cliente_nome,company,notes,actor,JSON.stringify(commercial)]);
  await c.query(`INSERT INTO crm_proposals(id,opportunity_id,type_id,title,document,names,total_cents,created_by,updated_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8)`,[id,oid,type.id,title,JSON.stringify(draft),JSON.stringify(source.names),totalCents(draft),actor]);
  if(!taskId)taskId=(await c.query(`INSERT INTO web_tasks(source_key,cycle,origin,title,customer,equipment_name,source_status,priority,assigned_to,created_by,updated_by) VALUES($1,'manual','Fechamento',$2,$3,$4,'Em fechamento','normal',$5,$6,$6) RETURNING id::text`,['manual:crm-opportunity:'+oid,title,os.cliente_nome,source.names.equipment||'',seller.email,actor])).rows[0].id;
- await c.query('INSERT INTO crm_closings(proposal_id,company_id,order_id,task_id,origin) VALUES($1,$2,$3,$4,$5)',[id,company,order,taskId,raw.origin==='Revisão de Relatório'?'Revisão de Relatório':'Atendimento Emergencial']);
+ await c.query('INSERT INTO crm_closings(proposal_id,company_id,order_id,task_id,origin) VALUES($1,$2,$3,$4,$5)',[id,company,order,taskId,['Revisão de Relatório','OS Existente'].includes(raw.origin)?raw.origin:'Atendimento Emergencial']);
  await c.query('INSERT INTO crm_task_opportunities(task_id,opportunity_id,created_by) VALUES($1,$2,$3) ON CONFLICT(task_id) DO NOTHING',[taskId,oid,actor]);
  await c.query("INSERT INTO web_task_notes(task_id,title,description,automatic,created_by,created_name) VALUES($1,'Fechamento vinculado',$2,true,$3,'Sistema')",[taskId,`Continue o fechamento da OS ${os.numero_sequencia||order} em /crm/fechamentos/${id}`,actor]);
  await c.query("INSERT INTO crm_proposal_workflows(proposal_id) VALUES($1) ON CONFLICT DO NOTHING",[id]);
