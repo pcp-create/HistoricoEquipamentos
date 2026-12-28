@@ -1995,11 +1995,35 @@ export function EquipmentTaskLinks({
 
 export function OrderPendingTaskLinks({company, orderId, compact = false}: {company: string | number; orderId: string; compact?: boolean}) {
   const {tasks, open} = useContext(TaskContext);
+  const [popupOpen, setPopupOpen] = useState(false);
+  const popup = useRef<HTMLDialogElement>(null);
   const rows = tasks.filter(task => task.status !== "completed" && String(task.order_company) === String(company) && String(task.order_id) === String(orderId));
+  useEffect(() => {
+    if (popupOpen && !popup.current?.open) popup.current?.showModal();
+  }, [popupOpen]);
   if (compact && !rows.length) return null;
-  return <div className="equipment-task-links" aria-label="Tarefas pendentes da OS">
-    {rows.length ? rows.map(task => <a href={"/tarefas?task=" + task.id} key={task.id} onClick={event => {event.preventDefault(); open(task.id);}}>
-      TAR-{taskCode(task)}{!compact && <> · <TaskStatus task={task} /></>}
-    </a>) : <span className="muted">Nenhuma tarefa pendente</span>}
-  </div>;
+  const links = rows.map(task => <a href={"/tarefas?task=" + task.id} key={task.id} onClick={event => {event.preventDefault(); open(task.id);}}>
+    TAR-{taskCode(task)}{!compact && <> · <TaskStatus task={task} /></>}
+  </a>);
+  if (compact) return <div className="equipment-task-links" aria-label="Tarefas pendentes da OS">{links}</div>;
+  if (!rows.length) return <span className="order-pending-tasks-empty">Nenhuma tarefa pendente</span>;
+  return <>
+    <button type="button" className="order-pending-tasks-link" onClick={() => setPopupOpen(true)}>
+      ({rows.length}) {rows.length === 1 ? "tarefa pendente" : "tarefas pendentes"}
+    </button>
+    {popupOpen && <dialog ref={popup} className="order-pending-tasks-popup" aria-label="Tarefas pendentes da OS" onClose={() => setPopupOpen(false)} onCancel={() => setPopupOpen(false)}>
+      <div className="order-pending-tasks-popup-heading">
+        <div><h2>Tarefas pendentes da OS</h2><p>Selecione uma tarefa para abrir os detalhes.</p></div>
+        <button type="button" className="order-pending-tasks-popup-close" aria-label="Fechar lista de tarefas" onClick={() => setPopupOpen(false)}><X size={18}/></button>
+      </div>
+      <div className="order-pending-tasks-popup-list">
+        {rows.map(task => <a href={"/tarefas?task=" + task.id} key={task.id} title={`TAR-${taskCode(task)} · ${task.title || "Tarefa sem título"}`} onClick={event => {event.preventDefault(); setPopupOpen(false); open(task.id);}}>
+          <span className="order-pending-tasks-popup-code">TAR-{taskCode(task)}</span>
+          <span className="order-pending-tasks-popup-title">{task.title || "Tarefa sem título"}</span>
+          <span className="order-pending-tasks-popup-assignee">{task.assignee_name || "Sem responsável"}</span>
+          <span className="order-pending-tasks-popup-status"><TaskStatus task={task}/></span>
+        </a>)}
+      </div>
+    </dialog>}
+  </>;
 }
