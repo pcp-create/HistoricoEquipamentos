@@ -31,8 +31,9 @@ export default function CreateLinkedTask(props: LinkContext) {
   const {modules} = useSessionAccess();
   const canUseClosings = !modules || canOpenPath(modules,"/crm");
   const canCreateClosing = activeCompanyIds.includes(String(props.orderCompany));
-  const [mounted,setMounted]=useState(false);
-  useEffect(()=>setMounted(true),[]);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [portalHost,setPortalHost]=useState<HTMLElement|null>(null);
+  useEffect(()=>setPortalHost(trigger.current?.closest("dialog")||document.body),[]);
   const [editingEquipment,setEditingEquipment]=useState(false);
   const [creating, setCreating] = useState(false),
     [created, setCreated] = useState<string | null>(null);
@@ -82,6 +83,7 @@ export default function CreateLinkedTask(props: LinkContext) {
   return (
     <span className="linked-task-actions" onClick={(e) => e.stopPropagation()}>
       <button
+        ref={trigger}
         type="button"
         className="linked-task-menu-trigger"
         onClick={(e) => {
@@ -108,7 +110,7 @@ export default function CreateLinkedTask(props: LinkContext) {
       >
         <MoreVertical size={17} />
       </button>
-      {mounted && createPortal(<>
+      {portalHost && createPortal(<>
       <div ref={menu} onToggle={(e) => setMenuOpen(e.newState === "open")} popover="auto" className="linked-task-menu">
         <button
           type="button"
@@ -163,7 +165,7 @@ export default function CreateLinkedTask(props: LinkContext) {
           onChanged={() => {}}
         />
       )}
-      </>, document.body)}
+      </>, portalHost)}
     </span>
   );
 }
