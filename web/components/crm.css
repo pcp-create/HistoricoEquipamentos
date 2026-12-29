@@ -87,10 +87,10 @@
 .crm-item-financials span {color:#7b8fa6;}
 .crm-item-financials strong {font-size:14px;font-weight:600;}
 .crm-item-financials input {max-width:200px;}
-.crm-financial-cards {display:grid;grid-template-columns:repeat(6,minmax(190px,1fr));gap:14px;margin:22px 0;overflow-x:auto;padding-bottom:4px;}
-.crm-financial-cards article {background:#f7faff;border:1px solid var(--line);padding:18px;border-radius:10px;display:grid;gap:8px;}
+.crm-financial-cards {display:grid;grid-template-columns:repeat(7,minmax(165px,1fr));gap:10px;margin:22px 0;overflow-x:auto;padding-bottom:4px;}
+.crm-financial-cards article {background:#f7faff;border:1px solid var(--line);padding:14px;border-radius:10px;display:grid;gap:8px;min-width:0;}
 .crm-financial-cards span {color:#7289a2;font-size:12px;}
-.crm-financial-cards strong {font-size:clamp(16px,1.2vw,23px);color:#1f4d76;white-space:nowrap;}
+.crm-financial-cards strong {font-size:clamp(15px,1.05vw,21px);color:#1f4d76;white-space:nowrap;}
 .crm-summary-table {width:100%;border-collapse:collapse;font-size:12px;min-width:1050px;}
 .crm-summary-table th {background:#f3f7fb;text-align:left;font-size:11px;color:#7289a2;padding:13px 12px;white-space:nowrap;}
 .crm-summary-table td {padding:15px 12px;border-bottom:1px solid var(--line);}
