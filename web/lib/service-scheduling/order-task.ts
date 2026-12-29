@@ -29,8 +29,8 @@ export async function createOrderTask(body:any,email:string,deps={pdf:orderRepor
   if(existing){if(body.actionId&&String(existing.action_id)!==String(body.actionId))throw new TaskInputError('Este envio já criou uma tarefa com outra ação. Consulte a tarefa antes de reenviar.');await c.query('COMMIT');return {taskId:existing.id};}
   const selected=await selectedOrderTaskAction(c,body.actionId);
   const processAction=selected&&reportProcessAction(selected.name);
-  if(!selected||!processAction)throw new TaskInputError('Selecione Gerar fechamento ou Gerar Proposta.');
-  const action={...selected,name:processAction};
+  if((selected&&!processAction)||(!selected&&(input.taskType!=='approval'||body.orderReview)))throw new TaskInputError('Selecione Gerar fechamento ou Gerar Proposta.');
+  const action=selected?{...selected,name:processAction}:null;
   const generatesOpportunity=['gerar proposta','gerar oportunidade','gerar orçamento'].includes(action?.name?.trim().toLocaleLowerCase('pt-BR')||'');
   const generatesClosing=action?.name?.trim().toLocaleLowerCase('pt-BR')==='gerar fechamento';
   if(generatesClosing){

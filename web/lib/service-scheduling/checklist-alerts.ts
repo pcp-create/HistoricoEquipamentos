@@ -35,7 +35,7 @@ export function validateAlertTaskGroups(alerts:ChecklistAlert[],input:any,requir
   const existingTaskId=allowExisting&&typeof group?.existingTaskId==='string'&&/^[1-9]\d{0,14}$/.test(group.existingTaskId)?group.existingTaskId:undefined;
   if(group?.existingTaskId&&!existingTaskId)throw Error('Informe uma tarefa válida.');
   const task=existingTaskId?{existingTaskId,assignedTo:'',description:'',reportMode:'complete' as const,taskType:'standard' as const,actionId:undefined}:validateAlertTask(group);
-  if(!existingTaskId&&!task.actionId)throw Error('Selecione a ação da tarefa dos alertas antes de concluir a revisão.');
+  if(!existingTaskId&&task.taskType==='standard'&&!task.actionId)throw Error('Selecione a ação da tarefa dos alertas antes de concluir a revisão.');
   if(!Array.isArray(group.alertKeys))throw Error('Seleção de alertas inválida.');
   const selected=group.alertKeys.map((key:any)=>{
    const alert=alerts.find(a=>alertKey(a)===key);

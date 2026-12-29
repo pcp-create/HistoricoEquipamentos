@@ -17,7 +17,7 @@ export default function OrderTaskWindow({data,onClose,operation,orderReview,onCo
  useEffect(()=>{const c=new AbortController();apiFetch('/api/service-scheduling/order-task',{signal:c.signal,cache:'reload'}).then(async r=>{const body=await r.json();if(!r.ok)throw Error(body.error);if(!c.signal.aborted){const available=(body.actions||[]).filter((a:any)=>!orderReview||a.name.toLocaleLowerCase('pt-BR')==='gerar fechamento');setActions(available);if(orderReview&&available.length===1)setActionId(String(available[0].id));}}).catch(e=>{if(!c.signal.aborted)setError(e.message);}).finally(()=>{if(!c.signal.aborted)setLoadingActions(false);});return()=>c.abort();},[]);
  function close(){if(busy)return;if(!taskId&&(assignedTo||description||actionId)&&!window.confirm('Descartar o preenchimento da tarefa?'))return;onClose();}
  async function submit(e:React.FormEvent){
-  e.preventDefault();if(submitting.current||!ready||!actionId)return;submitting.current=true;setBusy(true);setError('');
+  e.preventDefault();if(submitting.current||!ready||((taskType!=='approval'||orderReview)&&!actionId))return;submitting.current=true;setBusy(true);setError('');
   try{const response=await apiFetch('/api/service-scheduling/order-task',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scheduleId:String(data.schedule.id),requestId:requestId.current,...(operation?{operationId:String(operation.id)}:{}),assignedTo,description,reportMode,actionId,taskType,orderReview})});const result=await response.json();if(!response.ok)throw Error(result.error);setTaskId(result.taskId);onCompleted?.();window.dispatchEvent(new Event("order-tasks-updated"));}
   catch(e){setError(e instanceof Error?e.message:'Não foi possível criar a tarefa.');}finally{submitting.current=false;setBusy(false);}
  }
@@ -27,15 +27,15 @@ export default function OrderTaskWindow({data,onClose,operation,orderReview,onCo
    {taskId?<p role="status">Tarefa <a className="order-task-result" href={`/tarefas?task=${encodeURIComponent(taskId)}`} target="_blank" rel="noreferrer">#{taskId}</a> criada com o relatório final anexado.</p>:<form onSubmit={submit}>
     {!ready&&<p role="alert">{operations.length?'Conclua a revisão de todas as operações com relatório para anexar o relatório final.':'Esta OS ainda não possui relatório técnico para anexar.'}</p>}
     <div className="checklist-review-alert-form">
-     <label>Tipo de tarefa<select disabled={busy} value={taskType} onChange={e=>setTaskType(e.target.value)}><option value="standard">Tarefa de ação</option><option value="approval">Tarefa de aprovação</option></select></label>
+     <label>Tipo de tarefa<select disabled={busy} value={taskType} onChange={e=>{setTaskType(e.target.value);if(!orderReview)setActionId('');}}><option value="standard">Tarefa de ação</option><option value="approval">Tarefa de aprovação</option></select></label>
      <label>{taskType==='approval'?'Responsável pela aprovação':'Responsável pela tarefa'}<select required disabled={busy} value={assignedTo} onChange={e=>setAssignedTo(e.target.value)}><option value="">Selecione o responsável</option>{(data.users||[]).filter((u:any)=>u.enabled).map((u:any)=><option key={u.email} value={u.email}>{u.display_name||u.email}</option>)}</select></label>
      <label>Relatório anexo<select disabled={busy} value={reportMode} onChange={e=>setReportMode(e.target.value)}><option value="complete">Completo</option><option value="summary">Resumido</option><option value="budget">Orçamento</option></select></label>
-     <div><label>Ação da tarefa<select aria-label="Ação da tarefa" required disabled={busy||loadingActions} value={actionId} onChange={e=>setActionId(e.target.value)}><option value="">{loadingActions?'Carregando ações…':'Selecione a ação'}</option>{actions.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-     </div>
+     {(taskType!=='approval'||orderReview)&&<div><label>Ação da tarefa<select aria-label="Ação da tarefa" required disabled={busy||loadingActions} value={actionId} onChange={e=>setActionId(e.target.value)}><option value="">{loadingActions?'Carregando ações…':'Selecione a ação'}</option>{actions.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+     </div>}
      <label className="checklist-review-alert-description">Comentário da tarefa<AutoResizeTextarea required disabled={busy} value={description} maxLength={8000} rows={4} onChange={e=>setDescription(e.target.value)} placeholder="Descreva a ação e as orientações para o responsável."/></label>
     </div>
     {error&&<ActionNotice type="error" onClose={()=>setError('')}>{error}</ActionNotice>}
-    <div className="alert-task-create"><button className="alert-task-create-button" disabled={busy||!ready||!assignedTo||!description.trim()||!actionId}><Plus size={18}/>{busy?'Processando…':orderReview?'Concluir revisão e gerar fechamento':'Criar tarefa'}</button><small>{operation?"O PDF inclui somente a operação selecionada.":"O PDF inclui o resumo e as operações na ordem da OS."}</small></div>
+    <div className="alert-task-create"><button className="alert-task-create-button" disabled={busy||!ready||!assignedTo||!description.trim()||((taskType!=='approval'||orderReview)&&!actionId)}><Plus size={18}/>{busy?'Processando…':orderReview?'Concluir revisão e gerar fechamento':'Criar tarefa'}</button><small>{operation?"O PDF inclui somente a operação selecionada.":"O PDF inclui o resumo e as operações na ordem da OS."}</small></div>
    </form>}
   </div>
  </dialog>,document.body)}</>;

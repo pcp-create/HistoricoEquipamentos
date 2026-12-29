@@ -63,5 +63,8 @@ test('order task actions persist, group by Kanban origin and keep assignee, scop
  const approval=await createOrderTask({...input,operationId:undefined,requestId:randomUUID(),taskType:'approval'},'planner',deps);
  assert.equal(createdInput.taskType,'standard');assert.equal(createdInput.orderId,'100');assert.equal(createdInput.assignedTo,'responsible');
  assert.deepEqual(selection.operationIds,[operation,other]);assert.equal((await db.query('SELECT * FROM web_task_attachments WHERE task_id=$1',[approval.taskId])).rows.length,1);
+ const approvalWithoutAction=await createOrderTask({...input,operationId:undefined,requestId:randomUUID(),taskType:'approval',actionId:''},'planner',deps);
+ assert.equal(createdInput.taskType,'approval');
+ assert.equal((await db.query<any>('SELECT action_id FROM web_tasks WHERE id=$1',[approvalWithoutAction.taskId])).rows[0].action_id,null);
  }finally{g.historyPool=old;await db.close();}
 });

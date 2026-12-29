@@ -34,6 +34,7 @@ test('fixed status choices reject tampering and detect only configured selected 
  assert.throws(()=>validateAlertTask({assignedTo:'a',description:''}),/Descreva/);
  assert.throws(()=>validateAlertTask({assignedTo:'a',description:'Tratar',reportMode:'unsafe'}),/relatório/);
  assert.throws(()=>validateAlertTaskGroups(checklistAlerts(run),[{...taskInput,alertKeys:checklistAlerts(run).map(alertKey)}]),/ação da tarefa/);
+ assert.equal(validateAlertTaskGroups(checklistAlerts(run),[{...taskInput,taskType:'approval',alertKeys:checklistAlerts(run).map(alertKey)}])[0].taskType,'approval');
 });
 test('order review atomically groups alerts across operations and controls final report exports',async()=>{
  const db=new PGlite(),g=globalThis as any,old=g.historyPool;
