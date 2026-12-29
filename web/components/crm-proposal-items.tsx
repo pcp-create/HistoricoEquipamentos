@@ -2,6 +2,7 @@
 import { productCostLabel, compositionSale } from "@/lib/crm/product-cost-model";
 import {itemPriceKey} from '@/lib/crm/item-price-key';
 import CrmSubproducts from "./crm-subproducts";
+import CrmSubservices from "./crm-subservices";
 import CrmServiceCostInput from "./crm-service-cost-input";
 import CrmProductTerms from "./crm-product-terms";
 import ActionNotice from "./action-notice";
@@ -278,6 +279,7 @@ export default function CrmProposalItems({
                 }
               />
               {kind==='material'&&item.selected&&saved&&<CrmSubproducts item={saved} disabled={disabled} customer={customer} equipment={equipment} onChange={next=>onChange(items.map(row=>row===saved?next:row))}/>}
+              {kind==='service'&&item.selected&&saved&&<CrmSubservices item={saved} disabled={disabled} customer={customer} equipment={equipment} onChange={next=>onChange(items.map(row=>row===saved?next:row))}/>}
               {item.selected && saved && (
                 <details className="crm-item-section">
                   <summary>Custos e margem</summary>
@@ -304,7 +306,7 @@ export default function CrmProposalItems({
                       Custo unitário (R$) *
                       <CrmServiceCostInput
                         aria-label={`Custo unitário: ${item.name}`}
-                        disabled={disabled}
+                        disabled={disabled||!!saved.subservices?.length}
                         value={saved.unitCost ?? ""}
                         onChange={value => onChange(items.map(r =>
                           r === saved ? { ...r, unitCost: value } : r,

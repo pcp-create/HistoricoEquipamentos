@@ -34,12 +34,12 @@ export default function CrmInternalOrder({proposalId}:{proposalId:string}){
    <h2 id="internal-order-title">Gerar OS de Baixa</h2>
    <p>Vinculada à OS principal {context.mainOrder}. Tipo: Baixa Interna · Sem financeiro · Sem ocorrência de transporte · O.S AGUARDANDO SEPARAÇÃO.</p>
    <label>Empresa *<select required value={company} disabled={busy||!!existing} onChange={e=>setCompany(e.target.value)}><option value="">Selecione</option>{activeCompanyIds.map(id=><option value={id} key={id}>{companyName(id)}</option>)}</select></label>
-   <h3>Subprodutos</h3><p>Os valores iniciais correspondem ao custo médio na empresa da proposta. Ajuste os valores unitários antes de gerar a OS.</p><div className="crm-internal-order-items">{context.items.map((item:any,index:number)=><div className="crm-internal-order-item" key={index}>
-    <div className="crm-internal-order-product"><strong>{item.name}</strong><small>Cód. {item.code}</small><small>Ref. fabricante: {item.manufacturerReference||'Não informada'}</small></div>
+   <h3>Subprodutos e subserviços</h3><p>Os produtos usam o custo médio na empresa da proposta; os serviços usam o custo informado na composição. Ajuste os valores unitários antes de gerar a OS.</p><div className="crm-internal-order-items">{context.items.map((item:any,index:number)=><div className="crm-internal-order-item" key={index}>
+    <div className="crm-internal-order-product"><strong>{item.name}</strong><small>{item.kind==='service'?'Serviço':'Produto'} · Cód. {item.code}</small>{item.kind==='material'&&<small>Ref. fabricante: {item.manufacturerReference||'Não informada'}</small>}</div>
     <div><small>Quantidade total</small><strong>{Number(item.quantity).toLocaleString('pt-BR')}</strong></div>
-    <div><small>Custo médio unitário</small><strong>{costMoney(item.averageUnitCost??item.unitCost)}</strong></div>
-    <div><small>Custo da última compra</small><strong>{costMoney(item.lastPurchaseCost)}</strong><small>Compra: {costDate(item.lastPurchaseAt)}</small></div>
-    <div><small>Custo fornecedor</small><strong>{costMoney(item.supplierCost)}</strong><small>Atualização: {costDate(item.supplierCostAt)}</small></div>
+    <div><small>{item.kind==='service'?'Custo informado':'Custo médio unitário'}</small><strong>{costMoney(item.averageUnitCost??item.unitCost)}</strong></div>
+    {item.kind==='material'&&<><div><small>Custo da última compra</small><strong>{costMoney(item.lastPurchaseCost)}</strong><small>Compra: {costDate(item.lastPurchaseAt)}</small></div>
+    <div><small>Custo fornecedor</small><strong>{costMoney(item.supplierCost)}</strong><small>Atualização: {costDate(item.supplierCostAt)}</small></div></>}
     <label>Valor unitário (R$)<input type="number" min="0" step="0.01" required aria-label={`Valor unitário de ${item.name}`} value={prices[index]?.price??''} disabled={busy||!!existing} onChange={e=>setPrices(rows=>rows.map((row,i)=>i===index?{...row,price:e.target.value}:row))}/></label>
     <div><small>Total</small><strong>{prices[index]?.price!==''&&Number.isFinite(Number(prices[index]?.price))?(Number(item.quantity)*Number(prices[index].price)).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'—'}</strong></div>
    </div>)}</div>

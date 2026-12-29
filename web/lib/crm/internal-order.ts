@@ -18,9 +18,9 @@ export async function internalOrderContext(id:string){
  if(existing){items=existing.document.items;}
  {
   const costs:Awaited<ReturnType<typeof productAverageCosts>>=[];
-  const codes=[...new Set(items.map(item=>item.code))];
+  const codes=[...new Set(items.filter(item=>item.kind==='material').map(item=>item.code))];
   for(let offset=0;offset<codes.length;offset+=200)costs.push(...await productAverageCosts(String(links[0].document.company),codes.slice(offset,offset+200),db));
-  items=items.map(item=>{const cost=costs.find(c=>c.code===item.code);return {...item,price:existing?item.price:cost?.unitCost!==undefined&&cost.unitCost!==''?Number(cost.unitCost).toFixed(2):'',unitCost:cost?.unitCost||'',averageUnitCost:cost?.unitCost||'',manufacturerReference:cost?.manufacturerReference||'',lastPurchaseCost:cost?.lastPurchaseCost||'',lastPurchaseAt:cost?.lastPurchaseAt,supplierCost:cost?.supplierCost||'',supplierCostAt:cost?.supplierCostAt};});
+  items=items.map(item=>{if(item.kind==='service')return item;const cost=costs.find(c=>c.code===item.code);return {...item,price:existing?item.price:cost?.unitCost!==undefined&&cost.unitCost!==''?Number(cost.unitCost).toFixed(2):'',unitCost:cost?.unitCost||'',averageUnitCost:cost?.unitCost||'',manufacturerReference:cost?.manufacturerReference||'',lastPurchaseCost:cost?.lastPurchaseCost||'',lastPurchaseAt:cost?.lastPurchaseAt,supplierCost:cost?.supplierCost||'',supplierCostAt:cost?.supplierCostAt};});
  }
  return {eligible:items.length>0,items,existing,company:String(links[0].company_id),notes:(existing?.document||links[0].document).notes||'',internalNotes:(existing?.document||links[0].document).internalNotes||'',mainOrder:String(links[0].order_id)};
 }
@@ -34,10 +34,10 @@ export async function generateInternalOrder(input:any,actor:string,deps={prepare
   const mains=(await c.query("SELECT * FROM crm_order_links WHERE proposal_id=$1 AND state='complete' AND order_id IS NOT NULL ORDER BY created_at FOR SHARE",[proposalId])).rows;
   if(mains.length!==1)throw new CrmError('É necessário identificar uma única OS principal concluída.');
   const draft=internalOrderDraft(mains[0].document,String(input.company||''),text(input.notes??'',8000),text(input.internalNotes??'',8000));
-  const codes=[...new Set(draft.items.map(item=>item.code))];
+  const codes=[...new Set(draft.items.filter(item=>item.kind==='material').map(item=>item.code))];
   const costs:Awaited<ReturnType<typeof productAverageCosts>>=[];
   for(let offset=0;offset<codes.length;offset+=200)costs.push(...await deps.costs(String(mains[0].document.company),codes.slice(offset,offset+200),c));
-  const document=input.prices===undefined?withInternalOrderAverageCosts(draft,costs):internalOrderPrices({...draft,items:draft.items.map(item=>({...item,unitCost:costs.find(c=>c.code===item.code)?.unitCost||'',unitCostSource:'average',unitCostAt:costs.find(c=>c.code===item.code)?.costAt||undefined}))},input.prices);
+  const document=input.prices===undefined?withInternalOrderAverageCosts(draft,costs):internalOrderPrices({...draft,items:draft.items.map(item=>item.kind==='service'?item:{...item,unitCost:costs.find(c=>c.code===item.code)?.unitCost||'',unitCostSource:'average',unitCostAt:costs.find(c=>c.code===item.code)?.costAt||undefined})},input.prices);
   const id=randomUUID();
   return (await c.query('INSERT INTO crm_proposal_internal_orders(id,proposal_id,main_link_id,company_id,document,actor) VALUES($1,$2,$3,$4,$5::jsonb,$6) RETURNING *',[id,proposalId,mains[0].id,document.company,JSON.stringify(document),actor])).rows[0];
  });

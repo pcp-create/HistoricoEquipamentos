@@ -13,7 +13,7 @@ export function proposalOrderDraft(draft: OrderDraft): OrderDraft {
   return {
     ...draft,
     items: draft.items.map((item) => {
-      const { discountPercent, subproducts, ...rest } = item;
+      const { discountPercent, subproducts, subservices, ...rest } = item;
       return Number(discountPercent)>0?{ ...rest, price: (discountedUnitCents(item) / 100).toFixed(2) }:rest;
     }),
   };

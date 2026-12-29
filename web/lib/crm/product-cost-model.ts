@@ -72,9 +72,10 @@ export function applyAverageCosts(
 }
 
 export function compositionUnitCost(item: OrderItem): string {
-  if (!item.subproducts?.length) return item.unitCost || "";
+  const children=item.kind==='service'?item.subservices:item.subproducts;
+  if (!children?.length) return item.unitCost || "";
   let total = 0;
-  for (const sub of item.subproducts) {
+  for (const sub of children) {
     const cost=Number(sub.unitCost), quantity=Number(sub.quantity);
     if (!(cost > 0) || !Number.isFinite(cost) || !(quantity > 0) || !Number.isFinite(quantity)) return "";
     total += cost * quantity;
@@ -82,7 +83,7 @@ export function compositionUnitCost(item: OrderItem): string {
   return Number.isFinite(total) && total < 100000000 ? total.toFixed(6).replace(/\.?0+$/, "") : "";
 }
 export function withCompositionCost(item: OrderItem): OrderItem {
-  if (!item.subproducts?.length) return item;
+  if (!(item.kind==='service'?item.subservices:item.subproducts)?.length) return item;
   const unitCost=compositionUnitCost(item);
   return {...item,unitCost,unitCostSource:'composition',unitCostAt:undefined,unitCostReason:unitCost?'':'missing'};
 }

@@ -35,6 +35,7 @@ export function proposalDraft(raw:any):OrderDraft {
   if(unitCost&&(!/^\d{1,8}(\.\d{1,6})?$/.test(unitCost)||Number(quantity)*Number(unitCost)>100000000))throw new CrmError('Confira o custo unitário dos itens.');
   const quote=r.quote?itemQuote({...r.quote,kind:r.kind,code:r.code,name:r.name,quantity,price,selected:true},itemLabel):undefined;
   let subproducts:OrderDraft['items']|undefined;
+  let subservices:OrderDraft['items']|undefined;
   if(r.subproducts!==undefined){
    if(r.kind!=='material'||!Array.isArray(r.subproducts)||r.subproducts.length>100)throw new CrmError('Use até 100 subprodutos por material.');
    componentCount+=r.subproducts.length;
@@ -56,7 +57,27 @@ export function proposalDraft(raw:any):OrderDraft {
     return {kind:'material',code,name:quote.name,quantity,price:'0',quote,...(kitSalePrice?{kitSalePrice}:{})};
    });
   }
-  return {...(subproducts?{subproducts}:{}),deliveryLeadTime:text(r.deliveryLeadTime??'',100,false,`${itemLabel} — Prazo de entrega`),discountPercent,unitCost,...(quote?{quote}:{}),kind:r.kind,code:String(positive(r.code)),name:text(r.name,500,true,`${itemLabel} — Nome`),quantity,price,notes:text(r.notes??'',20000,false,`${itemLabel} — Observações`),internalNotes:text(r.internalNotes??'',20000,false,`${itemLabel} — Observações internas`)};
+  if(r.subservices!==undefined){
+   if(r.kind!=='service'||!Array.isArray(r.subservices)||r.subservices.length>100)throw new CrmError('Use até 100 subserviços por serviço.');
+   componentCount+=r.subservices.length;
+   if(componentCount>1000)throw new CrmError('Use até 1000 subitens na proposta.');
+   const seen=new Set<string>();
+   subservices=r.subservices.map((sub:any,subIndex:number)=>{
+    const subLabel=`${itemLabel} — Subserviço ${subIndex+1}`;
+    if(!sub||sub.kind!=='service'||sub.subproducts!==undefined||sub.subservices!==undefined)throw new CrmError('Subserviços devem ser serviços sem outra composição.');
+    const code=String(positive(sub.code));
+    if(code===String(r.code)||seen.has(code))throw new CrmError('Não repita o serviço principal ou outro serviço na composição.');
+    seen.add(code);
+    const quantity=text(sub.quantity,20,true,`${subLabel} — Quantidade`);
+    if(!/^\d{1,7}(\.\d{1,3})?$/.test(quantity)||Number(quantity)<=0)throw new CrmError('Informe uma quantidade positiva por unidade do serviço principal.');
+    const unitCost=text(sub.unitCost??'',20,true,`${subLabel} — Custo unitário`);
+    if(!/^\d{1,8}(\.\d{1,6})?$/.test(unitCost)||Number(quantity)*Number(unitCost)>100000000)throw new CrmError('Confira o custo unitário do subserviço.');
+    const name=text(sub.name,500,true,`${subLabel} — Nome`);
+    const quote=itemQuote({...sub.quote,kind:'service',code,name,unit:text(sub.quote?.unit??'',50,false,`${subLabel} — Unidade`),quantity,price:'0',selected:true},subLabel);
+    return {kind:'service' as const,code,name:quote.name,quantity,price:'0',unitCost,quote};
+   });
+  }
+  return {...(subproducts?{subproducts}:{}),...(subservices?{subservices}:{}),deliveryLeadTime:text(r.deliveryLeadTime??'',100,false,`${itemLabel} — Prazo de entrega`),discountPercent,unitCost,...(quote?{quote}:{}),kind:r.kind,code:String(positive(r.code)),name:text(r.name,500,true,`${itemLabel} — Nome`),quantity,price,notes:text(r.notes??'',20000,false,`${itemLabel} — Observações`),internalNotes:text(r.internalNotes??'',20000,false,`${itemLabel} — Observações internas`)};
  });
  if(raw.commercial!==undefined){
   if(!raw.commercial||typeof raw.commercial!=='object'||Array.isArray(raw.commercial))throw new CrmError('Condições comerciais inválidas.');

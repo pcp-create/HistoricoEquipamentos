@@ -188,7 +188,7 @@ export default function CrmProposalSummary({
                             <CrmServiceCostInput
                               className="crm-service-cost-input"
                               aria-label={`Custo unitário: ${item.name}`}
-                              disabled={disabled}
+                              disabled={disabled||!!item.subservices?.length}
                               value={item.unitCost ?? ""}
                               onChange={value => onChange(draft.items.map(row =>
                                 row === item ? { ...row, unitCost: value } : row,
@@ -218,16 +218,16 @@ export default function CrmProposalSummary({
                           </button>
                         </td>
                       </tr>
-                      {kind === "material" && item.subproducts?.map((sub, subIndex) => {
+                      {(kind === "material" ? item.subproducts : item.subservices)?.map((sub, subIndex) => {
                         const quantity = Number(sub.quantity) * Number(item.quantity);
                         const cost = Number(sub.unitCost);
                         const hasCost = Number.isFinite(cost) && cost > 0 && Number.isFinite(quantity) && quantity > 0;
                         return <tr className="crm-summary-subproduct" key={`${sub.code}:${subIndex}`}>
-                          <td><div className="crm-summary-subproduct-name"><span aria-hidden="true">↳</span><div><strong>{sub.code} · {sub.name}</strong><small>Subproduto de {item.code} · {item.name}</small></div></div></td>
+                          <td><div className="crm-summary-subproduct-name"><span aria-hidden="true">↳</span><div><strong>{sub.code} · {sub.name}</strong><small>{kind==='material'?'Subproduto':'Subserviço'} de {item.code} · {item.name}</small></div></div></td>
                           <td>—</td>
                           <td>{sub.quote?.unit || "—"}</td>
-                          <td>{Number.isFinite(quantity) ? quantity.toLocaleString('pt-BR', {maximumFractionDigits:6}) : "—"}<small>{Number(sub.quantity).toLocaleString('pt-BR', {maximumFractionDigits:3})} por kit</small></td>
-                          <td colSpan={3}><small>Incluso no produto principal</small></td>
+                          <td>{Number.isFinite(quantity) ? quantity.toLocaleString('pt-BR', {maximumFractionDigits:6}) : "—"}<small>{Number(sub.quantity).toLocaleString('pt-BR', {maximumFractionDigits:3})} por {kind==='material'?'kit':'serviço'}</small></td>
+                          <td colSpan={3}><small>Interno · incluso no {kind==='material'?'produto':'serviço'} principal</small></td>
                           <td>{cash(Number.isFinite(cost) && cost > 0 ? Math.round(cost * 100) : null)}</td>
                           <td>{cash(hasCost ? Math.round(quantity * cost * 100) : null)}</td>
                           <td colSpan={4}>—</td>

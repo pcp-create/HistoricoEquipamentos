@@ -10,6 +10,8 @@ export function positiveId(v: unknown, label: string) {
 export type OrderItem = {
   /** Internal kit composition; quantities are per unit of the parent product. */
   subproducts?: OrderItem[];
+  /** Internal service composition; quantities are per unit of the parent service. */
+  subservices?: OrderItem[];
   availableStock?: number | null;
   kitSalePrice?: string;
   stockAt?: string;
