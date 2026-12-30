@@ -6,6 +6,7 @@ export type WorkshopFinancialOrder = {
   situation: string;
   amount: number | null;
   openedAt?: string | null;
+  invoicedAt?: string | null;
 };
 export type WorkshopFinancialQuote = {
   source?: "crm";
@@ -81,10 +82,20 @@ export function workshopFinancial(
   quotes: WorkshopFinancialQuote[] = [],
   visit?: { enteredAt: string; exitedAt?: string | null },
 ): WorkshopFinancial {
-  const withinVisit = (order: WorkshopFinancialOrder) =>
-    !!visit && !!order.openedAt &&
-    Date.parse(order.openedAt) >= Date.parse(visit.enteredAt) &&
-    (!visit.exitedAt || Date.parse(order.openedAt) <= Date.parse(visit.exitedAt));
+  const withinVisit = (order: WorkshopFinancialOrder) => {
+    if (!visit || !order.openedAt) return false;
+    const opened = Date.parse(order.openedAt), entered = Date.parse(visit.enteredAt);
+    const exited = visit.exitedAt ? Date.parse(visit.exitedAt) : Infinity;
+    if (!Number.isFinite(opened) || !Number.isFinite(entered) || opened > exited) return false;
+    // A processed OS can have been approved before entry and invoiced after exit.
+    // Its active period must overlap this workshop stay.
+    if (order.status === "Processado") {
+      const invoiced = order.invoicedAt ? Date.parse(order.invoicedAt) : NaN;
+      return Number.isFinite(invoiced) ? invoiced >= entered : opened >= entered;
+    }
+    // Pending/approved orders are still open, including those created before entry.
+    return true;
+  };
   const group = (kind: string) => [
     ...new Map(
       orders
@@ -142,7 +153,7 @@ export async function workshopFinancialOrders(db: any, equipmentIds: string[]) {
  SELECT produto_equipamento_id AS equipment_id,company_id,id_m8 AS order_id FROM m8_ordens_servico WHERE produto_equipamento_id=ANY($1::bigint[])
  UNION
  SELECT equipment_id,company_id,order_id FROM m8_order_equipment_links WHERE equipment_id=ANY($1::bigint[]) AND NOT stale
- ) SELECT l.equipment_id::text,o.id_m8::text id,o.company_id company,COALESCE(o.numero_sequencia,o.id_m8)::text number,o.status,o.situacao_nome situation,o.total_geral amount,o.data_abertura opened_at
+ ) SELECT l.equipment_id::text,o.id_m8::text id,o.company_id company,COALESCE(o.numero_sequencia,o.id_m8)::text number,o.status,o.situacao_nome situation,o.total_geral amount,o.data_abertura opened_at,o.data_faturamento invoiced_at
  FROM linked l JOIN m8_ordens_servico o ON o.company_id=l.company_id AND o.id_m8=l.order_id
  WHERE o.status IN ('Pendente','Aprovado','Processado') AND o.situacao_nome ILIKE ANY(ARRAY['%COBRAN%','%CUSTO%'])
  ORDER BY o.company_id,o.id_m8`,
@@ -153,7 +164,7 @@ export async function workshopFinancialOrders(db: any, equipmentIds: string[]) {
   for (const row of rows) {
     const key = String(row.equipment_id);
     if (!grouped.has(key)) grouped.set(key, []);
-    grouped.get(key)!.push({...row,openedAt:row.opened_at ? new Date(row.opened_at).toISOString() : null});
+    grouped.get(key)!.push({...row,openedAt:row.opened_at ? new Date(row.opened_at).toISOString() : null,invoicedAt:row.invoiced_at ? new Date(row.invoiced_at).toISOString() : null});
   }
   return grouped;
 }
