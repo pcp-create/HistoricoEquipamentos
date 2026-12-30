@@ -27,7 +27,10 @@ test('entries prevent duplicates; external parts block exit; version conflicts a
   await assert.rejects(()=>workshopMutate({action:'exit',id:v.id,version:2},'planner'),/retorno/);
   await assert.rejects(()=>workshopMutate({action:'workshop',id:'1',active:false,name:'Oficina'},'planner'),/saída/);
   const external=(await db.query<any>('SELECT * FROM web_workshop_external')).rows[0];
-  await workshopMutate({action:'return',id:v.id,version:2,externalId:external.id},'planner');
+  await assert.rejects(()=>workshopMutate({action:'return',id:v.id,version:2,externalId:external.id},'planner'),/data e hora/);
+  const returnedAt=new Date().toISOString();
+  await workshopMutate({action:'return',id:v.id,version:2,externalId:external.id,returnedAt},'planner');
+  assert.equal(new Date((await db.query<any>('SELECT returned_at FROM web_workshop_external WHERE id=$1',[external.id])).rows[0].returned_at).toISOString(),returnedAt);
   await assert.rejects(()=>workshopMutate({action:'exit',id:v.id,version:3,notes:'Entregue'},'planner'),/data e hora/);
   await assert.rejects(()=>workshopMutate({action:'exit',id:v.id,version:3,exitedAt:'2024-12-31T12:00:00Z'},'planner'),/anterior/);
   await assert.rejects(()=>workshopMutate({action:'exit',id:v.id,version:3,exitedAt:'2099-01-01T12:00:00Z'},'planner'),/futura/);
@@ -61,7 +64,7 @@ test('entries prevent duplicates; external parts block exit; version conflicts a
   await db.query("INSERT INTO web_workshop_external(id,component,supplier,sent_at,status,created_by) VALUES($1,'Motor','Fornecedor','2026-01-01','approval','Importação')",[standalone]);
   await workshopMutate({action:'externalUpdate',externalId:standalone,version:1,status:'quotation',returned:false,expectedAt:'2026-11-01'},'planner');
   await assert.rejects(()=>workshopMutate({action:'externalUpdate',externalId:standalone,version:1,status:'repair',returned:false},'planner'),/mudou/);
-  await workshopMutate({action:'externalUpdate',externalId:standalone,version:2,status:'ready',returned:true},'planner');
+  await workshopMutate({action:'externalUpdate',externalId:standalone,version:2,status:'ready',returned:true,returnedAt:new Date().toISOString()},'planner');
   assert.ok((await db.query<any>('SELECT returned_at FROM web_workshop_external WHERE id=$1',[standalone])).rows[0].returned_at);
 
 
@@ -112,7 +115,7 @@ test('entry reversal preserves audit history, frees equipment and requires reaso
   await workshopMutate({action:'external',id:v.id,version:1,component:'Motor',supplier:'Prestador'},'planner');
   await assert.rejects(()=>workshopMutate({action:'reverse',id:v.id,version:2,notes:'Duplicidade'},'planner'),/retorno/);
   const ext=(await db.query<any>('SELECT id FROM web_workshop_external')).rows[0];
-  await workshopMutate({action:'return',id:v.id,version:2,externalId:ext.id},'planner');
+  await workshopMutate({action:'return',id:v.id,version:2,externalId:ext.id,returnedAt:new Date().toISOString()},'planner');
   await assert.rejects(()=>workshopMutate({action:'reverse',id:v.id,version:2,notes:'Duplicidade'},'planner'),/mudou/);
   await workshopMutate({action:'reverse',id:v.id,version:3,notes:'Entrada registrada por engano'},'planner');
   const reversed=(await db.query<any>('SELECT * FROM web_workshop_visits WHERE id=$1',[v.id])).rows[0];

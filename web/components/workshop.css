@@ -123,3 +123,5 @@ dialog.equipment-create-dialog::backdrop { background:#132c4c66; }
 .ws-serial-matches p { min-width:0; flex:1 1 200px; overflow-wrap:anywhere; }
 
 .ws-priority header{flex-wrap:wrap}.ws-priority-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ws-external-return{display:flex;align-items:center;margin-top:12px;clear:both}
+.ws-external-return .ws-success{display:inline-block}

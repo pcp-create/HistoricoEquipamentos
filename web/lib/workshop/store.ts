@@ -11,6 +11,7 @@ import {listWorkshopEvents} from './task-history';
 import {workshopFinancial,workshopFinancialOrders,workshopOrderItems,financialDetailOrders} from './financial';
 export class WorkshopInputError extends Error{}
 export class WorkshopConflict extends Error{}
+const returnTime=(value:unknown)=>{if(typeof value!=='string'||!/(?:Z|[+-]\d{2}:\d{2})$/.test(value))throw new WorkshopInputError('Informe a data e hora do retorno.');const result=new Date(value);if(!Number.isFinite(result.getTime())||result.getTime()>Date.now()+60000)throw new WorkshopInputError('O retorno deve ter uma data válida e não pode ser futuro.');return result;};
 const text=(v:unknown,max=4000)=>{if(typeof v!=='string'||v.trim().length>max)throw new WorkshopInputError('Confira os campos informados.');return v.trim();};
 const positive=(v:unknown)=>{if(!/^\d{1,18}$/.test(String(v))||BigInt(String(v))<1n)throw new WorkshopInputError('Identificador inválido.');return String(v);};
 const uuid=(v:unknown)=>{if(typeof v!=='string'||!/^[0-9a-f-]{36}$/i.test(v))throw new WorkshopInputError('Registro inválido.');return v;};
@@ -52,8 +53,10 @@ export async function workshopMutate(b:any,email:string):Promise<{saved:true;vis
    if(!row||row.returned_at||row.reconciled_out_at||row.version!==b.version)throw new WorkshopConflict('Este envio mudou. Atualize a tela antes de salvar.');
    if(typeof b.returned!=='boolean'||!['approval','quotation','repair','ready'].includes(b.status))throw new WorkshopInputError('Situação inválida.');
    const expected=date(b.expectedAt);
-   await c.query('UPDATE web_workshop_external SET status=$2,expected_at=$3,returned_at=CASE WHEN $4 THEN now() ELSE NULL END,version=version+1,source=source||$5::jsonb WHERE id=$1',[id,b.status,expected,b.returned,JSON.stringify({last_updated_by:email,last_updated_at:new Date().toISOString(),previous_status:row.status,history:[...(row.source?.history||[]),{at:new Date().toISOString(),actor:email,previousStatus:row.status,status:b.status,previousExpectedAt:row.expected_at,expectedAt:expected,returned:b.returned}]})]);
-   if(row.visit_id){await c.query("INSERT INTO web_workshop_events(visit_id,action,actor,document) VALUES($1,$2,$3,$4)",[row.visit_id,b.returned?'Retorno de conserto externo: '+row.component:'Situação do conserto externo atualizada',email,JSON.stringify({externalId:id,status:b.status,previous:row.status})]);await c.query('UPDATE web_workshop_visits SET version=version+1,updated_at=now(),updated_by=$2 WHERE id=$1',[row.visit_id,email]);}
+   const returned=b.returned?returnTime(b.returnedAt):null;
+   if(returned&&returned.getTime()<new Date(row.sent_at).getTime())throw new WorkshopInputError('A data do retorno não pode ser anterior ao envio.');
+   await c.query('UPDATE web_workshop_external SET status=$2,expected_at=$3,returned_at=$4,version=version+1,source=source||$5::jsonb WHERE id=$1',[id,b.status,expected,returned,JSON.stringify({last_updated_by:email,last_updated_at:new Date().toISOString(),previous_status:row.status,history:[...(row.source?.history||[]),{at:new Date().toISOString(),actor:email,previousStatus:row.status,status:b.status,previousExpectedAt:row.expected_at,expectedAt:expected,returned:b.returned,returnedAt:returned?.toISOString()}]})]);
+   if(row.visit_id){await c.query("INSERT INTO web_workshop_events(visit_id,action,actor,document) VALUES($1,$2,$3,$4)",[row.visit_id,b.returned?'Retorno de conserto externo: '+row.component:'Situação do conserto externo atualizada',email,JSON.stringify({externalId:id,status:b.status,previous:row.status,returnedAt:returned?.toISOString()})]);await c.query('UPDATE web_workshop_visits SET version=version+1,updated_at=now(),updated_by=$2 WHERE id=$1',[row.visit_id,email]);}
   }else if(b.action==='workshop'){
    const name=text(b.name,100);if(!name)throw new WorkshopInputError('Informe o nome da oficina.');
    if(b.id){if(typeof b.active!=='boolean')throw new WorkshopInputError('Situação inválida.');const exists=(await c.query('SELECT id FROM web_workshops WHERE id=$1 FOR UPDATE',[positive(b.id)])).rows[0];if(!exists)throw new WorkshopInputError('Oficina não encontrada.');
@@ -139,8 +142,9 @@ export async function workshopMutate(b:any,email:string):Promise<{saved:true;vis
     const expected=date(b.expectedAt);if(expected&&expected<new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'}))throw new WorkshopInputError('A previsão de retorno não pode estar no passado.');
     await c.query('INSERT INTO web_workshop_external(id,visit_id,component,supplier,sent_at,expected_at,notes,created_by) VALUES($1,$2,$3,$4,now(),$5,$6,$7)',[randomUUID(),id,component,supplier,expected,text(b.notes||''),email]);action='Enviado para conserto externo: '+component;
    }else if(b.action==='return'){
-    const result=await c.query('UPDATE web_workshop_external SET returned_at=now(),version=version+1 WHERE id=$1 AND visit_id=$2 AND returned_at IS NULL RETURNING component',[uuid(b.externalId),id]);
-    if(!result.rows.length)throw new WorkshopConflict('Este componente já retornou ou não pertence à entrada.');action='Retorno de conserto externo: '+result.rows[0].component;
+    const returned=returnTime(b.returnedAt);
+    const result=await c.query('UPDATE web_workshop_external SET returned_at=$3,version=version+1 WHERE id=$1 AND visit_id=$2 AND returned_at IS NULL AND sent_at<=$3 RETURNING component',[uuid(b.externalId),id,returned]);
+    if(!result.rows.length)throw new WorkshopConflict('Este componente já retornou, não pertence à entrada ou a data informada é anterior ao envio.');action='Retorno de conserto externo: '+result.rows[0].component;eventDocument={...eventDocument,returnedAt:returned.toISOString(),externalId:b.externalId};
    }else if(b.action==='quote'){
     const company=positive(b.company),quote=positive(b.quoteId);if(!(await c.query('SELECT 1 FROM m8_quotes WHERE company_id=$1 AND id=$2',[company,quote])).rows.length)throw new WorkshopInputError('Orçamento não encontrado.');
     await c.query('INSERT INTO web_workshop_quotes VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[id,company,quote]);action='Orçamento vinculado';
