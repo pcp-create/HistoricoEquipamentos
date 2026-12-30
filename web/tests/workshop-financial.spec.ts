@@ -57,6 +57,7 @@ for (const rental of [false, true])
       financial,
     };
     await page.route("**/api/**", (r) => r.fulfill({ json: { admin: true } }));
+    await page.route("**/api/orders/1/400", (r) => r.fulfill({ status: 404, json: { error: "Detalhe indisponível no teste." } }));
     await page.route("**/api/workshop", (r) =>
       r.fulfill({
         json: {
@@ -147,10 +148,13 @@ for (const rental of [false, true])
     const detail = page.locator(".ws-financial-orders");
     await expect(detail).toContainText("OSs de cobrança ou custo vinculadas ao equipamento e ativas durante esta permanência");
     await expect(detail).toContainText(financial.orders[0].situation);
-    await expect(detail.getByRole("link")).toHaveAttribute(
-      "href",
-      "/historico?createdCompany=1&createdOrder=400",
-    );
+    const workshopUrl = page.url();
+    await detail.getByRole("link", { name: /OS 15119/ }).click();
+    await expect(page.locator(".detail-dialog")).toBeVisible();
+    await expect(page.locator(".detail-dialog")).toContainText("OS-15119");
+    await expect(page).toHaveURL(workshopUrl);
+    await page.locator(".detail-dialog").getByRole("button", { name: "Fechar detalhes" }).click();
+    await expect(detail).toBeVisible();
     await expect(detail).toContainText("1.234,56");
     await detail.getByRole("button", { name: "Produtos e serviços" }).click();
     const items = page.getByRole("region", {

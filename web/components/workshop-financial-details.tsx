@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { isNotApproved } from "@/lib/material-approval";
 import { orderTotals } from "@/lib/order-totals";
 import WorkshopValue, { workshopMoney } from "./workshop-value";
+import OrderDetailLink from "./order-detail-link";
 const money = (v: unknown) =>
   v == null || String(v).trim() === "" || !Number.isFinite(Number(v))
     ? "Não informado"
@@ -123,11 +124,9 @@ export default function WorkshopFinancialDetails({
                   key={order.company + ":" + order.id}
                 >
                   <h4>
-                    <a
-                      href={`/historico?createdCompany=${order.company}&createdOrder=${order.id}`}
-                    >
+                    <OrderDetailLink id={String(order.id)} company={order.company} number={String(order.number)}>
                       OS {order.number} · Empresa {order.company}
-                    </a>
+                    </OrderDetailLink>
                   </h4>
                   <p>
                     {order.situation} · {order.status}
