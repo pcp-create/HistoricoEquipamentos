@@ -8,27 +8,36 @@ import {
   customerWorkshopValue,
 } from "../lib/workshop/financial";
 
-test("workshop values use only open billing/cost orders, explicit equipment links and company identities", async () => {
+test("workshop values include processed orders from the current stay and preserve company identities", async () => {
   const db = new PGlite();
   try {
-    await db.exec(`CREATE TABLE m8_ordens_servico(company_id int,id_m8 bigint,numero_sequencia bigint,produto_equipamento_id bigint,status text,situacao_nome text,total_geral numeric);
+    await db.exec(`CREATE TABLE m8_ordens_servico(company_id int,id_m8 bigint,numero_sequencia bigint,produto_equipamento_id bigint,status text,situacao_nome text,total_geral numeric,data_abertura timestamptz);
   CREATE TABLE m8_order_equipment_links(company_id int,order_id bigint,equipment_id bigint,stale boolean);
   INSERT INTO m8_ordens_servico VALUES
-  (1,10,100,50,'Pendente','COBRANÇA CRM/AT',100.10),
-  (2,10,200,50,'Aprovado','COBRANÇA A.T.',50.20),
-  (1,11,101,50,'Processado','COBRANÇA CRM/AT',1000),
-  (1,12,102,50,'Cancelado','COBRANÇA CRM/AT',2000),
-  (1,13,103,50,'Pendente','GARANTIA',3000),
-  (1,14,104,50,'Aprovado','CUSTO DE LOCAÇÃO',25.05),
-  (1,15,105,NULL,'Pendente','COBRANÇA CRM/AT',10),
-  (1,16,106,NULL,'Pendente','COBRANÇA CRM/AT',9000),
-  (1,17,107,60,'Pendente','CUSTO DE LOCAÇÃO',NULL),
-  (1,18,108,70,'Pendente','CUSTO DE LOCAÇÃO',0),
-  (1,19,109,50,'Processado','CUSTO DE LOCAÇÃO',5000);
+  (1,10,100,50,'Pendente','COBRANÇA CRM/AT',100.10,'2026-11-10'),
+  (2,10,200,50,'Aprovado','COBRANÇA A.T.',50.20,'2026-11-10'),
+  (1,11,101,50,'Processado','COBRANÇA CRM/AT',1000,'2025-01-01'),
+  (1,12,102,50,'Cancelado','COBRANÇA CRM/AT',2000,NULL),
+  (1,13,103,50,'Pendente','GARANTIA',3000,NULL),
+  (1,14,104,50,'Aprovado','CUSTO DE LOCAÇÃO',25.05,NULL),
+  (1,15,105,NULL,'Pendente','COBRANÇA CRM/AT',10,'2026-11-10'),
+  (1,16,106,NULL,'Pendente','COBRANÇA CRM/AT',9000,NULL),
+  (1,17,107,60,'Pendente','CUSTO DE LOCAÇÃO',NULL,NULL),
+  (1,18,108,70,'Pendente','CUSTO DE LOCAÇÃO',0,NULL),
+  (1,19,109,50,'Processado','CUSTO DE LOCAÇÃO',5000,'2025-01-01'),
+  (29164,15909,15909,50,'Processado','COBRANÇA CRM/AT',81303.82,'2026-12-21');
   INSERT INTO m8_order_equipment_links VALUES(1,10,50,false),(1,10,50,false),(1,15,50,false),(1,16,50,true),(1,10,80,false);`);
     const grouped = await workshopFinancialOrders(db, ["50", "60", "70", "80"]);
     const client = workshopFinancial(grouped.get("50")!, false, true);
     assert.equal(client.total, 160.3);
+    const visit={enteredAt:'2026-10-29T18:44:00Z'};
+    const withInvoiced=workshopFinancial(grouped.get('50')!,false,true,[],visit);
+    assert.equal(withInvoiced.breakdown?.approved.total,81464.12);
+    assert.ok(withInvoiced.approvedOrders?.some(o=>o.company===29164&&o.id==='15909'));
+    assert.ok(!withInvoiced.approvedOrders?.some(o=>o.id==='11'));
+    assert.equal(workshopFinancial([...grouped.get('50')!,{id:'old',company:1,number:'old',status:'Aprovado',situation:'COBRANÇA A.T.',amount:500,openedAt:'2026-01-01T00:00:00Z'}],false,true,[],visit).breakdown?.approved.total,81464.12);
+    assert.equal(workshopFinancial(grouped.get('50')!,false,true,[],{...visit,exitedAt:'2026-12-01T00:00:00Z'}).breakdown?.approved.total,160.3);
+    assert.equal(customerWorkshopValue([{financial:withInvoiced}]).total,81464.12);
     assert.equal(client.orders.length, 3);
     assert.deepEqual(
       client.orders.map((o) => o.company + ":" + o.id),

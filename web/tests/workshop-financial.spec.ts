@@ -145,7 +145,7 @@ for (const rental of [false, true])
     await expect(page.locator(".ws-machine")).toContainText("1.234,56");
     await page.locator(".ws-machine").click();
     const detail = page.locator(".ws-financial-orders");
-    await expect(detail).toContainText("Somente OSs em aberto");
+    await expect(detail).toContainText("OSs de cobrança ou custo abertas entre a entrada e a saída");
     await expect(detail).toContainText(financial.orders[0].situation);
     await expect(detail.getByRole("link")).toHaveAttribute(
       "href",

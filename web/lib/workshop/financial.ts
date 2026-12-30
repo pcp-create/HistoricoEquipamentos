@@ -5,6 +5,7 @@ export type WorkshopFinancialOrder = {
   status: string;
   situation: string;
   amount: number | null;
+  openedAt?: string | null;
 };
 export type WorkshopFinancialQuote = {
   source?: "crm";
@@ -78,13 +79,19 @@ export function workshopFinancial(
   rental: boolean,
   linked: boolean,
   quotes: WorkshopFinancialQuote[] = [],
+  visit?: { enteredAt: string; exitedAt?: string | null },
 ): WorkshopFinancial {
+  const withinVisit = (order: WorkshopFinancialOrder) =>
+    !!visit && !!order.openedAt &&
+    Date.parse(order.openedAt) >= Date.parse(visit.enteredAt) &&
+    (!visit.exitedAt || Date.parse(order.openedAt) <= Date.parse(visit.exitedAt));
   const group = (kind: string) => [
     ...new Map(
       orders
         .filter(
           (o) =>
-            ["Pendente", "Aprovado"].includes(o.status) &&
+            ["Pendente", "Aprovado", "Processado"].includes(o.status) &&
+            (visit ? withinVisit(o) : o.status !== "Processado") &&
             normalize(o.situation || "").includes(kind),
         )
         .map((o) => [`${o.company}:${o.id}`, { ...o }]),
@@ -135,9 +142,9 @@ export async function workshopFinancialOrders(db: any, equipmentIds: string[]) {
  SELECT produto_equipamento_id AS equipment_id,company_id,id_m8 AS order_id FROM m8_ordens_servico WHERE produto_equipamento_id=ANY($1::bigint[])
  UNION
  SELECT equipment_id,company_id,order_id FROM m8_order_equipment_links WHERE equipment_id=ANY($1::bigint[]) AND NOT stale
- ) SELECT l.equipment_id::text,o.id_m8::text id,o.company_id company,COALESCE(o.numero_sequencia,o.id_m8)::text number,o.status,o.situacao_nome situation,o.total_geral amount
+ ) SELECT l.equipment_id::text,o.id_m8::text id,o.company_id company,COALESCE(o.numero_sequencia,o.id_m8)::text number,o.status,o.situacao_nome situation,o.total_geral amount,o.data_abertura opened_at
  FROM linked l JOIN m8_ordens_servico o ON o.company_id=l.company_id AND o.id_m8=l.order_id
- WHERE o.status IN ('Pendente','Aprovado') AND o.situacao_nome ILIKE ANY(ARRAY['%COBRAN%','%CUSTO%'])
+ WHERE o.status IN ('Pendente','Aprovado','Processado') AND o.situacao_nome ILIKE ANY(ARRAY['%COBRAN%','%CUSTO%'])
  ORDER BY o.company_id,o.id_m8`,
       [equipmentIds],
     )
@@ -146,7 +153,7 @@ export async function workshopFinancialOrders(db: any, equipmentIds: string[]) {
   for (const row of rows) {
     const key = String(row.equipment_id);
     if (!grouped.has(key)) grouped.set(key, []);
-    grouped.get(key)!.push(row);
+    grouped.get(key)!.push({...row,openedAt:row.opened_at ? new Date(row.opened_at).toISOString() : null});
   }
   return grouped;
 }
@@ -167,15 +174,16 @@ export function customerWorkshopValue(visits: any[]) {
     for (const order of visit.financial?.orders || [])
       orders.set(`${order.company}:${order.id}`, order);
   }
-  const financial = workshopFinancial([...orders.values()], false, true);
+  const selected = [...orders.values()];
+  const financial = sumValues(selected);
   return {
     total:
-      financial.orders.reduce(
+      selected.reduce(
         (sum, o) => sum + Math.round((o.amount ?? 0) * 100),
         0,
       ) / 100,
     incomplete,
-    orders: financial.orders.length,
+    orders: financial.count,
   };
 }
 

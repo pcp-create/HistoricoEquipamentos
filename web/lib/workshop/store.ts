@@ -38,7 +38,7 @@ export async function workshopData(email:string){
   listWorkshopEvents(db,visits.map(v=>v.id),admin),
   workshopProposals(db,[...new Set<string>(visits.map(v=>v.equipment_id).filter(Boolean))]),
  ]);
- for(const v of visits){v.proposals=proposals.get(v.equipment_id)||[];v.rental=v.rental||isRentalSource(v.source);v.financial=workshopFinancial(financialOrders.get(v.equipment_id)||[],v.rental,!!v.equipment_id,v.proposals);}
+ for(const v of visits){v.proposals=proposals.get(v.equipment_id)||[];v.rental=v.rental||isRentalSource(v.source);v.financial=workshopFinancial(financialOrders.get(v.equipment_id)||[],v.rental,!!v.equipment_id,v.proposals,{enteredAt:v.entered_at,exitedAt:v.exited_at||v.reconciled_out_at});}
  return {workshops,componentTypes:await componentTypes(db),canManageComponents:admin,external:external.filter(e=>!e.returned_at&&!e.reconciled_out_at).map(e=>{const v=visits.find(v=>v.id===e.visit_id);return {...e,machine:v||{id:null,equipment_id:e.source?.equipmentId||null,name:e.source?.equipment_description||e.component,client:e.source?.customer||'Cliente a confirmar',model:null,serial:null,workshop_id:e.source?.workshopId||null,workshop:'Oficina a confirmar',orders:[],tasks:[],external:[]}};}),visits:visits.map(v=>({...v,effective_stage:effectiveStage(v.stage,v.orders,v.source),external:external.filter(e=>e.visit_id===v.id&&!e.reconciled_out_at),events:events.filter(e=>e.visit_id===v.id)}))};
 }
 export async function workshopMutate(b:any,email:string):Promise<{saved:true;visit?:any;transferVisitId?:string}>{
@@ -155,10 +155,10 @@ export async function workshopMutate(b:any,email:string):Promise<{saved:true;vis
 
 export async function workshopFinancialDetail(id:string){
  const db=database();
- const visit=(await db.query(`SELECT v.equipment_id::text,v.source,COALESCE(e.payload->>'familiaId'='3',false) rental FROM web_workshop_visits v LEFT JOIN m8_equipment_catalog e ON e.equipment_id=v.equipment_id WHERE v.id=$1`,[uuid(id)])).rows[0];
+ const visit=(await db.query(`SELECT v.equipment_id::text,v.source,v.entered_at,v.exited_at,v.reconciled_out_at,COALESCE(e.payload->>'familiaId'='3',false) rental FROM web_workshop_visits v LEFT JOIN m8_equipment_catalog e ON e.equipment_id=v.equipment_id WHERE v.id=$1`,[uuid(id)])).rows[0];
  if(!visit)throw new WorkshopInputError('Entrada da oficina não encontrada.');
  const grouped=await workshopFinancialOrders(db,visit.equipment_id?[visit.equipment_id]:[]);
  const quotes=(await workshopProposals(db,visit.equipment_id?[visit.equipment_id]:[])).get(visit.equipment_id)||[];
- const financial=workshopFinancial(grouped.get(visit.equipment_id)||[],visit.rental||isRentalSource(visit.source),!!visit.equipment_id,quotes);
+ const financial=workshopFinancial(grouped.get(visit.equipment_id)||[],visit.rental||isRentalSource(visit.source),!!visit.equipment_id,quotes,{enteredAt:visit.entered_at,exitedAt:visit.exited_at||visit.reconciled_out_at});
  return {financial,orders:await workshopOrderItems(db,financialDetailOrders(financial))};
 }
