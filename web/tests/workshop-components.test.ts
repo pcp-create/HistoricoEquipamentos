@@ -26,7 +26,7 @@ test('component entries reuse the workshop lifecycle, preserve their machine lin
  assert.equal((await db.query<any>('SELECT active FROM web_workshop_component_types WHERE id=$1',[type])).rows[0].active,false);
  await workshopMutate({action:'transfer',id:visit.id,version:visit.version,workshopId:'2',departedAt:'2025-01-02T12:00:00Z',arrivedAt:'2025-01-02T13:00:00Z',notes:'Enviar componente'},'user');
  visit=(await db.query<any>("SELECT * FROM web_workshop_visits WHERE source->>'componentId'=$1 AND exited_at IS NULL",[type])).rows[0];assert.equal(visit.source.entryKind,'component');assert.equal(String(visit.workshop_id),'2');
- await workshopMutate({action:'exit',id:visit.id,version:visit.version,notes:'Motor devolvido'},'user');
+ await workshopMutate({action:'exit',id:visit.id,version:visit.version,exitedAt:'2025-01-03T12:00:00Z',notes:'Motor devolvido'},'user');
  assert.equal((await db.query<any>('SELECT count(*) n FROM web_workshop_visits WHERE exited_at IS NULL')).rows[0].n,2);
  assert.equal((await equipmentWorkshopStatus(['100'])).size,1);
  }finally{g.historyPool=old;await db.close();}

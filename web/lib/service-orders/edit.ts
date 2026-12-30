@@ -287,6 +287,8 @@ export async function prepareEdit(
     throw new OrderInputError(
       "A OS foi alterada no M8. Reabra a edição para carregar os dados atuais.",
     );
+  if (observationsOnly && !Object.hasOwn(source, "observacaoInterna"))
+    throw new OrderInputError("O M8 não retornou a observação interna atual. Não é seguro salvar esta edição sem preservá-la.");
   const draft = parseOrder(input, true, false);
   const equipmentRule=(await database().query('SELECT * FROM m8_order_type_catalog WHERE id=$1',[draft.type])).rows[0];
   if(!equipmentRule)throw new OrderInputError('Atualize e selecione o tipo de OS.');
@@ -435,7 +437,7 @@ export async function prepareEdit(
     if (draft[key] !== initial[key])
       header[field] = draft[key] + "T00:00:00-03:00";
   if (draft.notes !== initial.notes) header.observacao = draft.notes;
-  if (observationsOnly) delete header.observacaoInterna;
+  if (observationsOnly) header.observacaoInterna = source.observacaoInterna;
   else if (draft.internalNotes !== initial.internalNotes)
     header.observacaoInterna = draft.internalNotes;
   for (const f of extraFields) {
@@ -581,6 +583,11 @@ export async function advanceEdit(
     if (!alreadyRemoved) {
       writeStarted = true;
       const payload=step.method==='PUT'&&next===0?{...step.payload,emissao:await openingForEdit(source,text(row.company_id),text(row.m8_id))}:step.payload;
+      // Earlier observation-only submissions omitted this field; restore it before their PUT too.
+      if(step.method==='PUT'&&next===0&&row.request?.internalNotes===undefined){
+        if(!Object.hasOwn(source,'observacaoInterna'))throw new OrderInputError('O M8 não retornou a observação interna atual. Reabra a edição antes de salvar.');
+        payload.observacaoInterna=source.observacaoInterna;
+      }
       const result = await m8(step.path, payload, step.method);
       if(step.method==='POST'&&(!Number.isInteger(result?.id)||result.id<=0))throw new M8RequestError('O M8 não confirmou o ID do item incluído. Confira no ERP antes de reenviar.',true);
       if (step.method === "PUT" && text(result?.id) !== text(row.m8_id))

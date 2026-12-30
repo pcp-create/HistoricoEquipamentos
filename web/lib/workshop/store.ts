@@ -129,7 +129,11 @@ export async function workshopMutate(b:any,email:string):Promise<{saved:true;vis
     action='Entrada estornada';eventDocument={notes:reason,enteredAt:visit.entered_at,workshopId:visit.workshop_id};
    }else if(b.action==='exit'){
     if((await c.query('SELECT 1 FROM web_workshop_external WHERE visit_id=$1 AND returned_at IS NULL AND reconciled_out_at IS NULL',[id])).rows.length)throw new WorkshopInputError('Registre o retorno dos componentes enviados para conserto externo antes da saída.');
-    await c.query('UPDATE web_workshop_visits SET exited_at=now(),exit_notes=$2 WHERE id=$1',[id,text(b.notes||'')]);action='Saída registrada';
+    if(typeof b.exitedAt!=='string'||!/(?:Z|[+-]\d{2}:\d{2})$/.test(b.exitedAt))throw new WorkshopInputError('Informe a data e hora da saída.');
+    const exited=new Date(b.exitedAt);
+    if(!Number.isFinite(exited.getTime())||exited.getTime()>Date.now()+60000)throw new WorkshopInputError('A saída deve ter uma data válida e não pode ser futura.');
+    if(exited.getTime()<new Date(visit.entered_at).getTime())throw new WorkshopInputError('A saída não pode ser anterior à entrada na oficina.');
+    await c.query('UPDATE web_workshop_visits SET exited_at=$2,exit_notes=$3 WHERE id=$1',[id,exited,text(b.notes||'')]);action='Saída registrada';eventDocument={...eventDocument,exitedAt:exited.toISOString()};
    }else if(b.action==='external'){
     const component=text(b.component,160),supplier=text(b.supplier,160);if(!component||!supplier)throw new WorkshopInputError('Informe o componente e o prestador.');
     const expected=date(b.expectedAt);if(expected&&expected<new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'}))throw new WorkshopInputError('A previsão de retorno não pode estar no passado.');

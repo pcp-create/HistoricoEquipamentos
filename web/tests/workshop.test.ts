@@ -28,10 +28,13 @@ test('entries prevent duplicates; external parts block exit; version conflicts a
   await assert.rejects(()=>workshopMutate({action:'workshop',id:'1',active:false,name:'Oficina'},'planner'),/saída/);
   const external=(await db.query<any>('SELECT * FROM web_workshop_external')).rows[0];
   await workshopMutate({action:'return',id:v.id,version:2,externalId:external.id},'planner');
-  await workshopMutate({action:'exit',id:v.id,version:3,notes:'Entregue'},'planner');
+  await assert.rejects(()=>workshopMutate({action:'exit',id:v.id,version:3,notes:'Entregue'},'planner'),/data e hora/);
+  await assert.rejects(()=>workshopMutate({action:'exit',id:v.id,version:3,exitedAt:'2024-12-31T12:00:00Z'},'planner'),/anterior/);
+  await assert.rejects(()=>workshopMutate({action:'exit',id:v.id,version:3,exitedAt:'2099-01-01T12:00:00Z'},'planner'),/futura/);
+  await workshopMutate({action:'exit',id:v.id,version:3,exitedAt:'2025-01-03T12:00:00Z',notes:'Entregue'},'planner');
   const afterExit=(await equipmentWorkshopStatus(['100'])).get('100') || null;
   assert.equal(afterExit,null);assert.equal(resolveRentalStatus([],1,afterExit).key,'available');
-  v=(await db.query<any>('SELECT * FROM web_workshop_visits')).rows[0];assert.ok(v.exited_at);assert.equal(v.version,4);
+  v=(await db.query<any>('SELECT * FROM web_workshop_visits')).rows[0];assert.equal(new Date(v.exited_at).toISOString(),'2025-01-03T12:00:00.000Z');assert.equal(v.version,4);
   assert.equal((await db.query('SELECT * FROM web_workshop_events')).rows.length,4);
   await workshopMutate(entry,'planner');assert.equal((await db.query('SELECT * FROM web_workshop_visits')).rows.length,2);
   const open=(await db.query<any>('SELECT * FROM web_workshop_visits WHERE exited_at IS NULL')).rows[0];

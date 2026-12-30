@@ -97,12 +97,23 @@ test("edit preserves IDs and hidden fields, blocks processed/stale orders and ne
     const protectedSource={...source,observacaoInterna:'Conteúdo existente no ERP'};
     current=structuredClone(protectedSource);
     const scopedId=randomUUID();
-    await prepareEdit('user',scopedId,'2','800',fingerprint(protectedSource),{...toEditDraft(protectedSource,'2'),notes:'Observação pública alterada',internalNotes:''},session,true);
+    const {internalNotes:_hiddenInternalNotes,...scopedDraft}=toEditDraft(protectedSource,'2');
+    await prepareEdit('user',scopedId,'2','800',fingerprint(protectedSource),{...scopedDraft,notes:'Observação pública alterada'},session,true);
     const scoped=(await db.query<any>('SELECT steps FROM service_order_edits WHERE id=$1',[scopedId])).rows[0];
     assert.equal(scoped.steps[0].payload.observacao,'Observação pública alterada');
-    assert.equal(Object.hasOwn(scoped.steps[0].payload,'observacaoInterna'),false);
+    assert.equal(scoped.steps[0].payload.observacaoInterna,'Conteúdo existente no ERP');
+    const legacySteps=structuredClone(scoped.steps);
+    delete legacySteps[0].payload.observacaoInterna;
+    await db.query('UPDATE service_order_edits SET steps=$2 WHERE id=$1',[scopedId,JSON.stringify(legacySteps)]);
+    assert.equal((await advanceEdit('user',scopedId,session)).state,'complete');
+    assert.equal(writes[0].body.observacaoInterna,'Conteúdo existente no ERP');
+    writes=[];
     await db.query('DELETE FROM service_order_edits WHERE id=$1',[scopedId]);
     current=structuredClone(source);
+    await assert.rejects(
+      prepareEdit('user',randomUUID(),'2','800',fingerprint(source),{...scopedDraft,notes:'Nova observação'},session,true),
+      /não retornou a observação interna atual/,
+    );
 
     const legacyEquipment = await resolveEditEquipment({equipamentoProduto:{equipamentoId:2383}}, "2", "800", (async()=>async()=>[{id:800,produtoEquipamentoId:23434,equipamento:"2383 - Compressor R160N"}]) as any);
     assert.equal(legacyEquipment.id,"23434");
